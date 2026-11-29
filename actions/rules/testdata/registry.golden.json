@@ -36758,7 +36758,8 @@
           "fact_kinds": [
             "repo.public",
             "repo.allow-forking",
-            "repo.fork-pr-run-workflows"
+            "repo.fork-pr-run-workflows",
+            "repo.runner-label-trusted"
           ],
           "true_positives": [
             {
@@ -36910,7 +36911,8 @@
           ],
           "fixes": [],
           "fact_kinds": [
-            "repo.public"
+            "repo.public",
+            "repo.runner-label-trusted"
           ],
           "true_positives": [
             {
@@ -37009,7 +37011,7 @@
         },
         {
           "id": "runs-on-expr",
-          "text": "a label of runs-on with a ${{ }} that refers to no input of workflow_dispatch and that the rule does not read as values written in the matrix, such as an input of workflow_call, fromJSON, or a value of the matrix in a string with other text (the rule reads the values of the matrix only for a label that is a ${{ matrix.<name> }} alone)",
+          "text": "a label of runs-on with a ${{ }} that refers to no input of workflow_dispatch and that the rule does not read as values written in the matrix, such as an input of workflow_call, fromJSON, or a value of the matrix in a string with other text",
           "disposition": "todo",
           "needs": [
             "same-file"

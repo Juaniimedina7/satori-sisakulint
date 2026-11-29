@@ -74,7 +74,8 @@ type ExampleCheck struct {
 // and tells whether it is what the declaration says:
 //
 //   - a true positive gives a finding of its kind (with its kind's
-//     FactKinds the other way, when not with the example's facts); one
+//     FactKinds the other way, those of holdFlip, when not with the
+//     example's facts); one
 //     whose notes name added attackers gives no finding of the rule in
 //     the run that adds none, and a finding of its kind marked with each
 //     of them in the run that adds it alone (RunAdded);
@@ -127,9 +128,9 @@ func (r *Registry) CheckExamples(ctx context.Context, only ...RuleID) []ExampleC
 					continue
 				}
 				c, ok := check(ExampleCheck{Rule: m.ID, What: ExampleTruePositive, Declaration: k.ID, Text: k.Consequence, Example: e}, nil)
-				if ok && !slices.Contains(kindsOf(c.Runs[0].Report), k.ID) && len(k.FactKinds) != 0 {
+				if flip := holdFlip(k.FactKinds); ok && !slices.Contains(kindsOf(c.Runs[0].Report), k.ID) && len(flip) != 0 {
 					c.Runs = nil
-					c, ok = check(c, k.FactKinds)
+					c, ok = check(c, flip)
 				}
 				if ok {
 					got := kindsOf(c.Runs[len(c.Runs)-1].Report)
@@ -382,7 +383,8 @@ func kindsOf(rep Report) []FindingKindID {
 
 // FalsePositiveFlip is the kinds of facts a check of the example of f, a
 // form of m, answers the other way when the example alone gives none of
-// its kinds: the FactKinds of its kinds, when f has none of its own.
+// its kinds: the FactKinds of its kinds (holdFlip), when f has none of its
+// own.
 func (m Meta) FalsePositiveFlip(f FalsePositiveForm) []facts.Kind {
 	if len(f.FactKinds) != 0 {
 		return nil
@@ -392,13 +394,38 @@ func (m Meta) FalsePositiveFlip(f FalsePositiveForm) []facts.Kind {
 		if !slices.Contains(f.FindingKinds, k.ID) {
 			continue
 		}
-		for _, q := range k.FactKinds {
+		for _, q := range holdFlip(k.FactKinds) {
 			if !slices.Contains(out, q) {
 				out = append(out, q)
 			}
 		}
 	}
 	return out
+}
+
+// holdFlip is kinds without those that only a user answers with an
+// x-assume of false (declaredFalse), such as repo.runner-label-trusted:
+// flipped, such a kind is a declaration that removes the finding, so a run
+// that looks for the finding of a kind leaves it unanswered.
+func holdFlip(kinds []facts.Kind) []facts.Kind {
+	var out []facts.Kind
+	for _, q := range kinds {
+		if !declaredFalse(q) {
+			out = append(out, q)
+		}
+	}
+	return out
+}
+
+// declaredFalse is whether only a user answers the kind q, with an x-assume
+// of false.
+func declaredFalse(q facts.Kind) bool {
+	for _, i := range facts.Kinds() {
+		if i.Kind == q {
+			return i.Provider == facts.ProviderUserSupplied && string(i.AssumedValue) == "false"
+		}
+	}
+	return false
 }
 
 // checkAdded is whether the rule id reports a finding of kinds on e in a

@@ -199,7 +199,7 @@ go run ./cmd/sisakulint --init --legacy-configuration .github/sisakulint.yaml --
 
 ### Trusted self-hosted runners
 
-The author of a pull request from a fork writes the `runs-on` of the workflow that its `pull_request` run uses, so a label in the workflows of the default branch does not keep the pull request away from a runner. Only the settings of the runners do: for example, the runners are in a runner group that only selected workflows on protected refs may use. No API that a token of the repository can read gives those settings, so the owner declares them with the fact `repo.runner-label-trusted`, once for each label whose runners no pull request from a fork reaches. A job runs only on a runner that has every label of its `runs-on`, so `self-hosted-runner` does not report a job whose `runs-on` has a trusted label. A label that no source answers is not trusted: without a declaration, the findings are the same as before.
+The author of a pull request from a fork writes the `runs-on` of the workflow that its `pull_request` run uses, so a label in the workflows of the default branch does not keep the pull request away from a runner. Only the settings of the runners do: for example, the runners are in a runner group that only selected workflows on protected refs may use. No API that a token of the repository can read gives those settings, so the owner declares them with the fact `repo.runner-label-trusted`, once for each label whose runners no pull request from a fork reaches. A job runs only on a runner that has every label of its `runs-on`, so `self-hosted-runner` does not report a job whose `runs-on` has a trusted label. A finding whose job has a label other than `self-hosted` that no source answers is `conditional`: a declaration `true` for that label would remove it.
 
 ```yaml
 # .github/sisakulint-config.yaml, passed with --config
@@ -208,8 +208,8 @@ fact:
   - 'repo.runner-label-trusted[runner_label=gh-intel-economy]=true'
 ```
 
-- Labels compare without case. With `--repo`, write the argument `repo` too (`repo.runner-label-trusted[repo=owner/name,runner_label=gh-intel-fast]=true`), because an entry without `repo` does not match a query with `repo`.
-- Declare a label only when every runner with the label is out of the reach of pull requests from forks. Do not declare a label that a GitHub-hosted runner or another repository's runner may also have, and do not declare `self-hosted`, which every self-hosted runner has.
+- Labels compare without case. With `--repo`, an entry without `repo` in `--fact` or in `fact` of `--config` also answers the query of the repository; in a file of facts (`--facts`), write the argument `repo` too (`repo.runner-label-trusted[repo=owner/name,runner_label=gh-intel-fast]=true`), because there an entry without `repo` does not match a query with `repo`.
+- Declare a label only when every runner with the label is out of the reach of pull requests from forks. Do not declare a label that a GitHub-hosted runner or another repository's runner may also have, The rule does not ask the fact for `self-hosted`, which every self-hosted runner has, so a declaration of `self-hosted` removes no finding.
 - The declaration removes rules' findings in the same way as the configuration file, so protect the file with CODEOWNERS, or read it from the base branch, as described in "Configuration file".
 
 ### Accepting an Inconclusive

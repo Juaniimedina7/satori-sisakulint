@@ -1780,22 +1780,33 @@
       "condition": {
         "all": [
           {
+            "all": [
+              {
+                "query": {
+                  "kind": "repo.public"
+                },
+                "eq": false
+              },
+              {
+                "query": {
+                  "kind": "repo.allow-forking"
+                },
+                "eq": true
+              },
+              {
+                "query": {
+                  "kind": "repo.fork-pr-run-workflows"
+                },
+                "eq": true
+              }
+            ]
+          },
+          {
             "query": {
-              "kind": "repo.public"
+              "kind": "repo.runner-label-trusted",
+              "runner_label": "linux"
             },
             "eq": false
-          },
-          {
-            "query": {
-              "kind": "repo.allow-forking"
-            },
-            "eq": true
-          },
-          {
-            "query": {
-              "kind": "repo.fork-pr-run-workflows"
-            },
-            "eq": true
           }
         ]
       },
@@ -1829,10 +1840,21 @@
       "related": [],
       "evidence": [],
       "condition": {
-        "query": {
-          "kind": "repo.public"
-        },
-        "eq": true
+        "all": [
+          {
+            "query": {
+              "kind": "repo.public"
+            },
+            "eq": true
+          },
+          {
+            "query": {
+              "kind": "repo.runner-label-trusted",
+              "runner_label": "linux"
+            },
+            "eq": false
+          }
+        ]
       },
       "key_path": "jobs.later.runs-on[0]",
       "span_text": "self-hosted",
@@ -6315,10 +6337,21 @@
       "related": [],
       "evidence": [],
       "condition": {
-        "query": {
-          "kind": "repo.public"
-        },
-        "eq": true
+        "all": [
+          {
+            "query": {
+              "kind": "repo.public"
+            },
+            "eq": true
+          },
+          {
+            "query": {
+              "kind": "repo.runner-label-trusted",
+              "runner_label": "linux"
+            },
+            "eq": false
+          }
+        ]
       },
       "key_path": "jobs.deploy.runs-on[0]",
       "span_text": "self-hosted",
@@ -6352,22 +6385,33 @@
       "condition": {
         "all": [
           {
+            "all": [
+              {
+                "query": {
+                  "kind": "repo.public"
+                },
+                "eq": false
+              },
+              {
+                "query": {
+                  "kind": "repo.allow-forking"
+                },
+                "eq": true
+              },
+              {
+                "query": {
+                  "kind": "repo.fork-pr-run-workflows"
+                },
+                "eq": true
+              }
+            ]
+          },
+          {
             "query": {
-              "kind": "repo.public"
+              "kind": "repo.runner-label-trusted",
+              "runner_label": "linux"
             },
             "eq": false
-          },
-          {
-            "query": {
-              "kind": "repo.allow-forking"
-            },
-            "eq": true
-          },
-          {
-            "query": {
-              "kind": "repo.fork-pr-run-workflows"
-            },
-            "eq": true
           }
         ]
       },
@@ -9366,10 +9410,21 @@
       "related": [],
       "evidence": [],
       "condition": {
-        "query": {
-          "kind": "repo.public"
-        },
-        "eq": true
+        "all": [
+          {
+            "query": {
+              "kind": "repo.public"
+            },
+            "eq": true
+          },
+          {
+            "query": {
+              "kind": "repo.runner-label-trusted",
+              "runner_label": "linux"
+            },
+            "eq": false
+          }
+        ]
       },
       "key_path": "jobs.probe.runs-on[0]",
       "span_text": "self-hosted",
@@ -9403,22 +9458,33 @@
       "condition": {
         "all": [
           {
+            "all": [
+              {
+                "query": {
+                  "kind": "repo.public"
+                },
+                "eq": false
+              },
+              {
+                "query": {
+                  "kind": "repo.allow-forking"
+                },
+                "eq": true
+              },
+              {
+                "query": {
+                  "kind": "repo.fork-pr-run-workflows"
+                },
+                "eq": true
+              }
+            ]
+          },
+          {
             "query": {
-              "kind": "repo.public"
+              "kind": "repo.runner-label-trusted",
+              "runner_label": "linux"
             },
             "eq": false
-          },
-          {
-            "query": {
-              "kind": "repo.allow-forking"
-            },
-            "eq": true
-          },
-          {
-            "query": {
-              "kind": "repo.fork-pr-run-workflows"
-            },
-            "eq": true
           }
         ]
       },
@@ -21534,14 +21600,6 @@
       "query": {
         "kind": "repo.runner-label-trusted",
         "runner_label": "linux"
-      },
-      "state": "unknown",
-      "reason": "github: answers only the kinds git.*, package.advisories, action.runs-using, action.definition, workflow.definition and, of a named repository, repo.* except repo.pull-request-target-allowed, repo.fork-pr-app-checks and repo.merge-commit-app-checks (the description of each of these kinds in the schema of the facts says why --online does not answer the kind)"
-    },
-    {
-      "query": {
-        "kind": "repo.runner-label-trusted",
-        "runner_label": "self-hosted"
       },
       "state": "unknown",
       "reason": "github: answers only the kinds git.*, package.advisories, action.runs-using, action.definition, workflow.definition and, of a named repository, repo.* except repo.pull-request-target-allowed, repo.fork-pr-app-checks and repo.merge-commit-app-checks (the description of each of these kinds in the schema of the facts says why --online does not answer the kind)"
