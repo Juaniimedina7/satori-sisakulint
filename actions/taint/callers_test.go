@@ -231,7 +231,7 @@ func TestCallersInputDefault(t *testing.T) {
 }
 
 func TestCallersInputCallerInconclusive(t *testing.T) {
-	ci := "on: issues\njobs:\n  a:\n    runs-on: ubuntu-latest\n    outputs: {o: x}\n    steps: [{run: 'true'}]\n  c:\n    needs: a\n    uses: ./.github/workflows/called.yml\n    with:\n      t: ${{ needs.a.outputs.o }}\n"
+	ci := "on: issues\njobs:\n  a:\n    runs-on: ubuntu-latest\n    outputs: {o: '${{ steps.s.outputs.o }}'}\n    steps: [{id: s, run: 'true'}]\n  c:\n    needs: a\n    uses: ./.github/workflows/called.yml\n    with:\n      t: ${{ needs.a.outputs.o }}\n"
 	c := callersOf(t, true, [2]string{".github/workflows/called.yml", calledEcho}, [2]string{".github/workflows/ci.yml", ci})
 	if r := sinkRef(t, c, ".github/workflows/called.yml"); r.Verdict != analysis.Inconclusive || r.InconclusiveKind != analysis.InconclusiveRefJob {
 		t.Fatalf("ref = %+v", r)
@@ -368,7 +368,7 @@ func TestCallersConcurrent(t *testing.T) {
 func TestCallersInputNarrowKeepsInconclusive(t *testing.T) {
 	called := "on:\n  workflow_call:\n    inputs: {t: {type: string}}\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - if: github.event_name == 'push'\n        run: echo \"${{ inputs.t }}\"\n"
 	a := "on: issues\njobs:\n  c:\n    uses: ./.github/workflows/called.yml\n    with:\n      t: ${{ github.event.issue.title }}\n"
-	b := "on: push\njobs:\n  x:\n    runs-on: ubuntu-latest\n    outputs: {y: z}\n    steps: [{run: 'true'}]\n  c:\n    needs: x\n    uses: ./.github/workflows/called.yml\n    with:\n      t: ${{ needs.x.outputs.y }}\n"
+	b := "on: push\njobs:\n  x:\n    runs-on: ubuntu-latest\n    outputs: {y: '${{ steps.s.outputs.y }}'}\n    steps: [{id: s, run: 'true'}]\n  c:\n    needs: x\n    uses: ./.github/workflows/called.yml\n    with:\n      t: ${{ needs.x.outputs.y }}\n"
 	c := callersOf(t, true, [2]string{".github/workflows/called.yml", called}, [2]string{".github/workflows/a.yml", a}, [2]string{".github/workflows/b.yml", b})
 	if r := sinkRef(t, c, ".github/workflows/called.yml"); r.Verdict != analysis.Inconclusive || r.InconclusiveKind != analysis.InconclusiveRefJob {
 		t.Fatalf("ref = %+v", r)

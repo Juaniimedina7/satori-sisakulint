@@ -57957,7 +57957,7 @@
             {
               "input_kind": "workflow",
               "name": "job-output.yml",
-              "text": "# situation: the job a sets its output o from the output of its step s,\n#   which a script writes to $GITHUB_OUTPUT; the job b passes\n#   needs.a.outputs.o to tar after the file names, by ${{ }} inside quotes.\n# reason: the value is what another job computes at run time, so whether an\n#   attacker controls it is not known.\n# cause: the rule does not yet follow the output of a job back to what sets\n#   it.\n# attack-value: needs.a.outputs.o = \"--to-command=echo PWNED\"\n# attack-run-behavior: when the step s writes o with the value to\n#   $GITHUB_OUTPUT, tar in the job b reads the word as --to-command and runs\n#   echo PWNED for notes.txt as it extracts it, which prints PWNED.\non: issues\njobs:\n  a:\n    runs-on: ubuntu-latest\n    outputs:\n      o: ${{ steps.s.outputs.o }}\n    steps:\n      - id: s\n        run: echo \"o=x\" >> \"$GITHUB_OUTPUT\"\n  b:\n    needs: a\n    runs-on: ubuntu-latest\n    steps:\n      - run: tar -xf archive.tar notes.txt \"${{ needs.a.outputs.o }}\"\n",
+              "text": "# situation: the job a sets its output o from the output of its step s,\n#   which a script writes to $GITHUB_OUTPUT; the job b passes\n#   needs.a.outputs.o to tar after the file names, by ${{ }} inside quotes.\n# reason: the value is what another job computes at run time, so whether an\n#   attacker controls it is not known.\n# cause: the rule follows the output of a job back to what sets it only\n#   when a script writes it as literal text; here the script writes the text\n#   of a file.\n# attack-value: needs.a.outputs.o = \"--to-command=echo PWNED\"\n# attack-run-behavior: when the step s writes o with the value to\n#   $GITHUB_OUTPUT, tar in the job b reads the word as --to-command and runs\n#   echo PWNED for notes.txt as it extracts it, which prints PWNED.\non: issues\njobs:\n  a:\n    runs-on: ubuntu-latest\n    outputs:\n      o: ${{ steps.s.outputs.o }}\n    steps:\n      - id: s\n        run: echo \"o=$(cat o.txt)\" >> \"$GITHUB_OUTPUT\"\n  b:\n    needs: a\n    runs-on: ubuntu-latest\n    steps:\n      - run: tar -xf archive.tar notes.txt \"${{ needs.a.outputs.o }}\"\n",
               "facts": [
                 {
                   "query": {
@@ -57986,7 +57986,7 @@
               "notes": {
                 "situation": "the job a sets its output o from the output of its step s, which a script writes to $GITHUB_OUTPUT; the job b passes needs.a.outputs.o to tar after the file names, by ${{ }} inside quotes.",
                 "reason": "the value is what another job computes at run time, so whether an attacker controls it is not known.",
-                "cause": "the rule does not yet follow the output of a job back to what sets it.",
+                "cause": "the rule follows the output of a job back to what sets it only when a script writes it as literal text; here the script writes the text of a file.",
                 "attack_value": {
                   "carrier": "needs.a.outputs.o",
                   "value": "--to-command=echo PWNED"
@@ -93563,7 +93563,7 @@
             {
               "input_kind": "workflow",
               "name": "job-output.yml",
-              "text": "# situation: on issues, a job with cache-mode: write saves build with\n#   actions/cache/save under a key that has ${{ needs.a.outputs.o }}.\n# reason: the value is what another job computes at run time, so whether an\n#   attacker controls it is not known.\n# attack-value: needs.a.outputs.o = \"deps-Linux-5f4dcc3b5aa765d61d8327deb882cf99\"\n# attack-run-behavior: when ${{ needs.a.outputs.o }} holds the value, the job\n#   saves build to the cache of the default branch's scope under build-<value>,\n#   a key the attacker chose.\non: issues\ncache-mode: write\njobs:\n  a:\n    runs-on: ubuntu-latest\n    outputs:\n      o: ${{ steps.s.outputs.o }}\n    steps:\n      - id: s\n        run: echo \"o=x\" >> \"$GITHUB_OUTPUT\"\n  b:\n    needs: a\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/cache/save@v4\n        with:\n          path: build\n          key: build-${{ needs.a.outputs.o }}\n",
+              "text": "# situation: on issues, a job with cache-mode: write saves build with\n#   actions/cache/save under a key that has ${{ needs.a.outputs.o }}.\n# reason: the value is what another job computes at run time, so whether an\n#   attacker controls it is not known.\n# attack-value: needs.a.outputs.o = \"deps-Linux-5f4dcc3b5aa765d61d8327deb882cf99\"\n# attack-run-behavior: when ${{ needs.a.outputs.o }} holds the value, the job\n#   saves build to the cache of the default branch's scope under build-<value>,\n#   a key the attacker chose.\non: issues\ncache-mode: write\njobs:\n  a:\n    runs-on: ubuntu-latest\n    outputs:\n      o: ${{ steps.s.outputs.o }}\n    steps:\n      - id: s\n        run: echo \"o=$(cat o.txt)\" >> \"$GITHUB_OUTPUT\"\n  b:\n    needs: a\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/cache/save@v4\n        with:\n          path: build\n          key: build-${{ needs.a.outputs.o }}\n",
               "facts": [
                 {
                   "query": {
@@ -108879,7 +108879,7 @@
             {
               "input_kind": "workflow",
               "name": "job-output.yml",
-              "text": "# situation: the job a sets its output o from the output of its step s,\n#   which a script writes to $GITHUB_OUTPUT; the job b writes\n#   needs.a.outputs.o into its run script by ${{ }}. diff_report.yml of\n#   checkstyle/checkstyle (commit 11ce9d3b20c951741c5518ec6a967c407ee54e14,\n#   GHSL-2020-183) has this form on issue_comment: the job parse_body writes\n#   lines of the description of the pull request to the outputs of its step\n#   parse, and the job make_report writes needs.parse_body.outputs.projects_link\n#   into its run (line 82).\n# reason: the value is what another job computes at run time, so whether an\n#   attacker controls it is not known.\n# cause: the rule does not yet follow the output of a job back to what sets\n#   it.\n# attack-value: needs.a.outputs.o = \"\\\"; echo PWNED; echo \\\"\"\n# attack-run-behavior: when the step s writes o with the value to\n#   $GITHUB_OUTPUT, the script of the job b becomes echo \"\"; echo PWNED;\n#   echo \"\", and bash runs the second echo as a command, which prints PWNED.\n# advisory: https://securitylab.github.com/advisories/GHSL-2020-183-checkstyle-checkstyle-workflow/\non: issues\njobs:\n  a:\n    runs-on: ubuntu-latest\n    outputs:\n      o: ${{ steps.s.outputs.o }}\n    steps:\n      - id: s\n        run: echo \"o=x\" >> \"$GITHUB_OUTPUT\"\n  b:\n    needs: a\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"${{ needs.a.outputs.o }}\"\n",
+              "text": "# situation: the job a sets its output o from the output of its step s,\n#   which a script writes to $GITHUB_OUTPUT; the job b writes\n#   needs.a.outputs.o into its run script by ${{ }}. diff_report.yml of\n#   checkstyle/checkstyle (commit 11ce9d3b20c951741c5518ec6a967c407ee54e14,\n#   GHSL-2020-183) has this form on issue_comment: the job parse_body writes\n#   lines of the description of the pull request to the outputs of its step\n#   parse, and the job make_report writes needs.parse_body.outputs.projects_link\n#   into its run (line 82).\n# reason: the value is what another job computes at run time, so whether an\n#   attacker controls it is not known.\n# cause: the rule follows the output of a job back to what sets it only\n#   when a script writes it as literal text; here the script writes the text\n#   of a file.\n# attack-value: needs.a.outputs.o = \"\\\"; echo PWNED; echo \\\"\"\n# attack-run-behavior: when the step s writes o with the value to\n#   $GITHUB_OUTPUT, the script of the job b becomes echo \"\"; echo PWNED;\n#   echo \"\", and bash runs the second echo as a command, which prints PWNED.\n# advisory: https://securitylab.github.com/advisories/GHSL-2020-183-checkstyle-checkstyle-workflow/\non: issues\njobs:\n  a:\n    runs-on: ubuntu-latest\n    outputs:\n      o: ${{ steps.s.outputs.o }}\n    steps:\n      - id: s\n        run: echo \"o=$(cat o.txt)\" >> \"$GITHUB_OUTPUT\"\n  b:\n    needs: a\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"${{ needs.a.outputs.o }}\"\n",
               "facts": [
                 {
                   "query": {
@@ -108908,7 +108908,7 @@
               "notes": {
                 "situation": "the job a sets its output o from the output of its step s, which a script writes to $GITHUB_OUTPUT; the job b writes needs.a.outputs.o into its run script by ${{ }}. diff_report.yml of checkstyle/checkstyle (commit 11ce9d3b20c951741c5518ec6a967c407ee54e14, GHSL-2020-183) has this form on issue_comment: the job parse_body writes lines of the description of the pull request to the outputs of its step parse, and the job make_report writes needs.parse_body.outputs.projects_link into its run (line 82).",
                 "reason": "the value is what another job computes at run time, so whether an attacker controls it is not known.",
-                "cause": "the rule does not yet follow the output of a job back to what sets it.",
+                "cause": "the rule follows the output of a job back to what sets it only when a script writes it as literal text; here the script writes the text of a file.",
                 "attack_value": {
                   "carrier": "needs.a.outputs.o",
                   "value": "\"; echo PWNED; echo \""
@@ -124984,7 +124984,7 @@
             {
               "input_kind": "workflow",
               "name": "job-output.yml",
-              "text": "# situation: the job a sets its output o from the output of its step s,\n#   which a script writes to $GITHUB_OUTPUT; the job b writes\n#   needs.a.outputs.o to $GITHUB_PATH by ${{ }}.\n# reason: the value is what another job computes at run time, so whether an\n#   attacker controls it is not known.\n# cause: the rule does not yet follow the output of a job back to what sets\n#   it.\n# attack-value: needs.a.outputs.o = \"x\\n/tmp/PWNED\"\n# attack-run-behavior: when the step s writes to o a value an attacker\n#   wrote, such as this one, the script of b writes the lines v=x and\n#   /tmp/PWNED to $GITHUB_PATH, and the steps after it get /tmp/PWNED first\n#   in PATH. As written, s writes o=x, and the line is v=x.\non: issues\njobs:\n  a:\n    runs-on: ubuntu-latest\n    outputs:\n      o: ${{ steps.s.outputs.o }}\n    steps:\n      - id: s\n        run: echo \"o=x\" >> \"$GITHUB_OUTPUT\"\n  b:\n    needs: a\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"v=${{ needs.a.outputs.o }}\" >> \"$GITHUB_PATH\"\n",
+              "text": "# situation: the job a sets its output o from the output of its step s,\n#   which a script writes to $GITHUB_OUTPUT; the job b writes\n#   needs.a.outputs.o to $GITHUB_PATH by ${{ }}.\n# reason: the value is what another job computes at run time, so whether an\n#   attacker controls it is not known.\n# cause: the rule follows the output of a job back to what sets it only\n#   when a script writes it as literal text; here the script writes the text\n#   of a file.\n# attack-value: needs.a.outputs.o = \"x\\n/tmp/PWNED\"\n# attack-run-behavior: when the step s writes to o a value an attacker\n#   wrote, such as this one, the script of b writes the lines v=x and\n#   /tmp/PWNED to $GITHUB_PATH, and the steps after it get /tmp/PWNED first\n#   in PATH. As written, s writes o=x, and the line is v=x.\non: issues\njobs:\n  a:\n    runs-on: ubuntu-latest\n    outputs:\n      o: ${{ steps.s.outputs.o }}\n    steps:\n      - id: s\n        run: echo \"o=$(cat o.txt)\" >> \"$GITHUB_OUTPUT\"\n  b:\n    needs: a\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"v=${{ needs.a.outputs.o }}\" >> \"$GITHUB_PATH\"\n",
               "facts": [
                 {
                   "query": {
@@ -125013,7 +125013,7 @@
               "notes": {
                 "situation": "the job a sets its output o from the output of its step s, which a script writes to $GITHUB_OUTPUT; the job b writes needs.a.outputs.o to $GITHUB_PATH by ${{ }}.",
                 "reason": "the value is what another job computes at run time, so whether an attacker controls it is not known.",
-                "cause": "the rule does not yet follow the output of a job back to what sets it.",
+                "cause": "the rule follows the output of a job back to what sets it only when a script writes it as literal text; here the script writes the text of a file.",
                 "attack_value": {
                   "carrier": "needs.a.outputs.o",
                   "value": "x\n/tmp/PWNED"
@@ -131827,7 +131827,7 @@
             {
               "input_kind": "workflow",
               "name": "job-output.yml",
-              "text": "# situation: the job a sets its output o from the output of its step s,\n#   which a script writes to $GITHUB_OUTPUT; the job b writes\n#   needs.a.outputs.o to $GITHUB_ENV by ${{ }}.\n# reason: the value is what another job computes at run time, so whether an\n#   attacker controls it is not known.\n# cause: the rule does not yet follow the output of a job back to what sets\n#   it.\n# attack-value: needs.a.outputs.o = \"x\\nPWNED=1\"\n# attack-run-behavior: here s writes o=x, so o is x and b appends the one\n#   line v=x. Were o this value (a script of s that writes an attacker's\n#   text as o), the script of b would become echo \"v=x<line break>PWNED=1\"\n#   >> \"$GITHUB_ENV\", which appends v=x and PWNED=1, and the runner would\n#   set PWNED to 1.\non: issues\njobs:\n  a:\n    runs-on: ubuntu-latest\n    outputs:\n      o: ${{ steps.s.outputs.o }}\n    steps:\n      - id: s\n        run: echo \"o=x\" >> \"$GITHUB_OUTPUT\"\n  b:\n    needs: a\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"v=${{ needs.a.outputs.o }}\" >> \"$GITHUB_ENV\"\n",
+              "text": "# situation: the job a sets its output o from the output of its step s,\n#   which a script writes to $GITHUB_OUTPUT; the job b writes\n#   needs.a.outputs.o to $GITHUB_ENV by ${{ }}.\n# reason: the value is what another job computes at run time, so whether an\n#   attacker controls it is not known.\n# cause: the rule follows the output of a job back to what sets it only\n#   when a script writes it as literal text; here the script writes the text\n#   of a file.\n# attack-value: needs.a.outputs.o = \"x\\nPWNED=1\"\n# attack-run-behavior: here s writes o=x, so o is x and b appends the one\n#   line v=x. Were o this value (a script of s that writes an attacker's\n#   text as o), the script of b would become echo \"v=x<line break>PWNED=1\"\n#   >> \"$GITHUB_ENV\", which appends v=x and PWNED=1, and the runner would\n#   set PWNED to 1.\non: issues\njobs:\n  a:\n    runs-on: ubuntu-latest\n    outputs:\n      o: ${{ steps.s.outputs.o }}\n    steps:\n      - id: s\n        run: echo \"o=$(cat o.txt)\" >> \"$GITHUB_OUTPUT\"\n  b:\n    needs: a\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"v=${{ needs.a.outputs.o }}\" >> \"$GITHUB_ENV\"\n",
               "facts": [
                 {
                   "query": {
@@ -131856,7 +131856,7 @@
               "notes": {
                 "situation": "the job a sets its output o from the output of its step s, which a script writes to $GITHUB_OUTPUT; the job b writes needs.a.outputs.o to $GITHUB_ENV by ${{ }}.",
                 "reason": "the value is what another job computes at run time, so whether an attacker controls it is not known.",
-                "cause": "the rule does not yet follow the output of a job back to what sets it.",
+                "cause": "the rule follows the output of a job back to what sets it only when a script writes it as literal text; here the script writes the text of a file.",
                 "attack_value": {
                   "carrier": "needs.a.outputs.o",
                   "value": "x\nPWNED=1"
@@ -146878,7 +146878,7 @@
             {
               "input_kind": "workflow",
               "name": "job-output.yml",
-              "text": "# situation: the job a sets its output o from the output of its step s,\n#   which a script writes to $GITHUB_OUTPUT; the job b writes\n#   needs.a.outputs.o to $GITHUB_OUTPUT by ${{ }}.\n# reason: the value is what another job computes at run time, so whether an\n#   attacker controls it is not known.\n# cause: the rule does not yet follow the output of a job back to what sets\n#   it.\n# attack-value: needs.a.outputs.o = \"x\\nPWNED=1\"\n# attack-run-behavior: when o holds an attacker's text such as this, ${{ }}\n#   puts its two lines inside the double quotes of the echo, which writes the\n#   lines v=x and PWNED=1 to $GITHUB_OUTPUT, and the runner sets the outputs v\n#   and PWNED. As the step s is written here, o is x.\non: issues\njobs:\n  a:\n    runs-on: ubuntu-latest\n    outputs:\n      o: ${{ steps.s.outputs.o }}\n    steps:\n      - id: s\n        run: echo \"o=x\" >> \"$GITHUB_OUTPUT\"\n  b:\n    needs: a\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"v=${{ needs.a.outputs.o }}\" >> \"$GITHUB_OUTPUT\"\n",
+              "text": "# situation: the job a sets its output o from the output of its step s,\n#   which a script writes to $GITHUB_OUTPUT; the job b writes\n#   needs.a.outputs.o to $GITHUB_OUTPUT by ${{ }}.\n# reason: the value is what another job computes at run time, so whether an\n#   attacker controls it is not known.\n# cause: the rule follows the output of a job back to what sets it only\n#   when a script writes it as literal text; here the script writes the text\n#   of a file.\n# attack-value: needs.a.outputs.o = \"x\\nPWNED=1\"\n# attack-run-behavior: when o holds an attacker's text such as this, ${{ }}\n#   puts its two lines inside the double quotes of the echo, which writes the\n#   lines v=x and PWNED=1 to $GITHUB_OUTPUT, and the runner sets the outputs v\n#   and PWNED. As the step s is written here, o is what o.txt holds.\non: issues\njobs:\n  a:\n    runs-on: ubuntu-latest\n    outputs:\n      o: ${{ steps.s.outputs.o }}\n    steps:\n      - id: s\n        run: echo \"o=$(cat o.txt)\" >> \"$GITHUB_OUTPUT\"\n  b:\n    needs: a\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"v=${{ needs.a.outputs.o }}\" >> \"$GITHUB_OUTPUT\"\n",
               "facts": [
                 {
                   "query": {
@@ -146907,12 +146907,12 @@
               "notes": {
                 "situation": "the job a sets its output o from the output of its step s, which a script writes to $GITHUB_OUTPUT; the job b writes needs.a.outputs.o to $GITHUB_OUTPUT by ${{ }}.",
                 "reason": "the value is what another job computes at run time, so whether an attacker controls it is not known.",
-                "cause": "the rule does not yet follow the output of a job back to what sets it.",
+                "cause": "the rule follows the output of a job back to what sets it only when a script writes it as literal text; here the script writes the text of a file.",
                 "attack_value": {
                   "carrier": "needs.a.outputs.o",
                   "value": "x\nPWNED=1"
                 },
-                "attack_run_behavior": "when o holds an attacker's text such as this, ${{ }} puts its two lines inside the double quotes of the echo, which writes the lines v=x and PWNED=1 to $GITHUB_OUTPUT, and the runner sets the outputs v and PWNED. As the step s is written here, o is x."
+                "attack_run_behavior": "when o holds an attacker's text such as this, ${{ }} puts its two lines inside the double quotes of the echo, which writes the lines v=x and PWNED=1 to $GITHUB_OUTPUT, and the runner sets the outputs v and PWNED. As the step s is written here, o is what o.txt holds."
               }
             }
           ]
@@ -155871,7 +155871,7 @@
             {
               "input_kind": "workflow",
               "name": "job-output.yml",
-              "text": "# situation: the job a gives the output o, and in the job j a step sends a\n#   request with curl and the secret DEPLOY_TOKEN to the host\n#   needs.a.outputs.o names.\n# reason: the output is what a script of the job a writes at run time.\n# cause: the rule does not yet follow the outputs of another job.\n# attack: the attacker makes the value attacker.example, where the value\n#   comes from what the attacker writes.\n# attack-run-behavior: curl sends the request with the secret to\n#   attacker.example.\non: issues\njobs:\n  a:\n    runs-on: ubuntu-latest\n    outputs:\n      o: ${{ steps.s.outputs.o }}\n    steps:\n      - id: s\n        run: echo \"o=api.example.com\" >> \"$GITHUB_OUTPUT\"\n  j:\n    needs: a\n    runs-on: ubuntu-latest\n    env:\n      DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}\n    steps:\n      - run: |\n          curl -fsS -H \"Authorization: Bearer $DEPLOY_TOKEN\" \"https://${{ needs.a.outputs.o }}/status\"\n",
+              "text": "# situation: the job a gives the output o, and in the job j a step sends a\n#   request with curl and the secret DEPLOY_TOKEN to the host\n#   needs.a.outputs.o names.\n# reason: the output is what a script of the job a writes at run time.\n# cause: the rule follows the outputs of another job only to a write of\n#   literal text; here the script writes the text of a file.\n# attack: the attacker makes the value attacker.example, where the value\n#   comes from what the attacker writes.\n# attack-run-behavior: curl sends the request with the secret to\n#   attacker.example.\non: issues\njobs:\n  a:\n    runs-on: ubuntu-latest\n    outputs:\n      o: ${{ steps.s.outputs.o }}\n    steps:\n      - id: s\n        run: echo \"o=$(cat host.txt)\" >> \"$GITHUB_OUTPUT\"\n  j:\n    needs: a\n    runs-on: ubuntu-latest\n    env:\n      DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}\n    steps:\n      - run: |\n          curl -fsS -H \"Authorization: Bearer $DEPLOY_TOKEN\" \"https://${{ needs.a.outputs.o }}/status\"\n",
               "facts": [
                 {
                   "query": {
@@ -155900,7 +155900,7 @@
               "notes": {
                 "situation": "the job a gives the output o, and in the job j a step sends a request with curl and the secret DEPLOY_TOKEN to the host needs.a.outputs.o names.",
                 "reason": "the output is what a script of the job a writes at run time.",
-                "cause": "the rule does not yet follow the outputs of another job.",
+                "cause": "the rule follows the outputs of another job only to a write of literal text; here the script writes the text of a file.",
                 "attack": "the attacker makes the value attacker.example, where the value comes from what the attacker writes.",
                 "attack_run_behavior": "curl sends the request with the secret to attacker.example."
               }
@@ -177794,7 +177794,7 @@
             {
               "input_kind": "workflow",
               "name": "job-output.yml",
-              "text": "# situation: the job a writes the output o from a script, the step p of\n#   the job b prints needs.a.outputs.o, and the release step writes the\n#   output tag of the step p into its script.\n# reason: the output o is what the script of the job a writes at run\n#   time.\n# cause: the rule does not yet follow the outputs of another job.\n# attack: an attacker who controls the value writes x ##[set-output\n#   name=tag;]$(id) in the value.\n# attack-run-behavior: the step prints the value; were the value an\n#   attacker's x ##[set-output name=tag;]$(id), the runner would set the\n#   output tag of the step, and the release step would run id.\non: issues\npermissions: {}\njobs:\n  a:\n    runs-on: ubuntu-latest\n    outputs:\n      o: ${{ steps.s.outputs.o }}\n    steps:\n      - id: s\n        run: echo \"o=x\" >> \"$GITHUB_OUTPUT\"\n  b:\n    needs: a\n    runs-on: ubuntu-latest\n    steps:\n      - id: p\n        run: echo \"${{ needs.a.outputs.o }}\"\n      - run: ./release.sh \"${{ steps.p.outputs.tag }}\"\n",
+              "text": "# situation: the job a writes the output o from a script, the step p of\n#   the job b prints needs.a.outputs.o, and the release step writes the\n#   output tag of the step p into its script.\n# reason: the output o is what the script of the job a writes at run\n#   time.\n# cause: the rule follows the outputs of another job only to a write of\n#   literal text; here the script writes the text of a file.\n# attack: an attacker who controls the value writes x ##[set-output\n#   name=tag;]$(id) in the value.\n# attack-run-behavior: the step prints the value; were the value an\n#   attacker's x ##[set-output name=tag;]$(id), the runner would set the\n#   output tag of the step, and the release step would run id.\non: issues\npermissions: {}\njobs:\n  a:\n    runs-on: ubuntu-latest\n    outputs:\n      o: ${{ steps.s.outputs.o }}\n    steps:\n      - id: s\n        run: echo \"o=$(cat o.txt)\" >> \"$GITHUB_OUTPUT\"\n  b:\n    needs: a\n    runs-on: ubuntu-latest\n    steps:\n      - id: p\n        run: echo \"${{ needs.a.outputs.o }}\"\n      - run: ./release.sh \"${{ steps.p.outputs.tag }}\"\n",
               "facts": [
                 {
                   "query": {
@@ -177816,7 +177816,7 @@
               "notes": {
                 "situation": "the job a writes the output o from a script, the step p of the job b prints needs.a.outputs.o, and the release step writes the output tag of the step p into its script.",
                 "reason": "the output o is what the script of the job a writes at run time.",
-                "cause": "the rule does not yet follow the outputs of another job.",
+                "cause": "the rule follows the outputs of another job only to a write of literal text; here the script writes the text of a file.",
                 "attack": "an attacker who controls the value writes x ##[set-output name=tag;]$(id) in the value.",
                 "attack_run_behavior": "the step prints the value; were the value an attacker's x ##[set-output name=tag;]$(id), the runner would set the output tag of the step, and the release step would run id."
               }
@@ -187077,7 +187077,7 @@
             {
               "input_kind": "workflow",
               "name": "job-output.yml",
-              "text": "# situation: on issues, a job b prints the output o of the job a it needs,\n#   which a step of a writes. The job b sets ACTIONS_ALLOW_UNSECURE_COMMANDS\n#   to true, and a step comes after.\n# reason: the output is known at run time only, so whether an attacker\n#   controls it is not known.\n# cause: the rule does not yet follow what a script writes to\n#   $GITHUB_OUTPUT.\n# attack: an attacker who controls the output writes ##[set-env\n#   name=BASH_ENV;]$(id) in it.\n# attack-run-behavior: the step prints the value; were the value an\n#   attacker's ##[set-env name=BASH_ENV;]$(id), the runner would set\n#   BASH_ENV, and the bash of the next step would run id.\non: issues\npermissions: {}\njobs:\n  a:\n    runs-on: ubuntu-latest\n    outputs:\n      o: ${{ steps.s.outputs.o }}\n    steps:\n      - id: s\n        run: echo \"o=x\" >> \"$GITHUB_OUTPUT\"\n  b:\n    needs: a\n    runs-on: ubuntu-latest\n    env:\n      ACTIONS_ALLOW_UNSECURE_COMMANDS: true\n    steps:\n      - run: echo \"${{ needs.a.outputs.o }}\"\n      - run: echo next\n",
+              "text": "# situation: on issues, a job b prints the output o of the job a it needs,\n#   which a step of a writes. The job b sets ACTIONS_ALLOW_UNSECURE_COMMANDS\n#   to true, and a step comes after.\n# reason: the output is known at run time only, so whether an attacker\n#   controls it is not known.\n# cause: the rule follows what a script writes to $GITHUB_OUTPUT only when\n#   it is literal text; here the script writes the text of a file.\n# attack: an attacker who controls the output writes ##[set-env\n#   name=BASH_ENV;]$(id) in it.\n# attack-run-behavior: the step prints the value; were the value an\n#   attacker's ##[set-env name=BASH_ENV;]$(id), the runner would set\n#   BASH_ENV, and the bash of the next step would run id.\non: issues\npermissions: {}\njobs:\n  a:\n    runs-on: ubuntu-latest\n    outputs:\n      o: ${{ steps.s.outputs.o }}\n    steps:\n      - id: s\n        run: echo \"o=$(cat o.txt)\" >> \"$GITHUB_OUTPUT\"\n  b:\n    needs: a\n    runs-on: ubuntu-latest\n    env:\n      ACTIONS_ALLOW_UNSECURE_COMMANDS: true\n    steps:\n      - run: echo \"${{ needs.a.outputs.o }}\"\n      - run: echo next\n",
               "facts": [
                 {
                   "query": {
@@ -187099,7 +187099,7 @@
               "notes": {
                 "situation": "on issues, a job b prints the output o of the job a it needs, which a step of a writes. The job b sets ACTIONS_ALLOW_UNSECURE_COMMANDS to true, and a step comes after.",
                 "reason": "the output is known at run time only, so whether an attacker controls it is not known.",
-                "cause": "the rule does not yet follow what a script writes to $GITHUB_OUTPUT.",
+                "cause": "the rule follows what a script writes to $GITHUB_OUTPUT only when it is literal text; here the script writes the text of a file.",
                 "attack": "an attacker who controls the output writes ##[set-env name=BASH_ENV;]$(id) in it.",
                 "attack_run_behavior": "the step prints the value; were the value an attacker's ##[set-env name=BASH_ENV;]$(id), the runner would set BASH_ENV, and the bash of the next step would run id."
               }

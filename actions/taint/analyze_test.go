@@ -331,6 +331,68 @@ jobs:
 		"run steps.outer.outputs.o NotControlled")
 }
 
+// needs.<id>.outputs.<name> of a job of the workflow whose output is a
+// step's output that its script writes to $GITHUB_OUTPUT only as literal
+// text gives nothing; a value not literal, a line not read, or a step not
+// a script keeps it inconclusive. A step no attacker's run reaches gives
+// nothing, as github.event there does not.
+func TestAnalyzeJobOutputsWritten(t *testing.T) {
+	job := func(run string) string {
+		return `on: issues
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    outputs:
+      v: ${{ steps.s.outputs.v }}
+      w: x-${{ steps.s.outputs.v }}
+      u: ${{ steps.u.outputs.v }}
+    steps:
+      - id: s
+        run: ` + run + `
+      - id: u
+        uses: some/action@v1
+  b:
+    needs: a
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "${{ needs.a.outputs.v }} ${{ needs.a.outputs.w }} ${{ needs.a.outputs.u }}"
+`
+	}
+	check(t, job(`echo "v=0.47.0" >> "$GITHUB_OUTPUT"`), false,
+		"run needs.a.outputs.v NotControlled",
+		"run needs.a.outputs.w NotControlled",
+		"run needs.a.outputs.u Inconclusive job-output")
+	for _, run := range []string{
+		`echo "v=$(cat f)" >> "$GITHUB_OUTPUT"`,
+		`cat f >> "$GITHUB_OUTPUT"`,
+		`echo "v=1" >> "$GITHUB_OUTPUT"; printf '%s\n' "$X" >> "$GITHUB_OUTPUT"`,
+		`echo "w=1" >> "$GITHUB_OUTPUT"`,
+	} {
+		check(t, job(run), false,
+			"run needs.a.outputs.v Inconclusive job-output",
+			"run needs.a.outputs.w Inconclusive job-output",
+			"run needs.a.outputs.u Inconclusive job-output")
+	}
+	check(t, `on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo
+  b:
+    needs: a
+    runs-on: ubuntu-latest
+    if: github.event_name == 'nothing'
+    steps:
+      - run: echo "${{ needs.a.outputs.v }}"
+`, false,
+		"run needs.a.outputs.v NotControlled")
+}
+
 // The kind of needs.<id>.outputs is the form of the job needed; a job not
 // in needs gives nothing, and a composite action has no
 // needs.

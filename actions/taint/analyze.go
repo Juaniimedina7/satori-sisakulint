@@ -499,7 +499,7 @@ func (c scope) classify(path []expr.PathElem, env int, form writtenForm) ExprRef
 		}
 	case "needs":
 		if n := name(2); n == "outputs" || n == "" {
-			return c.jobOutput(name(1))
+			return c.jobOutput(name(1), name(3))
 		}
 	case "inputs":
 		if c.inputs {
@@ -710,9 +710,15 @@ func stepGap(s workflow.Step) analysis.InconclusiveRefKind {
 // jobOutput is what needs.<id>.outputs is: inconclusive, of the kind of
 // the job needed; nothing for a job not in needs and in an
 // action.yml, which has no needs. An id not written out is
-// the least decided of the jobs needed.
-func (c scope) jobOutput(id string) ExprRef {
-	if c.job == nil || c.job.Needs.Status != workflow.Present {
+// the least decided of the jobs needed. Nothing too in a step that no
+// attacker's run reaches (no events, nor a run whose attacker writes vars
+// or secrets) and that has no inputs: at worst the output is a value an attacker writes, which
+// gives nothing there, as github.event does not.
+func (c scope) jobOutput(id, name string) ExprRef {
+	if c.job == nil || c.job.Needs.Status != workflow.Present || len(c.events) == 0 && len(c.anyEvents) == 0 && !c.inputs {
+		return ExprRef{}
+	}
+	if c.literalJobOutput(id, name) {
 		return ExprRef{}
 	}
 	g := analysis.InconclusiveRefUnset
@@ -729,6 +735,80 @@ func (c scope) jobOutput(id string) ExprRef {
 		return ExprRef{}
 	}
 	return ExprRef{Verdict: analysis.Inconclusive, InconclusiveKind: g}
+}
+
+// literalJobOutput is whether the output name of the job id needed, a
+// job of steps of the workflow, is written in the workflow: its value in
+// jobs.<id>.outputs is literal text and steps.<id>.outputs.<name> of
+// steps that run a script, each of which writes the output to
+// $GITHUB_OUTPUT only as literal text and writes no line it is not read.
+func (c scope) literalJobOutput(id, name string) bool {
+	if id == "" || name == "" || c.jobs == nil {
+		return false
+	}
+	j, ok := c.jobs[id]
+	if !ok || j.Kind != workflow.JobRunner || j.Outputs.Status != workflow.Present || j.Steps.Status != workflow.Present {
+		return false
+	}
+	var v *workflow.Field[workflow.String]
+	for _, ent := range j.Outputs.Value.Entries {
+		if expr.FoldName(ent.Key.AsString()) == name {
+			v = &ent.Value
+		}
+	}
+	if v == nil || v.Status != workflow.Present {
+		return false
+	}
+	steps := j.Steps.Value.Items
+	e := c
+	e.job, e.before, e.order, e.memo = &j, steps, workflow.OrderOf(steps), map[envKey]ExprRef{}
+	e.jobNarrowings, e.stepNarrowing = nil, attacker.Narrowing{} // the ifs of another job
+	if e.cross == nil {
+		e.cross = &crossMemo{}
+	}
+	for _, p := range v.Value.Parts {
+		if !p.Expr {
+			continue
+		}
+		path, ok := expr.AccessPath(p.Tree)
+		if p.Tree == nil || !ok || len(path) != 4 || !expr.EqualName(path[0].Name, "steps") || path[1].Name == "" || !expr.EqualName(path[2].Name, "outputs") || path[3].Name == "" {
+			return false
+		}
+		if !e.literalStepOutput(expr.FoldName(path[1].Name), expr.FoldName(path[3].Name)) {
+			return false
+		}
+	}
+	return true
+}
+
+// literalStepOutput is whether each step of c.before with the id runs a
+// script that writes the output name to $GITHUB_OUTPUT only as literal
+// text, at least once, and writes no line to it that is not read.
+func (c scope) literalStepOutput(id, name string) bool {
+	found := false
+	for i, s := range c.before {
+		if s.ID.Status != workflow.Present || expr.FoldName(s.ID.Value.AsString()) != id {
+			continue
+		}
+		if stepGap(s) != analysis.InconclusiveRefStepRun {
+			return false
+		}
+		written := false
+		for _, w := range c.writesOf(i) {
+			if w.file != analysis.EnvironmentFileOutput {
+				continue
+			}
+			if w.unread || expr.FoldName(w.name) == name && !w.literal {
+				return false
+			}
+			written = written || expr.FoldName(w.name) == name
+		}
+		if !written {
+			return false
+		}
+		found = true
+	}
+	return found
 }
 
 // jobGap is the kind of the outputs of j, or InconclusiveRefUnset for a job whose form

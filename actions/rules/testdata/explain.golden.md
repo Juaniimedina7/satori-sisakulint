@@ -15534,8 +15534,9 @@
     #   needs.a.outputs.o to tar after the file names, by ${{ }} inside quotes.
     # reason: the value is what another job computes at run time, so whether an
     #   attacker controls it is not known.
-    # cause: the rule does not yet follow the output of a job back to what sets
-    #   it.
+    # cause: the rule follows the output of a job back to what sets it only
+    #   when a script writes it as literal text; here the script writes the text
+    #   of a file.
     # attack-value: needs.a.outputs.o = "--to-command=echo PWNED"
     # attack-run-behavior: when the step s writes o with the value to
     #   $GITHUB_OUTPUT, tar in the job b reads the word as --to-command and runs
@@ -15548,7 +15549,7 @@
           o: ${{ steps.s.outputs.o }}
         steps:
           - id: s
-            run: echo "o=x" >> "$GITHUB_OUTPUT"
+            run: echo "o=$(cat o.txt)" >> "$GITHUB_OUTPUT"
       b:
         needs: a
         runs-on: ubuntu-latest
@@ -24771,7 +24772,7 @@
           o: ${{ steps.s.outputs.o }}
         steps:
           - id: s
-            run: echo "o=x" >> "$GITHUB_OUTPUT"
+            run: echo "o=$(cat o.txt)" >> "$GITHUB_OUTPUT"
       b:
         needs: a
         runs-on: ubuntu-latest
@@ -31072,8 +31073,9 @@
     #   into its run (line 82).
     # reason: the value is what another job computes at run time, so whether an
     #   attacker controls it is not known.
-    # cause: the rule does not yet follow the output of a job back to what sets
-    #   it.
+    # cause: the rule follows the output of a job back to what sets it only
+    #   when a script writes it as literal text; here the script writes the text
+    #   of a file.
     # attack-value: needs.a.outputs.o = "\"; echo PWNED; echo \""
     # attack-run-behavior: when the step s writes o with the value to
     #   $GITHUB_OUTPUT, the script of the job b becomes echo ""; echo PWNED;
@@ -31087,7 +31089,7 @@
           o: ${{ steps.s.outputs.o }}
         steps:
           - id: s
-            run: echo "o=x" >> "$GITHUB_OUTPUT"
+            run: echo "o=$(cat o.txt)" >> "$GITHUB_OUTPUT"
       b:
         needs: a
         runs-on: ubuntu-latest
@@ -39384,8 +39386,9 @@
     #   needs.a.outputs.o to $GITHUB_PATH by ${{ }}.
     # reason: the value is what another job computes at run time, so whether an
     #   attacker controls it is not known.
-    # cause: the rule does not yet follow the output of a job back to what sets
-    #   it.
+    # cause: the rule follows the output of a job back to what sets it only
+    #   when a script writes it as literal text; here the script writes the text
+    #   of a file.
     # attack-value: needs.a.outputs.o = "x\n/tmp/PWNED"
     # attack-run-behavior: when the step s writes to o a value an attacker
     #   wrote, such as this one, the script of b writes the lines v=x and
@@ -39399,7 +39402,7 @@
           o: ${{ steps.s.outputs.o }}
         steps:
           - id: s
-            run: echo "o=x" >> "$GITHUB_OUTPUT"
+            run: echo "o=$(cat o.txt)" >> "$GITHUB_OUTPUT"
       b:
         needs: a
         runs-on: ubuntu-latest
@@ -42778,8 +42781,9 @@
     #   needs.a.outputs.o to $GITHUB_ENV by ${{ }}.
     # reason: the value is what another job computes at run time, so whether an
     #   attacker controls it is not known.
-    # cause: the rule does not yet follow the output of a job back to what sets
-    #   it.
+    # cause: the rule follows the output of a job back to what sets it only
+    #   when a script writes it as literal text; here the script writes the text
+    #   of a file.
     # attack-value: needs.a.outputs.o = "x\nPWNED=1"
     # attack-run-behavior: here s writes o=x, so o is x and b appends the one
     #   line v=x. Were o this value (a script of s that writes an attacker's
@@ -42794,7 +42798,7 @@
           o: ${{ steps.s.outputs.o }}
         steps:
           - id: s
-            run: echo "o=x" >> "$GITHUB_OUTPUT"
+            run: echo "o=$(cat o.txt)" >> "$GITHUB_OUTPUT"
       b:
         needs: a
         runs-on: ubuntu-latest
@@ -48275,13 +48279,14 @@
     #   needs.a.outputs.o to $GITHUB_OUTPUT by ${{ }}.
     # reason: the value is what another job computes at run time, so whether an
     #   attacker controls it is not known.
-    # cause: the rule does not yet follow the output of a job back to what sets
-    #   it.
+    # cause: the rule follows the output of a job back to what sets it only
+    #   when a script writes it as literal text; here the script writes the text
+    #   of a file.
     # attack-value: needs.a.outputs.o = "x\nPWNED=1"
     # attack-run-behavior: when o holds an attacker's text such as this, ${{ }}
     #   puts its two lines inside the double quotes of the echo, which writes the
     #   lines v=x and PWNED=1 to $GITHUB_OUTPUT, and the runner sets the outputs v
-    #   and PWNED. As the step s is written here, o is x.
+    #   and PWNED. As the step s is written here, o is what o.txt holds.
     on: issues
     jobs:
       a:
@@ -48290,7 +48295,7 @@
           o: ${{ steps.s.outputs.o }}
         steps:
           - id: s
-            run: echo "o=x" >> "$GITHUB_OUTPUT"
+            run: echo "o=$(cat o.txt)" >> "$GITHUB_OUTPUT"
       b:
         needs: a
         runs-on: ubuntu-latest
@@ -51940,7 +51945,8 @@
     #   request with curl and the secret DEPLOY_TOKEN to the host
     #   needs.a.outputs.o names.
     # reason: the output is what a script of the job a writes at run time.
-    # cause: the rule does not yet follow the outputs of another job.
+    # cause: the rule follows the outputs of another job only to a write of
+    #   literal text; here the script writes the text of a file.
     # attack: the attacker makes the value attacker.example, where the value
     #   comes from what the attacker writes.
     # attack-run-behavior: curl sends the request with the secret to
@@ -51953,7 +51959,7 @@
           o: ${{ steps.s.outputs.o }}
         steps:
           - id: s
-            run: echo "o=api.example.com" >> "$GITHUB_OUTPUT"
+            run: echo "o=$(cat host.txt)" >> "$GITHUB_OUTPUT"
       j:
         needs: a
         runs-on: ubuntu-latest
@@ -61369,7 +61375,8 @@
     #   output tag of the step p into its script.
     # reason: the output o is what the script of the job a writes at run
     #   time.
-    # cause: the rule does not yet follow the outputs of another job.
+    # cause: the rule follows the outputs of another job only to a write of
+    #   literal text; here the script writes the text of a file.
     # attack: an attacker who controls the value writes x ##[set-output
     #   name=tag;]$(id) in the value.
     # attack-run-behavior: the step prints the value; were the value an
@@ -61384,7 +61391,7 @@
           o: ${{ steps.s.outputs.o }}
         steps:
           - id: s
-            run: echo "o=x" >> "$GITHUB_OUTPUT"
+            run: echo "o=$(cat o.txt)" >> "$GITHUB_OUTPUT"
       b:
         needs: a
         runs-on: ubuntu-latest
@@ -66286,8 +66293,8 @@
     #   to true, and a step comes after.
     # reason: the output is known at run time only, so whether an attacker
     #   controls it is not known.
-    # cause: the rule does not yet follow what a script writes to
-    #   $GITHUB_OUTPUT.
+    # cause: the rule follows what a script writes to $GITHUB_OUTPUT only when
+    #   it is literal text; here the script writes the text of a file.
     # attack: an attacker who controls the output writes ##[set-env
     #   name=BASH_ENV;]$(id) in it.
     # attack-run-behavior: the step prints the value; were the value an
@@ -66302,7 +66309,7 @@
           o: ${{ steps.s.outputs.o }}
         steps:
           - id: s
-            run: echo "o=x" >> "$GITHUB_OUTPUT"
+            run: echo "o=$(cat o.txt)" >> "$GITHUB_OUTPUT"
       b:
         needs: a
         runs-on: ubuntu-latest

@@ -15,7 +15,7 @@ jobs:
       o: ${{ steps.s.outputs.o }}
     steps:
       - id: s
-        run: echo "o=x" >> "$GITHUB_OUTPUT"
+        run: echo "o=$(cat o.txt)" >> "$GITHUB_OUTPUT"
   b:
     needs: a
     runs-on: ubuntu-latest

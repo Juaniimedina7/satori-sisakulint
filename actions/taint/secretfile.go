@@ -24,6 +24,9 @@ type secretFileWrite struct {
 	at      shell.Span // the command that writes it
 	value   string     // literal: the value
 	literal bool       // the value is written in the run, with no variable nor ${{ }}
+	// unread is a write whose line is not read (name ""): what it writes
+	// to the file, and of which variable, is not known
+	unread bool
 }
 
 // stepKey is a step of a job (the job's id, "" in an action.yml), by its
@@ -115,7 +118,11 @@ func (f *secretFlow) fileWrites() []secretFileWrite {
 	var out []secretFileWrite
 	for _, w := range writes {
 		file := fileNamedBy(f.text, w.Target)
-		if file == analysis.EnvironmentFileUnset || w.Exec {
+		if file == analysis.EnvironmentFileUnset {
+			continue
+		}
+		if w.Exec {
+			out = append(out, secretFileWrite{file: file, at: w.At.Span(), unread: true})
 			continue
 		}
 		r := lineSplitter{f: f, file: file, at: w.At.Span()}
@@ -198,13 +205,18 @@ func (r *lineSplitter) endLine() {
 			if !mixed {
 				r.out[len(r.out)-1].value, r.out[len(r.out)-1].literal = strings.TrimPrefix(head, m[0]), true
 			}
+		} else if head != "" || mixed {
+			r.out = append(r.out, secretFileWrite{file: r.file, at: r.at, unread: true})
 		}
 	}
 }
 
 func (r *lineSplitter) end() {
-	if r.head.Len() > 0 || len(r.secrets) > 0 {
+	if r.head.Len() > 0 || len(r.secrets) > 0 || r.headEnd {
 		r.endLine()
+	}
+	if r.heredoc != "" { // its delimiter is not written here
+		r.out = append(r.out, secretFileWrite{file: r.file, at: r.at, unread: true})
 	}
 }
 
@@ -242,7 +254,7 @@ func (c scope) outputSecretsOf(id, name string) []CarriedSecret {
 		}
 		var out []CarriedSecret
 		for _, w := range c.writesOf(i) {
-			if w.file == analysis.EnvironmentFileOutput && (name == "" || expr.FoldName(w.name) == name) {
+			if w.file == analysis.EnvironmentFileOutput && !w.unread && (name == "" || expr.FoldName(w.name) == name) {
 				out = append(out, w.secrets...)
 			}
 		}
