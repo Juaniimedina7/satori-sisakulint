@@ -124,7 +124,8 @@ func types(ts ...workflow.ActivityType) []workflow.ActivityType { return ts }
 // objects are the events of the table (not push, not merge_group).
 // workflow_run has no row of its head repository: the run
 // before it may be of pull_request_target or issue_comment, which the
-// attacker triggers on the default branch of the repository.
+// attacker triggers on the default branch of the repository. Its event is
+// one of beforeRunEvents.
 var objects = map[workflow.EventName]object{
 	workflow.EventNameIssues:                   {rows: authored("issue"), actors: types(workflow.ActivityTypeOpened), acts: types(workflow.ActivityTypeOpened, workflow.ActivityTypeEdited, workflow.ActivityTypeClosed, workflow.ActivityTypeReopened)},
 	workflow.EventNameIssueComment:             {rows: authored("comment"), on: authored("issue"), actors: types(workflow.ActivityTypeCreated), acts: types(workflow.ActivityTypeCreated, workflow.ActivityTypeEdited, workflow.ActivityTypeDeleted)},
@@ -133,9 +134,19 @@ var objects = map[workflow.EventName]object{
 	workflow.EventNamePullRequestReviewComment: {rows: authored("comment"), on: slices.Concat(pullRequestRows, baseHeadRows), actors: types(workflow.ActivityTypeCreated), acts: types(workflow.ActivityTypeCreated, workflow.ActivityTypeEdited, workflow.ActivityTypeDeleted), branchHead: true},
 	workflow.EventNamePullRequestReview:        {rows: authored("review"), on: slices.Concat(pullRequestRows, baseHeadRows), actors: types(workflow.ActivityTypeSubmitted), acts: types(workflow.ActivityTypeSubmitted, workflow.ActivityTypeEdited), branchHead: true},
 	workflow.EventNamePullRequestTarget:        {rows: pullRequestRows, actors: types(workflow.ActivityTypeOpened), acts: types(workflow.ActivityTypeOpened, workflow.ActivityTypeEdited, workflow.ActivityTypeClosed, workflow.ActivityTypeReopened, workflow.ActivityTypeSynchronize, workflow.ActivityTypeReadyForReview, workflow.ActivityTypeConvertedToDraft)},
-	workflow.EventNameWorkflowRun:              {rows: []row{{"event.workflow_run.head_branch", expr.AbstractValue(chosen{})}}},
+	workflow.EventNameWorkflowRun:              {rows: []row{{"event.workflow_run.head_branch", expr.AbstractValue(chosen{})}, {"event.workflow_run.event", expr.AbstractValue(set(beforeRunEvents))}}},
 	workflow.EventNameFork:                     {rows: []row{{"event.forkee.full_name", ownRepo}, {"event.forkee.owner.login", ownLogin}}, anyActor: true},
 	workflow.EventNameGollum:                   {anyActor: true},
+}
+
+// beforeRunEvents are the events of a run before workflow_run that one
+// without write access starts: not push, schedule, workflow_dispatch,
+// merge_group, release, repository_dispatch and the other events that need
+// write access or more.
+var beforeRunEvents = []string{
+	"pull_request", "pull_request_target", "pull_request_review", "pull_request_review_comment",
+	"issues", "issue_comment", "discussion", "discussion_comment", "fork", "watch", "gollum",
+	"check_run", "check_suite", "status", "workflow_run",
 }
 
 // Runs are the kinds of runs of e: none for an event the table does not
