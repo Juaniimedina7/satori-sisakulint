@@ -479,3 +479,19 @@ func worst(folds []fold, inconclusive []lint.Finding, limit int) (rows []worstRo
 	}
 	return rows, 0
 }
+
+// inconclusiveTag is the mark of r, an inconclusive finding: inconclusive
+// and the disposition of its inconclusive kind, so that a person tells a
+// todo (analysis the linter has not done) from a limitation (a value only a
+// person or a setting decides); inconclusive alone for a kind not in reg.
+func inconclusiveTag(reg *lint.Registry, r lint.Finding) string {
+	m, _ := reg.Meta(r.Rule)
+	for _, k := range m.InconclusiveKinds {
+		if k.ID == r.InconclusiveKind {
+			if n := k.Disposition.Name(); n != "" {
+				return "inconclusive: " + n
+			}
+		}
+	}
+	return "inconclusive"
+}

@@ -148,3 +148,7 @@ func (c Disposition) json() dispositionJSON {
 	}
 	return dispositionJSON{}
 }
+
+// Name is the name of c as the registry writes it: no-added-gain,
+// other-rule, limitation or todo; empty for the zero Disposition.
+func (c Disposition) Name() string { return c.json().Disposition }

@@ -193,7 +193,7 @@ func TestAcceptLine(t *testing.T) {
 	dir := twoPlaces(t, "${{ inputs.runner }}")
 	got := run(t, raw("--root", dir, "--accept", acceptFile(t, dir, "jobs.a.runs-on"), "--format", "line", "--color", "never"))
 	want := ".github/workflows/w.yml:9:14: high self-hosted-runner.input-dispatch: "
-	if !strings.Contains(got.stdout, want) || !strings.Contains(got.stdout, "[inconclusive, accepted by --accept: the runner is chosen from our own list]\n") ||
+	if !strings.Contains(got.stdout, want) || !strings.Contains(got.stdout, "[inconclusive: limitation, accepted by --accept: the runner is chosen from our own list]\n") ||
 		strings.Count(got.stdout, " self-hosted-runner.input-dispatch: ") != 2 || strings.Count(got.stdout, "accepted by --accept") != 1 {
 		t.Errorf("no %q, or not one line of the other place, in\n%s", want, got.stdout)
 	}

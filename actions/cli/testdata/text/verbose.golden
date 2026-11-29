@@ -146,70 +146,70 @@ inconclusive  10 findings: the rules could not decide whether the place of each 
   code-injection  step-output-run 1
   known-vulnerable-actions  advisories-unknown 9
 
-critical  known-vulnerable-actions.advisories-unknown  .github/workflows/alias.yml:6:36  inconclusive
+critical  known-vulnerable-actions.advisories-unknown  .github/workflows/alias.yml:6:36  inconclusive: todo
   the advisories of actions/checkout are not known (offline: pass --facts or --online)
   impact: a uses of another repository runs a version that an advisory of the GitHub Advisory Database says is vulnerable
     6 |       - uses: &co actions/checkout@v4
       |                                    ^^
   remedy: the rule known-vulnerable-actions examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code
 
-critical  known-vulnerable-actions.advisories-unknown  .github/workflows/alias.yml:6:36 via alias at 10:15  inconclusive
+critical  known-vulnerable-actions.advisories-unknown  .github/workflows/alias.yml:6:36 via alias at 10:15  inconclusive: todo
   the advisories of actions/checkout are not known (offline: pass --facts or --online)
   impact: a uses of another repository runs a version that an advisory of the GitHub Advisory Database says is vulnerable
     6 |       - uses: &co actions/checkout@v4
       |                                    ^^
   remedy: the rule known-vulnerable-actions examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code
 
-critical  known-vulnerable-actions.advisories-unknown  .github/workflows/issues.yml:6:32  inconclusive
+critical  known-vulnerable-actions.advisories-unknown  .github/workflows/issues.yml:6:32  inconclusive: todo
   the advisories of actions/checkout are not known (offline: pass --facts or --online)
   impact: a uses of another repository runs a version that an advisory of the GitHub Advisory Database says is vulnerable
     6 |       - uses: actions/checkout@v4
       |                                ^^
   remedy: the rule known-vulnerable-actions examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code
 
-critical  known-vulnerable-actions.advisories-unknown  .github/workflows/issues.yml:7:29  inconclusive
+critical  known-vulnerable-actions.advisories-unknown  .github/workflows/issues.yml:7:29  inconclusive: todo
   the advisories of actions/cache are not known (offline: pass --facts or --online)
   impact: a uses of another repository runs a version that an advisory of the GitHub Advisory Database says is vulnerable
     7 |       - uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7
       |                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   remedy: the rule known-vulnerable-actions examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code
 
-critical  code-injection.step-output-run  .github/workflows/issues.yml:12:21  inconclusive
+critical  code-injection.step-output-run  .github/workflows/issues.yml:12:21  inconclusive: todo
   steps.x.outputs.y is written into the run script by ${{ }}; whether an attacker controls it is not analyzed (step-output-run)
   impact: a value an attacker controls is written by ${{ }} into a run script or the script of actions/github-script, where it runs as code; or the script of a run of bash passes such a value, through a variable of env, to a command or a place that reads the value as code
     12 |           echo "${{ steps.x.outputs.y }}"
        |                     ^^^^^^^^^^^^^^^^^
   remedy: the rule code-injection examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code
 
-critical  known-vulnerable-actions.advisories-unknown  .github/workflows/pins.yml:6:34  inconclusive
+critical  known-vulnerable-actions.advisories-unknown  .github/workflows/pins.yml:6:34  inconclusive: todo
   the advisories of actions/setup-node are not known (offline: pass --facts or --online)
   impact: a uses of another repository runs a version that an advisory of the GitHub Advisory Database says is vulnerable
     6 |       - uses: actions/setup-node@v4
       |                                  ^^
   remedy: the rule known-vulnerable-actions examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code
 
-critical  known-vulnerable-actions.advisories-unknown  .github/workflows/pins.yml:7:32  inconclusive
+critical  known-vulnerable-actions.advisories-unknown  .github/workflows/pins.yml:7:32  inconclusive: todo
   the advisories of actions/setup-go are not known (offline: pass --facts or --online)
   impact: a uses of another repository runs a version that an advisory of the GitHub Advisory Database says is vulnerable
     7 |       - uses: actions/setup-go@v5
       |                                ^^
   remedy: the rule known-vulnerable-actions examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code
 
-critical  known-vulnerable-actions.advisories-unknown  .github/workflows/pins.yml:8:34  inconclusive
+critical  known-vulnerable-actions.advisories-unknown  .github/workflows/pins.yml:8:34  inconclusive: todo
   the advisories of actions/setup-node are not known (offline: pass --facts or --online)
   impact: a uses of another repository runs a version that an advisory of the GitHub Advisory Database says is vulnerable
     8 |       - uses: actions/setup-node@v4
       |                                  ^^
   remedy: the rule known-vulnerable-actions examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code
 
-critical  known-vulnerable-actions.advisories-unknown  .github/workflows/wiki.yml:6:32  inconclusive
+critical  known-vulnerable-actions.advisories-unknown  .github/workflows/wiki.yml:6:32  inconclusive: todo
   the advisories of actions/checkout are not known (offline: pass --facts or --online)
   impact: a uses of another repository runs a version that an advisory of the GitHub Advisory Database says is vulnerable
     6 |       - uses: actions/checkout@v4
       |                                ^^
   remedy: the rule known-vulnerable-actions examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code
 
-critical  known-vulnerable-actions.advisories-unknown  .github/workflows/wiki.yml:7:29  inconclusive
+critical  known-vulnerable-actions.advisories-unknown  .github/workflows/wiki.yml:7:29  inconclusive: todo
   the advisories of actions/cache are not known (offline: pass --facts or --online)
   impact: a uses of another repository runs a version that an advisory of the GitHub Advisory Database says is vulnerable
     7 |       - uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7

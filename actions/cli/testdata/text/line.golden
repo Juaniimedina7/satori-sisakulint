@@ -1,27 +1,27 @@
 .github/workflows/alias.yml:6:36: high commit-sha.unpinned: actions/checkout@v4 is not pinned to a full commit SHA [via alias at 10:15]
 .github/workflows/alias.yml:6:36: high commit-sha.unpinned: actions/checkout@v4 is not pinned to a full commit SHA
-.github/workflows/alias.yml:6:36: critical known-vulnerable-actions.advisories-unknown: the advisories of actions/checkout are not known (offline: pass --facts or --online) [inconclusive]
-.github/workflows/alias.yml:6:36: critical known-vulnerable-actions.advisories-unknown: the advisories of actions/checkout are not known (offline: pass --facts or --online) [inconclusive, via alias at 10:15]
+.github/workflows/alias.yml:6:36: critical known-vulnerable-actions.advisories-unknown: the advisories of actions/checkout are not known (offline: pass --facts or --online) [inconclusive: todo]
+.github/workflows/alias.yml:6:36: critical known-vulnerable-actions.advisories-unknown: the advisories of actions/checkout are not known (offline: pass --facts or --online) [inconclusive: todo, via alias at 10:15]
 .github/workflows/env.yml:8:24: critical code-injection.controlled: env.TITLE is written into the run script by ${{ }}, and an attacker controls it on issues [--fix=review]
 .github/workflows/env.yml:9:30: critical code-injection.controlled: env.TITLE is written into the run script by ${{ }}, and an attacker controls it on issues [--fix=review]
 .github/workflows/env.yml:10:30: critical code-injection.controlled: env.TITLE is written into the run script by ${{ }}, and an attacker controls it on issues [--fix=review]
 .github/workflows/env.yml:11:31: critical code-injection.controlled: env.TITLE is written into the run script by ${{ }}, and an attacker controls it on issues [--fix=review]
 .github/workflows/issues.yml:6:32: high commit-sha.unpinned: actions/checkout@v4 is not pinned to a full commit SHA
-.github/workflows/issues.yml:6:32: critical known-vulnerable-actions.advisories-unknown: the advisories of actions/checkout are not known (offline: pass --facts or --online) [inconclusive]
+.github/workflows/issues.yml:6:32: critical known-vulnerable-actions.advisories-unknown: the advisories of actions/checkout are not known (offline: pass --facts or --online) [inconclusive: todo]
 .github/workflows/issues.yml:7:29: high impostor-commit.fork-commit: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 is pinned to a commit that no branch and no tag of actions/cache has [conditional]
-.github/workflows/issues.yml:7:29: critical known-vulnerable-actions.advisories-unknown: the advisories of actions/cache are not known (offline: pass --facts or --online) [inconclusive]
+.github/workflows/issues.yml:7:29: critical known-vulnerable-actions.advisories-unknown: the advisories of actions/cache are not known (offline: pass --facts or --online) [inconclusive: todo]
 .github/workflows/issues.yml:11:21: critical code-injection.controlled: github.event.issue.title is written into the run script by ${{ }}, and an attacker controls it on issues [--fix=review]
-.github/workflows/issues.yml:12:21: critical code-injection.step-output-run: steps.x.outputs.y is written into the run script by ${{ }}; whether an attacker controls it is not analyzed (step-output-run) [inconclusive]
+.github/workflows/issues.yml:12:21: critical code-injection.step-output-run: steps.x.outputs.y is written into the run script by ${{ }}; whether an attacker controls it is not analyzed (step-output-run) [inconclusive: todo]
 .github/workflows/pins.yml:6:34: high commit-sha.unpinned: actions/setup-node@v4 is not pinned to a full commit SHA
-.github/workflows/pins.yml:6:34: critical known-vulnerable-actions.advisories-unknown: the advisories of actions/setup-node are not known (offline: pass --facts or --online) [inconclusive]
+.github/workflows/pins.yml:6:34: critical known-vulnerable-actions.advisories-unknown: the advisories of actions/setup-node are not known (offline: pass --facts or --online) [inconclusive: todo]
 .github/workflows/pins.yml:7:32: high commit-sha.unpinned: actions/setup-go@v5 is not pinned to a full commit SHA
-.github/workflows/pins.yml:7:32: critical known-vulnerable-actions.advisories-unknown: the advisories of actions/setup-go are not known (offline: pass --facts or --online) [inconclusive]
+.github/workflows/pins.yml:7:32: critical known-vulnerable-actions.advisories-unknown: the advisories of actions/setup-go are not known (offline: pass --facts or --online) [inconclusive: todo]
 .github/workflows/pins.yml:8:34: high commit-sha.unpinned: actions/setup-node@v4 is not pinned to a full commit SHA
-.github/workflows/pins.yml:8:34: critical known-vulnerable-actions.advisories-unknown: the advisories of actions/setup-node are not known (offline: pass --facts or --online) [inconclusive]
+.github/workflows/pins.yml:8:34: critical known-vulnerable-actions.advisories-unknown: the advisories of actions/setup-node are not known (offline: pass --facts or --online) [inconclusive: todo]
 .github/workflows/wiki.yml:6:32: high commit-sha.unpinned: actions/checkout@v4 is not pinned to a full commit SHA
-.github/workflows/wiki.yml:6:32: critical known-vulnerable-actions.advisories-unknown: the advisories of actions/checkout are not known (offline: pass --facts or --online) [inconclusive]
+.github/workflows/wiki.yml:6:32: critical known-vulnerable-actions.advisories-unknown: the advisories of actions/checkout are not known (offline: pass --facts or --online) [inconclusive: todo]
 .github/workflows/wiki.yml:7:29: high impostor-commit.fork-commit: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 is pinned to a commit that no branch and no tag of actions/cache has [conditional]
-.github/workflows/wiki.yml:7:29: critical known-vulnerable-actions.advisories-unknown: the advisories of actions/cache are not known (offline: pass --facts or --online) [inconclusive]
+.github/workflows/wiki.yml:7:29: critical known-vulnerable-actions.advisories-unknown: the advisories of actions/cache are not known (offline: pass --facts or --online) [inconclusive: todo]
 .github/workflows/wiki.yml:8:24: critical code-injection.wiki: github.event.pages[0].title is written into the run script by ${{ }}, and an attacker controls it on gollum [--fix=review]
 .github/workflows/alias.yml:3:3: quality missing-timeout-minutes.job: the job a has no timeout-minutes
 .github/workflows/alias.yml:6:36: quality archived-uses.archived-repository: actions/checkout@v4 names actions/checkout, a repository that is archived [conditional]

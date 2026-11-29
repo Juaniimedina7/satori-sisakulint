@@ -77,7 +77,7 @@ func (p *printer) tags(r lint.Finding) string {
 	case lint.CertaintyConditional:
 		tags = append(tags, "conditional")
 	case lint.CertaintyInconclusive:
-		tags = append(tags, "inconclusive")
+		tags = append(tags, inconclusiveTag(p.reg, r))
 	}
 	if a := r.Acceptance; a != nil {
 		tags = append(tags, "accepted by --accept: "+clean(a.Reason))

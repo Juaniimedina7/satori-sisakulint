@@ -183,7 +183,7 @@ func TestInconclusiveBitAlone(t *testing.T) {
 // line for each inconclusive finding, so that bit 8 has its reason there.
 func TestInconclusiveLines(t *testing.T) {
 	got := run(t, raw("--root", inconclusiveOnly(t), "--format", "line"))
-	if got.code != 8 || !strings.Contains(got.stdout, ".github/workflows/w.yml:9:14: high self-hosted-runner.input-dispatch: ") || !strings.Contains(got.stdout, " [inconclusive]\n") {
+	if got.code != 8 || !strings.Contains(got.stdout, ".github/workflows/w.yml:9:14: high self-hosted-runner.input-dispatch: ") || !strings.Contains(got.stdout, " [inconclusive: limitation]\n") {
 		t.Errorf("exit %d:\n%s", got.code, got.stdout)
 	}
 }

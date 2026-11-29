@@ -389,7 +389,7 @@ func (p *printer) inconclusive(gaps []lint.Finding, rules []ruleInconclusive, ve
 			p.line("")
 			break
 		}
-		p.finding(g, "inconclusive")
+		p.finding(g, inconclusiveTag(p.reg, g))
 		p.line("  remedy: %s", clean(g.Remedy))
 		p.line("")
 	}
