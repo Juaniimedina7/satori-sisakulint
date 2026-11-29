@@ -437,7 +437,7 @@ func parseArgs(args []string, stderr io.Writer) (options, error) {
 	}
 	fs.StringVar(&o.root, "root", ".", "the repository: every workflow and action.yml under it, or only the PATHs, relative to it (with --read-all, every workflow and action.yml under it, and the PATHs are reported)")
 	stdinName := optional{}
-	fs.BoolVar(&o.readAll, "read-all", false, "with PATHs: read every workflow and action.yml under --root, or of the repository of --remote, too, and report only on the PATHs: a finding, of any certainty, whose location, evidence or related place is in a PATH; of the states of the inputs, the bits of the exit code count only those of the PATHs; with --fix, write the fixes of the findings reported, which may change a file that is not a PATH")
+	fs.BoolVar(&o.readAll, "read-all", false, "with PATHs: read every workflow and action.yml under --root, or of the repository of --remote, too, and report only on the PATHs: a finding, of any certainty, whose location, evidence or related place is in a PATH, or that a PATH is on a call path to (a caller workflow, or a local composite action or reusable workflow between it and the finding); of the states of the inputs, the bits of the exit code count only those of the PATHs; with --fix, write the fixes of the findings reported, which may change a file that is not a PATH")
 	fs.Var(&stdinName, "stdin-name", "read one file from stdin, as this path of the repository")
 	var values []keyValue // of the keys of the configuration file
 	registerKeys(fs, &values)

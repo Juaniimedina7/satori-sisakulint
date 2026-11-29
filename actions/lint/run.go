@@ -222,7 +222,7 @@ func RunWithBarriers(ctx context.Context, in Inputs, reg *Registry, r facts.Reso
 	in = withCallDiagnostics(in)
 	st := &runState{}
 	rec := facts.NewRecorder(r)
-	rep := Report{Inputs: in.List, Complete: in.Complete, Excluded: in.Excluded, Reported: in.Reported, SkippedRules: reg.Skipped(), unreadCalls: unreadCallsOf(in)}
+	rep := Report{Inputs: in.List, Complete: in.Complete, Excluded: in.Excluded, Reported: in.Reported, SkippedRules: reg.Skipped(), unreadCalls: unreadCallsOf(in), onCallPaths: onCallPathsOf(in)}
 	for _, rule := range reg.rules {
 		m := rule.Meta()
 		if reg.IsQuality(m.ID) {
@@ -383,6 +383,37 @@ func unreadCallsOf(in Inputs) map[facts.InputPath][]facts.InputPath {
 			}
 			next = append(next, callees[n]...)
 		}
+	}
+	return out
+}
+
+// onCallPathsOf are, by input, the inputs on a call path to it: the
+// workflows and actions of in that call it by uses: ./… and $/…, directly
+// or through inputs they call (calls.Graph), each once, in order.
+func onCallPathsOf(in Inputs) map[facts.InputPath][]facts.InputPath {
+	var fs []calls.File
+	for _, x := range in.List {
+		if x.Tree != nil {
+			fs = append(fs, calls.File{Name: x.Name, Tree: x.Tree, Workflow: x.Workflow, Action: x.ActionMetadata})
+		}
+	}
+	g := calls.New(fs, in.Complete, false, in.Repo)
+	out := map[facts.InputPath][]facts.InputPath{}
+	for _, f := range fs {
+		seen := map[facts.InputPath]bool{f.Name: true}
+		next := []facts.InputPath{f.Name}
+		for len(next) > 0 {
+			n := next[0]
+			next = next[1:]
+			for _, c := range g.CallsOf(calls.InputNode(n)) {
+				if caller, ok := c.Caller.Input(); ok && !seen[caller] {
+					seen[caller] = true
+					out[f.Name] = append(out[f.Name], caller)
+					next = append(next, caller)
+				}
+			}
+		}
+		slices.SortFunc(out[f.Name], facts.CompareInputPaths)
 	}
 	return out
 }

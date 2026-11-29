@@ -157,3 +157,81 @@ func TestReadAllFix(t *testing.T) {
 		t.Errorf("--read-all caller.yml: called.yml\n%s\nother.yml\n%s\nwant called.yml fixed and other.yml as it was", called, other)
 	}
 }
+
+// writeRepo writes files under a new directory.
+func writeRepo(t *testing.T, files map[string]string) string {
+	t.Helper()
+	dir := t.TempDir()
+	for n, s := range files {
+		p := filepath.Join(dir, n)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(s), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+const (
+	untrustedBuildAction = "name: build\nruns:\n  using: composite\n  steps:\n    - uses: actions/checkout@v4.2.2\n      with:\n        ref: ${{ github.event.pull_request.head.sha }}\n    - run: npm ci\n      shell: bash\n"
+	untrustedCaller      = "on: pull_request_target\npermissions: {}\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: ./.github/actions/build\n"
+)
+
+// TestReadAllCallPath: a finding of a local composite action or reusable
+// workflow is reported when a PATH is on one of its call paths.
+func TestReadAllCallPath(t *testing.T) {
+	action := ".github/actions/build/action.yml"
+	t.Run("untrusted-checkout", func(t *testing.T) {
+		dir := writeRepo(t, map[string]string{".github/workflows/a.yml": untrustedCaller, action: untrustedBuildAction})
+		got := run(t, raw("--root", dir, "--rule", "untrusted-checkout", "--format", "line", "--read-all", ".github/workflows/a.yml"))
+		if got.code != 1 || !strings.Contains(got.stdout, action) || !strings.Contains(got.stdout, "untrusted-checkout.executed") {
+			t.Errorf("exit %d, want 1 and untrusted-checkout.executed at %s:\n%s%s", got.code, action, got.stdout, got.stderr)
+		}
+	})
+	t.Run("artipacked", func(t *testing.T) {
+		dir := writeRepo(t, map[string]string{
+			".github/workflows/a.yml": "on: push\npermissions: write-all\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: ./.github/actions/build\n",
+			action:                    "name: build\nruns:\n  using: composite\n  steps:\n    - uses: actions/checkout@v4\n    - uses: actions/upload-artifact@v4\n      with:\n        path: .\n        include-hidden-files: true\n",
+		})
+		got := run(t, raw("--root", dir, "--rule", "artipacked", "--format", "line", "--read-all", ".github/workflows/a.yml"))
+		if got.code != 1 || !strings.Contains(got.stdout, action) || !strings.Contains(got.stdout, "artipacked.github-token") {
+			t.Errorf("exit %d, want 1 and artipacked.github-token at %s:\n%s%s", got.code, action, got.stdout, got.stderr)
+		}
+	})
+	t.Run("two callers, one named", func(t *testing.T) {
+		dir := writeRepo(t, map[string]string{".github/workflows/a.yml": untrustedCaller, ".github/workflows/b.yml": untrustedCaller, action: untrustedBuildAction})
+		rep, got := readAllRun(t, "--root", dir, "--rule", "untrusted-checkout", "--read-all", ".github/workflows/a.yml")
+		if got.code != 1 || len(rep.Findings) == 0 || rep.Findings[0].Location.File.Input != action {
+			t.Errorf("exit %d, findings %+v; want the finding of %s", got.code, rep.Findings, action)
+		}
+	})
+	t.Run("not on a call path", func(t *testing.T) {
+		dir := writeRepo(t, map[string]string{
+			".github/workflows/a.yml": untrustedCaller,
+			".github/workflows/c.yml": "on: push\npermissions: {}\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo hi\n",
+			action:                    untrustedBuildAction,
+		})
+		rep, got := readAllRun(t, "--root", dir, "--rule", "untrusted-checkout", "--read-all", ".github/workflows/c.yml")
+		if got.code != 0 || len(rep.Findings) != 0 {
+			t.Errorf("exit %d, findings %+v; want none", got.code, rep.Findings)
+		}
+	})
+	t.Run("between the caller and the finding", func(t *testing.T) {
+		outer := ".github/actions/outer/action.yml"
+		called := ".github/workflows/called.yml"
+		dir := writeRepo(t, map[string]string{
+			".github/workflows/a.yml": "on: pull_request_target\npermissions: {}\njobs:\n  c:\n    uses: ./" + called + "\n",
+			called:                    "on: workflow_call\npermissions: {}\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: ./.github/actions/outer\n",
+			outer:                     "name: outer\nruns:\n  using: composite\n  steps:\n    - uses: ./.github/actions/build\n",
+			action:                    untrustedBuildAction,
+		})
+		for _, path := range []string{called, outer} {
+			rep, got := readAllRun(t, "--root", dir, "--rule", "untrusted-checkout", "--read-all", path)
+			if got.code != 1 || len(rep.Findings) == 0 || rep.Findings[0].Location.File.Input != action {
+				t.Errorf("%s: exit %d, findings %+v; want the finding of %s", path, got.code, rep.Findings, action)
+			}
+		}
+	})
+}
