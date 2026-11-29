@@ -30,7 +30,7 @@ func (rs first) Resolve(ctx context.Context, q Query) RawAnswer {
 // answers can be written as a file of facts and put in a report.
 type Recorder struct {
 	below Resolver
-	mu    sync.Mutex
+	mu    sync.RWMutex
 	m     map[Query]recorded
 }
 
@@ -46,15 +46,19 @@ func NewRecorder(r Resolver) *Recorder {
 // Resolve answers q. A Query that cannot be written (a zero Repo) is not
 // asked and not kept: it is Unknown.
 func (r *Recorder) Resolve(ctx context.Context, q Query) RawAnswer {
+	// a q in r.m was encoded when it was recorded: the passes that check
+	// fixes ask the same facts again for every fix
+	if _, ok := kindOf(q); ok {
+		r.mu.RLock()
+		got, ok := r.m[q]
+		r.mu.RUnlock()
+		if ok {
+			return got.raw
+		}
+	}
 	key, err := EncodeQuery(q)
 	if err != nil {
 		return RawAnswer{State: StateUnknown, Reason: "not a fact: " + err.Error()}
-	}
-	r.mu.Lock()
-	got, ok := r.m[q]
-	r.mu.Unlock()
-	if ok {
-		return got.raw
 	}
 	a := Checked(q, r.below.Resolve(ctx, q))
 	r.mu.Lock()
@@ -91,8 +95,8 @@ func (r *Recorder) WriteFile() ([]byte, error) { return EncodeFile(r.Entries()) 
 
 // Asked is the answer the Recorder keeps for q, and whether q was asked.
 func (r *Recorder) Asked(q Query) (RawAnswer, bool) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
+	r.mu.RLock()
+	defer r.mu.RUnlock()
 	got, ok := r.m[q]
 	return got.raw, ok
 }

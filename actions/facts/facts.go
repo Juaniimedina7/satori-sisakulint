@@ -122,6 +122,12 @@ func EncodeQuery(q Query) ([]byte, error) {
 	if !ok {
 		return nil, notAFact(q)
 	}
+	encodedMu.RLock()
+	b, ok := encoded[q]
+	encodedMu.RUnlock()
+	if ok {
+		return bytes.Clone(b), nil
+	}
 	b, err := q.encodeJSON()
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", k, err)
@@ -129,8 +135,26 @@ func EncodeQuery(q Query) ([]byte, error) {
 	if err := schema().Validate(SchemaName, "#/$defs/query", b); err != nil {
 		return nil, fmt.Errorf("%s: %w", k, err)
 	}
-	return b, nil
+	encodedMu.Lock()
+	if len(encoded) >= maxEncoded {
+		clear(encoded)
+	}
+	encoded[q] = b
+	encodedMu.Unlock()
+	return bytes.Clone(b), nil
 }
+
+// encoded are the queries EncodeQuery accepted and their bytes: a pass
+// that checks each fix runs the rules again, which encode the same
+// queries again for every fix, and validating them each time against the
+// schema took most of its time. maxEncoded bounds it; past it, it starts
+// again empty.
+var (
+	encodedMu sync.RWMutex
+	encoded   = map[Query][]byte{}
+)
+
+const maxEncoded = 1 << 16
 
 // QueryText is q for people: its kind, then key=value in the order of its
 // JSON. A q that EncodeQuery refuses is what fmt prints of it.

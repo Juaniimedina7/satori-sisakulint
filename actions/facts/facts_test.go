@@ -468,3 +468,23 @@ func TestQueryText(t *testing.T) {
 		}
 	}
 }
+
+// A query encoded again comes from the cache of EncodeQuery: the same
+// bytes, and not the cache's own, which a caller may change.
+func TestEncodeQueryCached(t *testing.T) {
+	r, err := ParseRepo("o/cached")
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := RepoPublic{Repo: r}
+	b, err := EncodeQuery(q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := string(b)
+	b[0] = 'x'
+	got, err := EncodeQuery(q)
+	if err != nil || string(got) != want {
+		t.Fatalf("EncodeQuery again = %q, %v; want %q", got, err, want)
+	}
+}
