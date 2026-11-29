@@ -41,7 +41,7 @@ const prTargetSteps = `jobs:
 // report on it (gollum), and an attacker without events gets what its run
 // holds.
 func TestPullRequestTargetCondition(t *testing.T) {
-	path, err := facts.ParseInputPath(".github/workflows/w.yml")
+	path, err := facts.ParseFactInputPath(".github/workflows/w.yml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +148,7 @@ func TestMetaDeclaresPullRequestTarget(t *testing.T) {
 // with the same condition (pass.runOn, identitiesOf), so that a finding
 // whose runs the policies block is not counted there either.
 func TestPullRequestTargetFixCheck(t *testing.T) {
-	path, err := facts.ParseInputPath(".github/workflows/w.yml")
+	path, err := facts.ParseFactInputPath(".github/workflows/w.yml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,7 +178,7 @@ func TestPullRequestTargetRepo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	path, err := facts.ParseInputPath(".github/workflows/w.yml")
+	path, err := facts.ParseFactInputPath(".github/workflows/w.yml")
 	if err != nil {
 		t.Fatal(err)
 	}

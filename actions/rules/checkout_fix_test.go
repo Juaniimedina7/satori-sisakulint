@@ -154,7 +154,7 @@ func TestToctouEnvironmentUnknown(t *testing.T) {
 // answering it after the fix of the second.
 func TestUntrustedCheckoutFixKeepsStepPath(t *testing.T) {
 	src := "on: pull_request_target\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: " + coOld + "\n        with: {ref: '${{ github.event.pull_request.head.sha }}', path: data}\n      - uses: " + coOld + "\n        with: {ref: '${{ github.event.pull_request.head.sha }}', path: code}\n      - run: ./code/build.sh\n"
-	file, _ := facts.ParseInputPath(".github/workflows/w.yml")
+	file, _ := facts.ParseFactInputPath(".github/workflows/w.yml")
 	first, _ := facts.WorkflowStep("a", 0)
 	r := stepFacts{file: file, step: first}
 	got := applied(t, UntrustedCheckout, src, r, lint.SafetyReview)
@@ -166,7 +166,7 @@ func TestUntrustedCheckoutFixKeepsStepPath(t *testing.T) {
 // stepFacts says the checkout at step of file is read as data, and that
 // every other checkout runs.
 type stepFacts struct {
-	file facts.InputPath
+	file facts.FactInputPath
 	step facts.StepPath
 }
 

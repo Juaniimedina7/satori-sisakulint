@@ -154,3 +154,25 @@ func TestFactArgument(t *testing.T) {
 		}
 	}
 }
+
+// TestFactInputPath: a name with a backslash, which CleanInputPath takes,
+// is no FactInputPath, and every FactInputPath a query holds encodes
+// (https://github.com/gh-intel/sisakulint/issues/738).
+func TestFactInputPath(t *testing.T) {
+	s, _ := WorkflowStep("a", 0)
+	if p, ok := MustCleanInputPath(`a\b.yml`).FactArgument(); ok || !p.IsZero() {
+		t.Errorf(`FactArgument of a\b.yml = %v, %v; want none, false`, p, ok)
+	}
+	if _, err := ParseFactInputPath(`a\b.yml`); err == nil {
+		t.Error(`ParseFactInputPath(a\b.yml): no error`)
+	}
+	p, ok := MustCleanInputPath("./a/b.yml").FactArgument()
+	if !ok || p.InputPath() != MustCleanInputPath("a/b.yml") {
+		t.Fatalf("FactArgument of ./a/b.yml = %v, %v", p, ok)
+	}
+	if b, err := EncodeQuery(CheckoutExecuted{InputPath: p, Step: s}); err != nil {
+		t.Errorf("EncodeQuery: %v", err)
+	} else if q, err := DecodeQuery(b); err != nil || q != (CheckoutExecuted{InputPath: p, Step: s}) {
+		t.Errorf("DecodeQuery(%s) = %v, %v", b, q, err)
+	}
+}

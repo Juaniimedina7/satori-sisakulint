@@ -132,7 +132,7 @@ func TestLoadStoreCheckout(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	path, _ := ParseInputPath(".github/workflows/ci.yml")
+	path, _ := ParseFactInputPath(".github/workflows/ci.yml")
 	step, _ := WorkflowStep("build", 0)
 	if a := (CheckoutExecuted{InputPath: path, Step: step}).Ask(ctx, s); a.State != StateFound || a.Value {
 		t.Errorf("checkout.executed = %+v, want false", a)
@@ -295,7 +295,7 @@ func TestStoreRepoFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	ci, _ := ParseInputPath(".github/workflows/ci.yml")
+	ci, _ := ParseFactInputPath(".github/workflows/ci.yml")
 	if a := (DependabotVersionUpdates{PackageEcosystem: PackageEcosystemGitHubActions, InputPath: ci}.Ask(ctx, s)); a.State != StateFound || !a.Value {
 		t.Errorf("%+v", a)
 	}

@@ -229,10 +229,36 @@ func WalkedInputPath(p string) InputPath {
 // input, so a finding that would hold on the answer of a fact holds as if
 // the fact had that answer, and no file of facts can drop it
 // (https://github.com/gh-intel/sisakulint/issues/738).
-func (p InputPath) FactArgument() (InputPath, bool) {
-	q, err := ParseInputPath(p.s)
+func (p InputPath) FactArgument() (FactInputPath, bool) {
+	q, err := ParseFactInputPath(p.s)
 	return q, err == nil
 }
+
+// FactInputPath is an InputPath that can be the argument of a fact
+// (input_path): ParseInputPath takes it, so the schema does too. A query
+// holds a FactInputPath, not an InputPath, so that no query can hold a name
+// with a backslash, which CleanInputPath takes: a new call site has to ask
+// FactArgument or ParseFactInputPath, and the compiler refuses one that
+// does not. The zero FactInputPath is none.
+type FactInputPath struct{ p InputPath }
+
+// ParseFactInputPath reads the path of an input as the argument of a fact.
+func ParseFactInputPath(s string) (FactInputPath, error) {
+	p, err := ParseInputPath(s)
+	return FactInputPath{p}, err
+}
+
+// InputPath is p as the path of an input.
+func (p FactInputPath) InputPath() InputPath { return p.p }
+
+// IsZero is whether p is the zero FactInputPath, which is none.
+func (p FactInputPath) IsZero() bool { return p.p.IsZero() }
+
+func (p FactInputPath) String() string { return p.p.s }
+
+func (p FactInputPath) MarshalJSON() ([]byte, error) { return p.p.MarshalJSON() }
+
+func (p *FactInputPath) UnmarshalJSON(b []byte) error { return p.p.UnmarshalJSON(b) }
 
 // IsZero is whether p is the zero InputPath, which is none.
 func (p InputPath) IsZero() bool { return p.s == "" }

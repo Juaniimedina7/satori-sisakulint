@@ -37,9 +37,9 @@ func check(t *testing.T, fsys fstest.MapFS, q facts.Query, w want) {
 	}
 }
 
-func inputPath(t *testing.T, s string) facts.InputPath {
+func inputPath(t *testing.T, s string) facts.FactInputPath {
 	t.Helper()
-	p, err := facts.ParseInputPath(s)
+	p, err := facts.ParseFactInputPath(s)
 	if err != nil {
 		t.Fatal(err)
 	}

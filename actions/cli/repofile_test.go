@@ -35,7 +35,7 @@ func TestResolverRepoFileOrder(t *testing.T) {
 ]}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	ci, _ := facts.ParseInputPath(".github/workflows/ci.yml")
+	ci, _ := facts.ParseFactInputPath(".github/workflows/ci.yml")
 	dependabot := facts.DependabotVersionUpdates{PackageEcosystem: facts.PackageEcosystemGitHubActions, InputPath: ci}
 	renovate := facts.RenovateManagerEnabled{Manager: facts.RenovateManagerGitHubActions, InputPath: ci}
 	ask := func(t *testing.T, q facts.Query, a ...string) facts.RawAnswer {
@@ -90,7 +90,7 @@ func TestResolverWithoutRoot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ci, _ := facts.ParseInputPath(".github/workflows/ci.yml")
+	ci, _ := facts.ParseFactInputPath(".github/workflows/ci.yml")
 	if a := r.Resolve(context.Background(), facts.DependabotVersionUpdates{PackageEcosystem: facts.PackageEcosystemGitHubActions, InputPath: ci}); a.State != facts.StateUnknown || a.Source == facts.SourceRepoFile {
 		t.Errorf("%+v", a)
 	}

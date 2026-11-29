@@ -103,7 +103,7 @@ func (q ActionRunsUsing) encodeJSON() ([]byte, error) {
 
 // CheckoutExecuted is the fact checkout.executed: Whether a step after the actions/checkout step at step of input_path runs what that checkout brings, reads it as the settings of a tool, or follows a symlink of the tree to a file outside the checkout and puts the content of the file outside the checkout in the log or in an upload that the attacker can read, such as an artifact: a script of the tree, a build or a test that reads its files, an action of it, a file of the tree that a tool reads as settings that decide where a request goes or what command runs (SonarSource's scanner reads sonar.host.url from a project file of the tree and can send a secret to the host that the pull request names), or a symlink of the tree that a tool follows (a parse error of tmatens/compose-lint quotes a line of the file outside the checkout that a symlink of a pull request names). A user answers the fact in a file of facts, with false to say that the tree is read neither as code, nor as the settings of a tool, nor by a tool that follows a symlink of the tree to a file outside the checkout and puts the content of the file outside the checkout in the log or in an upload that the attacker can read; no other source answers the fact. When no source answers the fact, a finding whose condition depends on the fact is conditional.
 type CheckoutExecuted struct {
-	InputPath InputPath
+	InputPath FactInputPath
 	Step      StepPath
 }
 
@@ -123,7 +123,7 @@ func (q CheckoutExecuted) encodeJSON() ([]byte, error) {
 // DependabotVersionUpdates is the fact dependabot.version-updates: Whether Dependabot version updates read the file input_path for package_ecosystem: whether .github/dependabot.yml (else .github/dependabot.yaml) has an entry of updates whose package-ecosystem is package_ecosystem and whose directory, or one of whose directories, reads input_path. The directory / reads the .yml and .yaml files right under .github/workflows and the action.yml or action.yaml at the root of the repository; another directory reads the .yml and .yaml files right under that directory. An entry with open-pull-requests-limit: 0 does not count. False when neither file is there.
 type DependabotVersionUpdates struct {
 	PackageEcosystem PackageEcosystem
-	InputPath        InputPath
+	InputPath        FactInputPath
 }
 
 func (DependabotVersionUpdates) Kind() Kind { return KindDependabotVersionUpdates }
@@ -141,7 +141,7 @@ func (q DependabotVersionUpdates) encodeJSON() ([]byte, error) {
 
 // DownloadExecuted is the fact download.executed: Whether a step after the download step at step of input_path (actions/download-artifact, dawidd6/action-download-artifact) runs what it puts in the workspace: a script of the artifact, a build or a test that reads its files. A user answers the fact in a file of facts, with false to say that an artifact is only read as data; no other source answers the fact. When no source answers the fact, a finding whose condition depends on the fact is conditional.
 type DownloadExecuted struct {
-	InputPath InputPath
+	InputPath FactInputPath
 	Step      StepPath
 }
 
@@ -262,7 +262,7 @@ func (q PackageAdvisories) encodeJSON() ([]byte, error) {
 // RenovateManagerEnabled is the fact renovate.manager-enabled: Whether the configuration of Renovate in the repository enables the manager and has the manager update the file input_path. Renovate reads the first of these files that is there: renovate.json, renovate.jsonc, renovate.json5, the same three under .github/, .renovaterc, .renovaterc.json, .renovaterc.jsonc, .renovaterc.json5, and package.json when package.json has the key renovate. False when none of these files is there. A configuration from outside the repository (a global configuration, an inherited configuration) is not read.
 type RenovateManagerEnabled struct {
 	Manager   RenovateManager
-	InputPath InputPath
+	InputPath FactInputPath
 }
 
 func (RenovateManagerEnabled) Kind() Kind { return KindRenovateManagerEnabled }
@@ -582,7 +582,7 @@ func (q RepoPublic) encodeJSON() ([]byte, error) {
 // RepoPullRequestTargetAllowed is the fact repo.pull-request-target-allowed: Whether the Actions policies of the repository repo (without repo, the repository of the inputs, whose name was not given: no --repo) let a run of the workflow file input_path start on pull_request_target. The argument input_path names one workflow file, and a file of facts answers the fact once for each workflow file. An event policy has a list of the events that the event policy allows, and the event policy blocks the runs of each event that the list does not have. GitHub adds to a public repository that has no applicable event policy a default policy that blocks pull_request_target. GitHub's documents say that GitHub enforces the default policy from 2026-12-02 on the public repositories that the default policy covered before the Actions policies became generally available on 2026-09-17. The documents do not say when GitHub enforces the default policy on a public repository created after the policies became generally available, and do not say whether a repository created on 2026-09-17 counts as created before. Write true unless a policy that is not in evaluate mode blocks the runs, because a policy in evaluate mode blocks no run. When the documents do not settle the answer, write false only after a run of the workflow file on pull_request_target has failed with the error of a policy (the documents show an example of the error only for workflow_dispatch: Event 'workflow_dispatch' is not allowed to trigger Actions workflows. Workflow file: '<the path>'.; the documents do not show the error for pull_request_target), and otherwise write nothing, so that a finding whose condition depends on the fact is conditional. --online never asks GitHub for this fact, whatever the token: the REST API gives the policies of a repository only to a token with write access to the repository permission Administration, and the REST API does not tell whether the default policy applies. A fact without repo is answered by a file of facts or --fact, and never matches a fact with repo.
 type RepoPullRequestTargetAllowed struct {
 	Repo      Repo
-	InputPath InputPath
+	InputPath FactInputPath
 }
 
 func (RepoPullRequestTargetAllowed) Kind() Kind { return KindRepoPullRequestTargetAllowed }
@@ -1003,8 +1003,8 @@ var decoders = map[Kind]func([]byte) (Query, error){
 	},
 	KindCheckoutExecuted: func(b []byte) (Query, error) {
 		var v struct {
-			InputPath InputPath `json:"input_path"`
-			Step      StepPath  `json:"step"`
+			InputPath FactInputPath `json:"input_path"`
+			Step      StepPath      `json:"step"`
 		}
 		if err := json.Unmarshal(b, &v); err != nil {
 			return nil, err
@@ -1014,7 +1014,7 @@ var decoders = map[Kind]func([]byte) (Query, error){
 	KindDependabotVersionUpdates: func(b []byte) (Query, error) {
 		var v struct {
 			PackageEcosystem PackageEcosystem `json:"package_ecosystem"`
-			InputPath        InputPath        `json:"input_path"`
+			InputPath        FactInputPath    `json:"input_path"`
 		}
 		if err := json.Unmarshal(b, &v); err != nil {
 			return nil, err
@@ -1023,8 +1023,8 @@ var decoders = map[Kind]func([]byte) (Query, error){
 	},
 	KindDownloadExecuted: func(b []byte) (Query, error) {
 		var v struct {
-			InputPath InputPath `json:"input_path"`
-			Step      StepPath  `json:"step"`
+			InputPath FactInputPath `json:"input_path"`
+			Step      StepPath      `json:"step"`
 		}
 		if err := json.Unmarshal(b, &v); err != nil {
 			return nil, err
@@ -1085,7 +1085,7 @@ var decoders = map[Kind]func([]byte) (Query, error){
 	KindRenovateManagerEnabled: func(b []byte) (Query, error) {
 		var v struct {
 			Manager   RenovateManager `json:"manager"`
-			InputPath InputPath       `json:"input_path"`
+			InputPath FactInputPath   `json:"input_path"`
 		}
 		if err := json.Unmarshal(b, &v); err != nil {
 			return nil, err
@@ -1221,8 +1221,8 @@ var decoders = map[Kind]func([]byte) (Query, error){
 	},
 	KindRepoPullRequestTargetAllowed: func(b []byte) (Query, error) {
 		var v struct {
-			Repo      Repo      `json:"repo"`
-			InputPath InputPath `json:"input_path"`
+			Repo      Repo          `json:"repo"`
+			InputPath FactInputPath `json:"input_path"`
 		}
 		if err := json.Unmarshal(b, &v); err != nil {
 			return nil, err

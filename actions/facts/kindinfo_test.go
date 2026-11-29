@@ -56,9 +56,9 @@ func TestKindInfoOfFactsWithoutAPI(t *testing.T) {
 // TestQueriesOfFactsWithoutAPI: how the queries of those kinds are written
 // and read.
 func TestQueriesOfFactsWithoutAPI(t *testing.T) {
-	file, _ := ParseInputPath(".github/workflows/ci.yml")
+	file, _ := ParseFactInputPath(".github/workflows/ci.yml")
 	step, _ := WorkflowStep("build", 1)
-	path, _ := ParseInputPath(".github/workflows/a.yml")
+	path, _ := ParseFactInputPath(".github/workflows/a.yml")
 	repo, _ := ParseRepo("o/r")
 	for _, c := range []struct {
 		q    Query

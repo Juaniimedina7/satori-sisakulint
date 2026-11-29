@@ -64,7 +64,7 @@ func TestCommitContains(t *testing.T) {
 func TestNotAskedKinds(t *testing.T) {
 	f := &fake{answers: map[string]func(http.ResponseWriter){}}
 	r := start(t, f, "")
-	path, _ := facts.ParseInputPath(".github/workflows/ci.yml")
+	path, _ := facts.ParseFactInputPath(".github/workflows/ci.yml")
 	step, _ := facts.WorkflowStep("a", 0)
 	env, _ := facts.ParseEnvironmentName("prod")
 	for _, q := range []facts.Query{facts.CheckoutExecuted{InputPath: path, Step: step}, facts.RepoEnvironmentProtected{Environment: env}, facts.RepoWikiOpen{}} {

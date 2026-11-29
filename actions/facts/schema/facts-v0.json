@@ -76,7 +76,7 @@
       "description": "The path of an input, relative to the root of the run, with / between its parts: no empty part, no . or .., no backslash.",
       "type": "string",
       "pattern": "^(?:[^/\\\\.][^/\\\\]*|\\.[^/\\\\.][^/\\\\]*|\\.\\.[^/\\\\]+)(?:/(?:[^/\\\\.][^/\\\\]*|\\.[^/\\\\.][^/\\\\]*|\\.\\.[^/\\\\]+))*$",
-      "x-go-type": "InputPath"
+      "x-go-type": "FactInputPath"
     },
     "uses-path": {
       "description": "The path of an action in its repository, the path of uses: {owner}/{repo}/{path}@{ref}: parts with / between them, no empty part, no . or .., no backslash, no @ and no white space. It is not the path of an input (input-path), which is relative to the root of the run.",
