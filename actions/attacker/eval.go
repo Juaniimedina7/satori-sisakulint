@@ -100,6 +100,27 @@ func (t Table) KeptActor(p PlacedIf, e analysis.EventActivity) bool {
 	return false
 }
 
+// ActorStopped is whether the attacker triggers e themselves, as its
+// actor, and an if of ifs stops them in every such run (KeptActor false):
+// a check of the actor, such as an author_association of OWNER, MEMBER or
+// COLLABORATOR, keeps out the attacker's own runs of e. An e they do not
+// trigger themselves (a label someone else adds) is not stopped, nor one
+// whose run of Dependabot's push to their pull request gets past the if
+// (github.actor == 'dependabot[bot]'), nor one whose if compares the actor
+// with another bot that may act for them (OtherBots) or lets a part of a
+// value through (SubstringBypasses).
+func (t Table) ActorStopped(ifs []PlacedIf, e analysis.EventActivity) bool {
+	if len(t.actorRuns(e)) == 0 {
+		return false
+	}
+	dependabot := slices.Contains(t.runs(e), RunDependabot)
+	return slices.ContainsFunc(ifs, func(p PlacedIf) bool {
+		evs := []analysis.EventActivity{e}
+		return !t.KeptActor(p, e) && (!dependabot || t.Truth(p, e, RunDependabot) == expr.TruthFalse) &&
+			len(OtherBots(p, evs)) == 0 && len(SubstringBypasses(p, evs)) == 0
+	})
+}
+
 // actorRuns are the runs of e the attacker of t triggers themselves, as
 // its actor (KeptActor), of what they write: none when no activity type
 // of e is theirs to trigger.

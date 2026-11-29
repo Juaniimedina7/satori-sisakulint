@@ -12,6 +12,7 @@ import (
 type Job struct {
 	Job                workflow.Job
 	PrivilegedOn       []analysis.EventActivity // the attacker's privileged events it can run on
+	TriggeredOn        []analysis.EventActivity // of PrivilegedOn, those whose ifs do not stop the attacker as the actor (attacker.Table.ActorStopped)
 	Approval           analysis.Approval
 	Environment        facts.EnvironmentName // when ApprovalEnvironment
 	TokenWrite         analysis.TokenWrite
@@ -50,6 +51,7 @@ func AnalyzeIn(w *workflow.Workflow, t attacker.Table, g *calls.Graph, self call
 		}
 		j := je.Value.Value
 		x := Job{Job: j, PrivilegedOn: eventsOf(w, j, t), TokenWrite: TokenWriteOf(j.Permissions, w.Permissions)}
+		x.TriggeredOn = triggeredOf(w, j, t, x.PrivilegedOn)
 		x.Secrets, x.CalledContextReads = newCalledReader(g, self).job(self, w, j, false)
 		x.Approval, x.Environment = ApprovalOf(x.PrivilegedOn, &j)
 		x.WriteAll = WriteAllOf(j.Permissions, w.Permissions)

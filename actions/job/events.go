@@ -59,3 +59,18 @@ func Privileged() []workflow.EventName { return slices.Clone(privileged) }
 func eventsOf(w *workflow.Workflow, j workflow.Job, t attacker.Table) []analysis.EventActivity {
 	return taint.Filter(t, taint.EventsWithoutCallers(w, privileged), JobReach(w, &j).Ifs()...)
 }
+
+// triggeredOf are those of evs, the privileged events of the job j of w,
+// on which an if of j does not stop the attacker who triggers the event
+// themselves, as its actor: a check of the actor (an author_association of
+// OWNER, MEMBER or COLLABORATOR) keeps out the attacker's own comment.
+func triggeredOf(w *workflow.Workflow, j workflow.Job, t attacker.Table, evs []analysis.EventActivity) []analysis.EventActivity {
+	ifs := JobReach(w, &j).Ifs()
+	var out []analysis.EventActivity
+	for _, e := range evs {
+		if !t.ActorStopped(ifs, e) {
+			out = append(out, e)
+		}
+	}
+	return out
+}

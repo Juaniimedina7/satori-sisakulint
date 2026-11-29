@@ -47,6 +47,7 @@ func (x *IR) projectJob(j job.Job) *Job {
 		at:             x.handleOf(j.Job.Base),
 		runsOnAt:       x.handleOf(j.Job.Base),
 		privilegedOn:   j.PrivilegedOn,
+		triggeredOn:    j.TriggeredOn,
 		approval:       j.Approval,
 		environment:    j.Environment,
 		tokenWrite:     j.TokenWrite,
@@ -62,7 +63,7 @@ func (x *IR) projectJob(j job.Job) *Job {
 		// the on of a remote called workflow starts runs in its repository:
 		// here it runs on the events of its caller alone, as a workflow of
 		// the inputs with workflow_call alone does
-		o.privilegedOn = nil
+		o.privilegedOn, o.triggeredOn = nil, nil
 		o.approval, o.environment = job.ApprovalOf(nil, &j.Job)
 		for i := range j.InconclusiveLabels {
 			j.InconclusiveLabels[i].Dispatch = false // its own workflow_dispatch starts runs in its repository

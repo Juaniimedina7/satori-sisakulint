@@ -64,6 +64,8 @@ func TestDangerousTriggers(t *testing.T) {
 		{"pull_request", exposedJob("pull_request", "permissions: write-all\n", "", readKey), nil},
 		{"if push", exposedJob("[push, issues]", "permissions: write-all\n", "    if: github.event_name == 'push'\n", readKey), nil},
 		{"called", exposedJob("workflow_call", "permissions: write-all\n", "", readKey), nil},
+		{"actor checked", exposedJob("{issue_comment: {types: [created]}}", "permissions: {contents: write}\n", "    if: contains(fromJson('[\"OWNER\",\"MEMBER\",\"COLLABORATOR\"]'), github.event.comment.author_association)\n", readKey), nil},
+		{"actor checked, issues too", exposedJob("[issue_comment, issues]", "permissions: {}\n", "    if: github.event_name == 'issues' || github.event.comment.author_association == 'OWNER'\n", readKey), []want{{"dangerous-triggers.secrets", ""}}},
 	} {
 		rep, _, _ := checkRules(t, []lint.Rule{DangerousTriggers}, wfFile(c.src), exposureFacts{})
 		if len(rep.FindingsWith(lint.CertaintyConfirmed, lint.CertaintyConditional)) != len(c.want) {

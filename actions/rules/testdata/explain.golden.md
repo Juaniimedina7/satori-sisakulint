@@ -35243,7 +35243,7 @@
             env:
               KEY: ${{ secrets.DEPLOY_KEY }}
     ```
-- approval-if: an if that lets in only the comments of the owner and the members (author_association OWNER, MEMBER), in a job that reads nothing of the issue or pull request the comment is on, where every member has a role that can write: such a comment on an attacker's issue runs the job, but the job reads nothing that the attacker wrote; the rule does not tell such a job apart from a job that reads what the attacker wrote. A member whose role is read only is the undetected form insider-association
+- approval-if: an if that lets in only the comments of the owner and the members (author_association OWNER, MEMBER), in a job that reads nothing of the issue or pull request the comment is on, where every member has a role that can write: such a comment on an attacker's issue runs the job, but the job reads nothing that the attacker wrote; the rule does not tell such a job apart from a job that reads what the attacker wrote. The rule reads such an if as keeping out the attacker's own comment, and reports nothing for a job on the activity types that the attacker triggers themselves alone (issue_comment created); it still reports a job whose on has other activity types (edited, deleted), whose runs are not read with the attacker as the actor. A member whose role is read only is the undetected form insider-association
   - finding kinds: dangerous-triggers.token-write, dangerous-triggers.secrets
   - disposition: todo (needs: same-file)
   - example: approval-if.yml (workflow, false-positive)

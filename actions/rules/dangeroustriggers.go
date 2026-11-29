@@ -33,7 +33,12 @@ const (
 
 func (dangerousTriggers) Check(_ context.Context, c *lint.RuleContext, v ir.DangerousTriggersReader) error {
 	for _, j := range v.Jobs() {
-		evs := j.PrivilegedOn()
+		if len(j.PrivilegedOn()) == 0 {
+			continue
+		}
+		// a check of the actor in its ifs keeps out the attacker's own
+		// runs: the events left are those the attacker triggers
+		evs := j.TriggeredOn()
 		if len(evs) == 0 {
 			continue
 		}
@@ -191,7 +196,7 @@ var dangerousTriggersMeta = lint.Meta{
 	InconclusiveKinds: withRemoteCalleeUnknown(automaticLabelKinds),
 	FalsePositiveForms: append([]lint.FalsePositiveForm{
 		forkFlagReview(kindDangerousTriggersSecrets, kindDangerousTriggersTokenWrite),
-		{ID: lint.MustFalsePositiveFormID("approval-if"), Text: "an if that lets in only the comments of the owner and the members (author_association OWNER, MEMBER), in a job that reads nothing of the issue or pull request the comment is on, where every member has a role that can write: such a comment on an attacker's issue runs the job, but the job reads nothing that the attacker wrote; the rule does not tell such a job apart from a job that reads what the attacker wrote. A member whose role is read only is the undetected form insider-association", FindingKinds: []lint.FindingKindID{kindDangerousTriggersTokenWrite, kindDangerousTriggersSecrets}, Disposition: lint.Todo(lint.NeedSameFile)},
+		{ID: lint.MustFalsePositiveFormID("approval-if"), Text: "an if that lets in only the comments of the owner and the members (author_association OWNER, MEMBER), in a job that reads nothing of the issue or pull request the comment is on, where every member has a role that can write: such a comment on an attacker's issue runs the job, but the job reads nothing that the attacker wrote; the rule does not tell such a job apart from a job that reads what the attacker wrote. The rule reads such an if as keeping out the attacker's own comment, and reports nothing for a job on the activity types that the attacker triggers themselves alone (issue_comment created); it still reports a job whose on has other activity types (edited, deleted), whose runs are not read with the attacker as the actor. A member whose role is read only is the undetected form insider-association", FindingKinds: []lint.FindingKindID{kindDangerousTriggersTokenWrite, kindDangerousTriggersSecrets}, Disposition: lint.Todo(lint.NeedSameFile)},
 		{ID: lint.MustFalsePositiveFormID("no-sink"), Text: "a job in which an attacker can run no code: the rule does not read the sinks, and holds this as the precondition of AT:P", FindingKinds: []lint.FindingKindID{kindDangerousTriggersTokenWrite, kindDangerousTriggersSecrets}, Disposition: lint.Todo(lint.NeedSameFile)},
 		{ID: lint.MustFalsePositiveFormID("environment-protected"), Text: "a job whose environment has required reviewers, who approve it before it runs; for the kind dangerous-triggers.secrets of a job that calls a reusable workflow, a job whose called workflow has such an environment on every job that reads the secrets: GitHub passes the secrets only to the runners of the jobs that read the secrets, and the job that calls has no environment of its own (GitHub does not accept environment on a job that calls a reusable workflow)", FindingKinds: []lint.FindingKindID{kindDangerousTriggersTokenWrite, kindDangerousTriggersSecrets}, FactKinds: []facts.Kind{facts.KindRepoEnvironmentProtected}},
 		{ID: lint.MustFalsePositiveFormID("inherit-unread"), Text: "a job that calls with secrets: inherit a reusable workflow of the repository whose contents the linter does not have, and whose jobs read no secret, by name or without a name: a workflow file that is not among the inputs, or the repository's own workflow called by owner/repo/path@ref when the linter is given the name of the repository (--repo); also a called workflow whose contents the linter has, when a job of the called workflow calls with secrets: inherit, in turn, such a reusable workflow. GitHub passes the runner of a job of the called workflow only the secrets that the job reads, and the rule assumes that the jobs of a called workflow whose contents the linter does not have read every secret", FindingKinds: []lint.FindingKindID{kindDangerousTriggersSecrets}, Disposition: lint.Todo(lint.NeedRepoFile)},

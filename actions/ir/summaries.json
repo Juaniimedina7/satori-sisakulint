@@ -1520,6 +1520,11 @@
           "doc": "the attacker's privileged events it can run on"
         },
         {
+          "name": "triggeredOn",
+          "type": "[]analysis.EventActivity",
+          "doc": "of privilegedOn, those on which its ifs do not stop the attacker who triggers the event themselves, as the actor (attacker.Table.ActorStopped): a check of the actor, such as an author_association of OWNER, MEMBER or COLLABORATOR, keeps their own comment out"
+        },
+        {
           "name": "approval",
           "type": "analysis.Approval",
           "doc": "what makes a person approve the run"

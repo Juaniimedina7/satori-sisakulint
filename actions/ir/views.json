@@ -338,6 +338,7 @@
       "doc": "DangerousTriggers is what dangerous-triggers reads.",
       "fields": [
         "job.privileged-on",
+        "job.triggered-on",
         "job.approval",
         "job.environment",
         "job.automatic-approval",
