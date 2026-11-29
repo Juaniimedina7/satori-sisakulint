@@ -86,6 +86,7 @@ func TestLoadRejects(t *testing.T) {
 		{"ref to a oneOf back to it", `{"$defs": {"a": {"$ref": "#/$defs/b"}, "b": {"oneOf": [{"type": "string"}, {"$ref": "#/$defs/a"}]}}}`, "cycle"},
 		{"bad pattern", `{"pattern": "("}`, "pattern"},
 		{"negative minLength", `{"minLength": -1}`, "minLength"},
+		{"huge minItems", `{"minItems": 4294967296}`, "minItems"},
 		{"negative minItems", `{"minItems": -1}`, "minItems"},
 		{"minItems not an integer", `{"minItems": 1.5}`, "minItems"},
 		{"uniqueItems false", `{"uniqueItems": false}`, "uniqueItems"},
