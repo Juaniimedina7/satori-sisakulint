@@ -181,6 +181,45 @@ func TestCheckExamplesUndetectedKinds(t *testing.T) {
 	}
 }
 
+// TestCheckExamplesTruePositiveRetry: a true positive that gives no
+// finding with its facts holds when the run with some of its kind's
+// FactKinds flipped and the rest unanswered gives one: here repo.public
+// must be answered false (flipped), and repo.environment-protected
+// answered true (flipped) removes the finding.
+func TestCheckExamplesTruePositiveRetry(t *testing.T) {
+	env, err := facts.ParseEnvironmentName("e")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := asking(meta("test"), facts.KindRepoPublic, facts.KindRepoEnvironmentProtected)
+	reg, err := NewRegistry([]Rule{testRule{meta: m, check: func(ctx context.Context, c *RuleContext) error {
+		public := facts.RepoPublic{Repo: c.Repo()}.Ask(ctx, c.Resolver)
+		protected := facts.RepoEnvironmentProtected{Repo: c.Repo(), Environment: env}.Ask(ctx, c.Resolver)
+		if public.State == facts.StateFound && !public.Value && !(protected.State == facts.StateFound && protected.Value) {
+			c.Report(FindingDraft{Args: said("x"), Location: At(c.input, c.workflow.Base)})
+		}
+		return nil
+	}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []ExampleCheck
+	for _, x := range reg.CheckExamples(context.Background()) {
+		if x.What == ExampleTruePositive {
+			got = append(got, x)
+		}
+	}
+	if len(got) != 1 {
+		t.Fatalf("true positive checks %+v", got)
+	}
+	if !got[0].Holds {
+		t.Errorf("does not hold: %s", got[0].Why)
+	}
+	if len(got[0].Runs) != 1 || !slices.Equal(got[0].Runs[0].Flipped, []facts.Kind{facts.KindRepoPublic}) {
+		t.Errorf("runs %+v, want the run with repo.public flipped", got[0].Runs)
+	}
+}
+
 // TestCheckExamplesEachOfADeclaration: each example of a declaration has
 // its own check, in the order of Examples, and is held to the declaration
 // alone.

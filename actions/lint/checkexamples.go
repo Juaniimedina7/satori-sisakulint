@@ -3,6 +3,7 @@ package lint
 import (
 	"context"
 	"fmt"
+	"math/bits"
 	"slices"
 	"strings"
 
@@ -73,9 +74,9 @@ type ExampleCheck struct {
 // (every rule when none), each rule alone, with the facts the example has,
 // and tells whether it is what the declaration says:
 //
-//   - a true positive gives a finding of its kind (with its kind's
-//     FactKinds the other way, those of holdFlip, when not with the
-//     example's facts); one
+//   - a true positive gives a finding of its kind (when not with the
+//     example's facts, with some of its kind's FactKinds the other way
+//     and the rest unanswered: flipSubsets); one
 //     whose notes name added attackers gives no finding of the rule in
 //     the run that adds none, and a finding of its kind marked with each
 //     of them in the run that adds it alone (RunAdded);
@@ -122,6 +123,19 @@ func (r *Registry) CheckExamples(ctx context.Context, only ...RuleID) []ExampleC
 			}
 			return c, true
 		}
+		// retry is c checked again with each of flipSubsets(kinds) flipped
+		// until a run gives, the last run tried its run.
+		retry := func(c ExampleCheck, kinds []facts.Kind, gives func(Report) bool) (ExampleCheck, bool) {
+			base := c
+			for _, flip := range flipSubsets(kinds) {
+				var ok bool
+				c, ok = check(base, flip)
+				if !ok || gives(c.Runs[len(c.Runs)-1].Report) {
+					return c, ok
+				}
+			}
+			return c, true
+		}
 		for _, k := range m.FindingKinds {
 			for _, e := range k.TruePositives {
 				if len(e.Notes.AddedAttackers) != 0 {
@@ -129,9 +143,10 @@ func (r *Registry) CheckExamples(ctx context.Context, only ...RuleID) []ExampleC
 					continue
 				}
 				c, ok := check(ExampleCheck{Rule: m.ID, What: ExampleTruePositive, Declaration: k.ID, Text: k.Consequence, Example: e}, nil)
-				if flip := holdFlip(k.FactKinds); ok && !slices.Contains(kindsOf(c.Runs[0].Report), k.ID) && len(flip) != 0 {
+				gives := func(rep Report) bool { return slices.Contains(kindsOf(rep), k.ID) }
+				if ok && !gives(c.Runs[0].Report) && len(k.FactKinds) != 0 {
 					c.Runs = nil
-					c, ok = check(c, flip)
+					c, ok = retry(c, k.FactKinds, gives)
 				}
 				if ok {
 					got := kindsOf(c.Runs[len(c.Runs)-1].Report)
@@ -170,7 +185,7 @@ func (r *Registry) CheckExamples(ctx context.Context, only ...RuleID) []ExampleC
 				c, ok := check(ExampleCheck{Rule: m.ID, What: ExampleFalsePositive, Declaration: f.ID, Text: f.Text, Example: e}, runs...)
 				if flip := m.FalsePositiveFlip(f); ok && !reported(c.Runs[0].Report) && len(f.FactKinds) == 0 && len(flip) != 0 {
 					c.Runs = nil
-					c, ok = check(c, flip)
+					c, ok = retry(c, flip, reported)
 				}
 				if ok {
 					switch {
@@ -388,9 +403,9 @@ func kindsOf(rep Report) []FindingKindID {
 }
 
 // FalsePositiveFlip is the kinds of facts a check of the example of f, a
-// form of m, answers the other way when the example alone gives none of
-// its kinds: the FactKinds of its kinds (holdFlip), when f has none of its
-// own.
+// form of m, chooses those to answer the other way from (flipSubsets) when
+// the example alone gives none of its kinds: the FactKinds of its kinds,
+// when f has none of its own.
 func (m Meta) FalsePositiveFlip(f FalsePositiveForm) []facts.Kind {
 	if len(f.FactKinds) != 0 {
 		return nil
@@ -400,7 +415,7 @@ func (m Meta) FalsePositiveFlip(f FalsePositiveForm) []facts.Kind {
 		if !slices.Contains(f.FindingKinds, k.ID) {
 			continue
 		}
-		for _, q := range holdFlip(k.FactKinds) {
+		for _, q := range k.FactKinds {
 			if !slices.Contains(out, q) {
 				out = append(out, q)
 			}
@@ -409,29 +424,28 @@ func (m Meta) FalsePositiveFlip(f FalsePositiveForm) []facts.Kind {
 	return out
 }
 
-// holdFlip is kinds without those that only a user answers with an
-// x-assume of false (declaredFalse), such as repo.runner-label-trusted:
-// flipped, such a kind is a declaration that removes the finding, so a run
-// that looks for the finding of a kind leaves it unanswered.
-func holdFlip(kinds []facts.Kind) []facts.Kind {
-	var out []facts.Kind
-	for _, q := range kinds {
-		if !declaredFalse(q) {
-			out = append(out, q)
+// flipSubsets are the non-empty subsets of kinds, the smaller first: a
+// run that looks for the finding of a kind flips the kinds of a subset and
+// leaves the rest unanswered, as the flipped answer of a kind can be the
+// one that removes the finding (repo.runner-label-trusted). A kind lists at
+// most a few FactKinds.
+func flipSubsets(kinds []facts.Kind) [][]facts.Kind {
+	var out [][]facts.Kind
+	for n := 1; n <= len(kinds); n++ {
+		for set := 1; set < 1<<len(kinds); set++ {
+			if bits.OnesCount(uint(set)) != n {
+				continue
+			}
+			var sub []facts.Kind
+			for i, q := range kinds {
+				if set&(1<<i) != 0 {
+					sub = append(sub, q)
+				}
+			}
+			out = append(out, sub)
 		}
 	}
 	return out
-}
-
-// declaredFalse is whether only a user answers the kind q, with an x-assume
-// of false.
-func declaredFalse(q facts.Kind) bool {
-	for _, i := range facts.Kinds() {
-		if i.Kind == q {
-			return i.Provider == facts.ProviderUserSupplied && string(i.AssumedValue) == "false"
-		}
-	}
-	return false
 }
 
 // checkAdded is whether the rule id reports a finding of kinds on e in a
