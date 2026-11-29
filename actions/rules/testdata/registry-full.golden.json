@@ -137223,6 +137223,179 @@
             },
             {
               "input_kind": "workflow",
+              "name": "advisory-high.outside-other-path.yml",
+              "text": "# situation: the first step uses example-org/cache/restore at the tag v3; the\n#   second step names example-org/cache/restore by a full SHA, but its path goes\n#   with .. above the root of the repository, into the directory where the\n#   runner puts example-org/cache at v3, and names the path save there.\n# reason: the second step runs example-org/cache/save at v3, which the first\n#   step downloads; an advisory of example-org/cache/save at that version is an\n#   advisory of the code that runs. The advisory is invented for the\n#   example.\n# attack: whoever can exploit the advisory of example-org/cache/save, as the\n#   advisory says, does so through the second step.\n# attack-run-behavior: the runner downloads example-org/cache at v3 for the\n#   first step, and the second step runs the save action of that download.\non: push\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: example-org/cache/restore@v3\n        with:\n          path: build\n          key: build\n      - uses: example-org/cache/restore/../../v3/save@0123456789012345678901234567890123456789\n        with:\n          path: build\n          key: build\n",
+              "facts": [
+                {
+                  "query": {
+                    "kind": "action.definition",
+                    "repo": "example-org/cache",
+                    "path": "restore",
+                    "ref": "v3"
+                  },
+                  "state": "found",
+                  "value": {
+                    "archive_substituted": false,
+                    "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                    "content": "runs:\n  using: node24\n  main: index.js\n",
+                    "file": "action.yml"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "action.definition",
+                    "repo": "example-org/cache",
+                    "path": "save",
+                    "ref": "v3"
+                  },
+                  "state": "found",
+                  "value": {
+                    "archive_substituted": false,
+                    "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                    "content": "runs:\n  using: node24\n  main: index.js\n",
+                    "file": "action.yml"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "action.runs-using",
+                    "repo": "example-org/cache",
+                    "path": "restore",
+                    "ref": "v3"
+                  },
+                  "state": "found",
+                  "value": "node24"
+                },
+                {
+                  "query": {
+                    "kind": "action.runs-using",
+                    "repo": "example-org/cache",
+                    "path": "save",
+                    "ref": "v3"
+                  },
+                  "state": "found",
+                  "value": "node16"
+                },
+                {
+                  "query": {
+                    "kind": "dependabot.version-updates",
+                    "package_ecosystem": "github-actions",
+                    "input_path": "advisory-high.outside-other-path.yml"
+                  },
+                  "state": "found",
+                  "value": true
+                },
+                {
+                  "query": {
+                    "kind": "git.commit-tags",
+                    "repo": "example-org/cache",
+                    "sha": "3333333333333333333333333333333333333333"
+                  },
+                  "state": "found",
+                  "value": [
+                    "refs/tags/v3"
+                  ]
+                },
+                {
+                  "query": {
+                    "kind": "git.ref-commit",
+                    "repo": "example-org/cache",
+                    "ref": "v3"
+                  },
+                  "state": "found",
+                  "value": {
+                    "ref": "refs/tags/v3",
+                    "sha": "3333333333333333333333333333333333333333"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "package.advisories",
+                    "package": "example-org/cache"
+                  },
+                  "state": "found",
+                  "value": []
+                },
+                {
+                  "query": {
+                    "kind": "package.advisories",
+                    "package": "example-org/cache/restore"
+                  },
+                  "state": "found",
+                  "value": []
+                },
+                {
+                  "query": {
+                    "kind": "package.advisories",
+                    "package": "example-org/cache/save",
+                    "version": "v3"
+                  },
+                  "state": "found",
+                  "value": [
+                    {
+                      "first_patched_version": "4.0.0",
+                      "ghsa_id": "GHSA-3333-4444-5555",
+                      "severity": "high",
+                      "vulnerable_version_range": ">= 2.0.0, < 4.0.0"
+                    }
+                  ]
+                },
+                {
+                  "query": {
+                    "kind": "package.advisories",
+                    "package": "example-org/cache/save"
+                  },
+                  "state": "found",
+                  "value": [
+                    {
+                      "first_patched_version": "4.0.0",
+                      "ghsa_id": "GHSA-3333-4444-5555",
+                      "severity": "high",
+                      "vulnerable_version_range": ">= 2.0.0, < 4.0.0"
+                    }
+                  ]
+                },
+                {
+                  "query": {
+                    "kind": "repo.action-list"
+                  },
+                  "state": "found",
+                  "value": [
+                    "*",
+                    "!untrusted/*",
+                    "!suspicious/*",
+                    "!tj-actions/changed-files@v39",
+                    "!docker://aquasec/trivy:*",
+                    "!example-org/unlisted-*",
+                    "!docker://example-org/unlisted-*",
+                    "!example-org/partly-listed/hidden@*"
+                  ]
+                },
+                {
+                  "query": {
+                    "kind": "repo.archived",
+                    "repo": "example-org/cache"
+                  },
+                  "state": "found",
+                  "value": false
+                },
+                {
+                  "query": {
+                    "kind": "repo.default-token-write"
+                  },
+                  "state": "found",
+                  "value": true
+                }
+              ],
+              "notes": {
+                "situation": "the first step uses example-org/cache/restore at the tag v3; the second step names example-org/cache/restore by a full SHA, but its path goes with .. above the root of the repository, into the directory where the runner puts example-org/cache at v3, and names the path save there.",
+                "reason": "the second step runs example-org/cache/save at v3, which the first step downloads; an advisory of example-org/cache/save at that version is an advisory of the code that runs. The advisory is invented for the example.",
+                "attack": "whoever can exploit the advisory of example-org/cache/save, as the advisory says, does so through the second step.",
+                "attack_run_behavior": "the runner downloads example-org/cache at v3 for the first step, and the second step runs the save action of that download."
+              }
+            },
+            {
+              "input_kind": "workflow",
               "name": "advisory-high.yml",
               "text": "# situation: a step downloads an artifact with actions/download-artifact\n#   pinned to the commit of v4.1.2.\n# reason: GHSA-cxww-7g56-2vh6, which GitHub rates high, says the versions\n#   before 4.1.3 write the files of a crafted artifact outside the path, by\n#   path traversal file names.\n# attack: someone who makes the artifact this step downloads (the run of a\n#   pull request, for one) puts in it a file whose name climbs out of the\n#   path.\n# attack-run-behavior: v4.1.2 writes that file where its name points, over\n#   a file of the workspace or of the runner that a later step runs.\non: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/download-artifact@eaceaf801fd36c7dee90939fad912460b18a1ffe # v4.1.2\n",
               "facts": [
@@ -140015,133 +140188,6 @@
                 "cause": "the rule reads the uses of the inputs, not of the action.yml of another repository.",
                 "attack": "someone who makes the artifact the composite action downloads puts in it a file whose name climbs out of the path.",
                 "attack_run_behavior": "v4.1.2, run inside the composite action, writes that file where its name points, and the rule says nothing."
-              }
-            }
-          ]
-        },
-        {
-          "id": "outside-other-path",
-          "text": "a uses whose path goes with .. above the root of its repository into the directory where the runner puts another uses' action, and names an action at another path there: the rule reads the other uses, not the action at that path",
-          "finding_kinds": [
-            "known-vulnerable-actions.advisory-critical",
-            "known-vulnerable-actions.advisory-high",
-            "known-vulnerable-actions.advisory-medium",
-            "known-vulnerable-actions.advisory-low",
-            "known-vulnerable-actions.advisory-unknown"
-          ],
-          "disposition": "todo",
-          "needs": [
-            "same-file"
-          ],
-          "examples": [
-            {
-              "input_kind": "workflow",
-              "name": "outside-other-path.yml",
-              "text": "# situation: the first step uses actions/cache/restore at the tag v3; the\n#   second step names actions/cache/restore by a full SHA, but its path goes\n#   with .. above the root of the repository, into the directory where the\n#   runner puts actions/cache at v3, and names the path save there.\n# reason: the second step runs actions/cache/save at v3, which the first\n#   step downloads; an advisory of actions/cache/save at that version is an\n#   advisory of the code that runs.\n# cause: for the second step, the rule reads the action of the first step\n#   (restore), not the action at the path of the second step (save).\n# attack: whoever can exploit the advisory of actions/cache/save, as the\n#   advisory says, does so through the second step.\n# attack-run-behavior: the runner downloads actions/cache at v3 for the\n#   first step, and the second step runs the save action of that download.\non: push\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/cache/restore@v3\n        with:\n          path: build\n          key: build\n      - uses: actions/cache/restore/../../v3/save@0123456789012345678901234567890123456789\n        with:\n          path: build\n          key: build\n",
-              "facts": [
-                {
-                  "query": {
-                    "kind": "action.definition",
-                    "repo": "actions/cache",
-                    "path": "restore",
-                    "ref": "v3"
-                  },
-                  "state": "found",
-                  "value": {
-                    "archive_substituted": false,
-                    "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-                    "content": "runs:\n  using: node24\n  main: index.js\n",
-                    "file": "action.yml"
-                  }
-                },
-                {
-                  "query": {
-                    "kind": "action.definition",
-                    "repo": "actions/cache",
-                    "path": "save",
-                    "ref": "v3"
-                  },
-                  "state": "found",
-                  "value": {
-                    "archive_substituted": false,
-                    "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-                    "content": "runs:\n  using: node24\n  main: index.js\n",
-                    "file": "action.yml"
-                  }
-                },
-                {
-                  "query": {
-                    "kind": "action.runs-using",
-                    "repo": "actions/cache",
-                    "path": "restore",
-                    "ref": "v3"
-                  },
-                  "state": "found",
-                  "value": "node24"
-                },
-                {
-                  "query": {
-                    "kind": "dependabot.version-updates",
-                    "package_ecosystem": "github-actions",
-                    "input_path": "outside-other-path.yml"
-                  },
-                  "state": "found",
-                  "value": true
-                },
-                {
-                  "query": {
-                    "kind": "package.advisories",
-                    "package": "actions/cache"
-                  },
-                  "state": "found",
-                  "value": []
-                },
-                {
-                  "query": {
-                    "kind": "package.advisories",
-                    "package": "actions/cache/restore"
-                  },
-                  "state": "found",
-                  "value": []
-                },
-                {
-                  "query": {
-                    "kind": "repo.action-list"
-                  },
-                  "state": "found",
-                  "value": [
-                    "*",
-                    "!untrusted/*",
-                    "!suspicious/*",
-                    "!tj-actions/changed-files@v39",
-                    "!docker://aquasec/trivy:*",
-                    "!example-org/unlisted-*",
-                    "!docker://example-org/unlisted-*",
-                    "!example-org/partly-listed/hidden@*"
-                  ]
-                },
-                {
-                  "query": {
-                    "kind": "repo.archived",
-                    "repo": "actions/cache"
-                  },
-                  "state": "found",
-                  "value": false
-                },
-                {
-                  "query": {
-                    "kind": "repo.default-token-write"
-                  },
-                  "state": "found",
-                  "value": true
-                }
-              ],
-              "notes": {
-                "situation": "the first step uses actions/cache/restore at the tag v3; the second step names actions/cache/restore by a full SHA, but its path goes with .. above the root of the repository, into the directory where the runner puts actions/cache at v3, and names the path save there.",
-                "reason": "the second step runs actions/cache/save at v3, which the first step downloads; an advisory of actions/cache/save at that version is an advisory of the code that runs.",
-                "cause": "for the second step, the rule reads the action of the first step (restore), not the action at the path of the second step (save).",
-                "attack": "whoever can exploit the advisory of actions/cache/save, as the advisory says, does so through the second step.",
-                "attack_run_behavior": "the runner downloads actions/cache at v3 for the first step, and the second step runs the save action of that download."
               }
             }
           ]
@@ -232003,6 +232049,177 @@
           "true_positives": [
             {
               "input_kind": "workflow",
+              "name": "used-action.outside-other-path.yml",
+              "text": "# situation: the first step uses example-org/cache/restore at the tag v3; the\n#   second step names example-org/cache/restore by a full SHA, but its path goes\n#   with .. above the root of the repository, into the directory where the\n#   runner puts example-org/cache at v3, and names the path save there.\n# reason: the second step runs example-org/cache/save at v3, whose action.yml\n#   declares runs.using: node16; the runner runs the action on Node.js 24,\n#   and code of the action that depends on Node.js 16 may behave\n#   differently.\non: push\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: example-org/cache/restore@v3\n        with:\n          path: build\n          key: build\n      - uses: example-org/cache/restore/../../v3/save@0123456789012345678901234567890123456789\n        with:\n          path: build\n          key: build\n",
+              "facts": [
+                {
+                  "query": {
+                    "kind": "action.definition",
+                    "repo": "example-org/cache",
+                    "path": "restore",
+                    "ref": "v3"
+                  },
+                  "state": "found",
+                  "value": {
+                    "archive_substituted": false,
+                    "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                    "content": "runs:\n  using: node24\n  main: index.js\n",
+                    "file": "action.yml"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "action.definition",
+                    "repo": "example-org/cache",
+                    "path": "save",
+                    "ref": "v3"
+                  },
+                  "state": "found",
+                  "value": {
+                    "archive_substituted": false,
+                    "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                    "content": "runs:\n  using: node24\n  main: index.js\n",
+                    "file": "action.yml"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "action.runs-using",
+                    "repo": "example-org/cache",
+                    "path": "restore",
+                    "ref": "v3"
+                  },
+                  "state": "found",
+                  "value": "node24"
+                },
+                {
+                  "query": {
+                    "kind": "action.runs-using",
+                    "repo": "example-org/cache",
+                    "path": "save",
+                    "ref": "v3"
+                  },
+                  "state": "found",
+                  "value": "node16"
+                },
+                {
+                  "query": {
+                    "kind": "dependabot.version-updates",
+                    "package_ecosystem": "github-actions",
+                    "input_path": "used-action.outside-other-path.yml"
+                  },
+                  "state": "found",
+                  "value": true
+                },
+                {
+                  "query": {
+                    "kind": "git.commit-tags",
+                    "repo": "example-org/cache",
+                    "sha": "3333333333333333333333333333333333333333"
+                  },
+                  "state": "found",
+                  "value": [
+                    "refs/tags/v3"
+                  ]
+                },
+                {
+                  "query": {
+                    "kind": "git.ref-commit",
+                    "repo": "example-org/cache",
+                    "ref": "v3"
+                  },
+                  "state": "found",
+                  "value": {
+                    "ref": "refs/tags/v3",
+                    "sha": "3333333333333333333333333333333333333333"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "package.advisories",
+                    "package": "example-org/cache"
+                  },
+                  "state": "found",
+                  "value": []
+                },
+                {
+                  "query": {
+                    "kind": "package.advisories",
+                    "package": "example-org/cache/restore"
+                  },
+                  "state": "found",
+                  "value": []
+                },
+                {
+                  "query": {
+                    "kind": "package.advisories",
+                    "package": "example-org/cache/save",
+                    "version": "v3"
+                  },
+                  "state": "found",
+                  "value": [
+                    {
+                      "first_patched_version": "4.0.0",
+                      "ghsa_id": "GHSA-3333-4444-5555",
+                      "severity": "high",
+                      "vulnerable_version_range": ">= 2.0.0, < 4.0.0"
+                    }
+                  ]
+                },
+                {
+                  "query": {
+                    "kind": "package.advisories",
+                    "package": "example-org/cache/save"
+                  },
+                  "state": "found",
+                  "value": [
+                    {
+                      "first_patched_version": "4.0.0",
+                      "ghsa_id": "GHSA-3333-4444-5555",
+                      "severity": "high",
+                      "vulnerable_version_range": ">= 2.0.0, < 4.0.0"
+                    }
+                  ]
+                },
+                {
+                  "query": {
+                    "kind": "repo.action-list"
+                  },
+                  "state": "found",
+                  "value": [
+                    "*",
+                    "!untrusted/*",
+                    "!suspicious/*",
+                    "!tj-actions/changed-files@v39",
+                    "!docker://aquasec/trivy:*",
+                    "!example-org/unlisted-*",
+                    "!docker://example-org/unlisted-*",
+                    "!example-org/partly-listed/hidden@*"
+                  ]
+                },
+                {
+                  "query": {
+                    "kind": "repo.archived",
+                    "repo": "example-org/cache"
+                  },
+                  "state": "found",
+                  "value": false
+                },
+                {
+                  "query": {
+                    "kind": "repo.default-token-write"
+                  },
+                  "state": "found",
+                  "value": true
+                }
+              ],
+              "notes": {
+                "situation": "the first step uses example-org/cache/restore at the tag v3; the second step names example-org/cache/restore by a full SHA, but its path goes with .. above the root of the repository, into the directory where the runner puts example-org/cache at v3, and names the path save there.",
+                "reason": "the second step runs example-org/cache/save at v3, whose action.yml declares runs.using: node16; the runner runs the action on Node.js 24, and code of the action that depends on Node.js 16 may behave differently."
+              }
+            },
+            {
+              "input_kind": "workflow",
               "name": "used-action.remote-called.yml",
               "text": "# situation: a job calls example-org/release-workflow/.github/workflows/release.yml@v1,\n#   a reusable workflow of another repository whose step uses\n#   actions/create-release@v1, which declares node12.\n# reason: the runner runs the action on a newer Node than it declares, or\n#   fails the step when that Node is gone; workflow.definition answers the\n#   file of the called workflow.\non: push\njobs:\n  release:\n    uses: example-org/release-workflow/.github/workflows/release.yml@v1\n",
               "facts": [
@@ -232731,130 +232948,6 @@
                 "situation": "a workflow runs example-org/release-action@v1, a composite action of another repository, and a step of that composite action uses an action that declares runs.using: node20.",
                 "reason": "the runner runs the inner action on Node.js 24, not on Node.js 20, and adds a warning to the job.",
                 "cause": "the rule reads the runs.using of the action that the workflow names (composite), and does not fetch the action.yml of a composite action of another repository to read the steps of the composite action."
-              }
-            }
-          ]
-        },
-        {
-          "id": "outside-other-path",
-          "text": "a uses whose path goes with .. above the root of its repository into the directory where the runner puts another uses' action, and names an action at another path there: the rule reads the other uses, not the action at that path",
-          "finding_kinds": [
-            "deprecated-node-runtime.declared-runtime",
-            "deprecated-node-runtime.eol-node-version",
-            "deprecated-node-runtime.runtime-setting",
-            "deprecated-node-runtime.used-action"
-          ],
-          "disposition": "todo",
-          "needs": [
-            "same-file"
-          ],
-          "examples": [
-            {
-              "input_kind": "workflow",
-              "name": "outside-other-path.yml",
-              "text": "# situation: the first step uses actions/cache/restore at the tag v3; the\n#   second step names actions/cache/restore by a full SHA, but its path goes\n#   with .. above the root of the repository, into the directory where the\n#   runner puts actions/cache at v3, and names the path save there.\n# reason: the second step runs actions/cache/save at v3, whose runs.using\n#   decides the Node.js version that the step asks for.\n# cause: for the second step, the rule reads the action of the first step\n#   (restore), not the action at the path of the second step (save).\non: push\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/cache/restore@v3\n        with:\n          path: build\n          key: build\n      - uses: actions/cache/restore/../../v3/save@0123456789012345678901234567890123456789\n        with:\n          path: build\n          key: build\n",
-              "facts": [
-                {
-                  "query": {
-                    "kind": "action.definition",
-                    "repo": "actions/cache",
-                    "path": "restore",
-                    "ref": "v3"
-                  },
-                  "state": "found",
-                  "value": {
-                    "archive_substituted": false,
-                    "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-                    "content": "runs:\n  using: node24\n  main: index.js\n",
-                    "file": "action.yml"
-                  }
-                },
-                {
-                  "query": {
-                    "kind": "action.definition",
-                    "repo": "actions/cache",
-                    "path": "save",
-                    "ref": "v3"
-                  },
-                  "state": "found",
-                  "value": {
-                    "archive_substituted": false,
-                    "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-                    "content": "runs:\n  using: node24\n  main: index.js\n",
-                    "file": "action.yml"
-                  }
-                },
-                {
-                  "query": {
-                    "kind": "action.runs-using",
-                    "repo": "actions/cache",
-                    "path": "restore",
-                    "ref": "v3"
-                  },
-                  "state": "found",
-                  "value": "node24"
-                },
-                {
-                  "query": {
-                    "kind": "dependabot.version-updates",
-                    "package_ecosystem": "github-actions",
-                    "input_path": "outside-other-path.yml"
-                  },
-                  "state": "found",
-                  "value": true
-                },
-                {
-                  "query": {
-                    "kind": "package.advisories",
-                    "package": "actions/cache"
-                  },
-                  "state": "found",
-                  "value": []
-                },
-                {
-                  "query": {
-                    "kind": "package.advisories",
-                    "package": "actions/cache/restore"
-                  },
-                  "state": "found",
-                  "value": []
-                },
-                {
-                  "query": {
-                    "kind": "repo.action-list"
-                  },
-                  "state": "found",
-                  "value": [
-                    "*",
-                    "!untrusted/*",
-                    "!suspicious/*",
-                    "!tj-actions/changed-files@v39",
-                    "!docker://aquasec/trivy:*",
-                    "!example-org/unlisted-*",
-                    "!docker://example-org/unlisted-*",
-                    "!example-org/partly-listed/hidden@*"
-                  ]
-                },
-                {
-                  "query": {
-                    "kind": "repo.archived",
-                    "repo": "actions/cache"
-                  },
-                  "state": "found",
-                  "value": false
-                },
-                {
-                  "query": {
-                    "kind": "repo.default-token-write"
-                  },
-                  "state": "found",
-                  "value": true
-                }
-              ],
-              "notes": {
-                "situation": "the first step uses actions/cache/restore at the tag v3; the second step names actions/cache/restore by a full SHA, but its path goes with .. above the root of the repository, into the directory where the runner puts actions/cache at v3, and names the path save there.",
-                "reason": "the second step runs actions/cache/save at v3, whose runs.using decides the Node.js version that the step asks for.",
-                "cause": "for the second step, the rule reads the action of the first step (restore), not the action at the path of the second step (save)."
               }
             }
           ]

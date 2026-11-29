@@ -1,0 +1,21 @@
+# situation: the first step uses example-org/cache/restore at the tag v3; the
+#   second step names example-org/cache/restore by a full SHA, but its path goes
+#   with .. above the root of the repository, into the directory where the
+#   runner puts example-org/cache at v3, and names the path save there.
+# reason: the second step runs example-org/cache/save at v3, whose action.yml
+#   declares runs.using: node16; the runner runs the action on Node.js 24,
+#   and code of the action that depends on Node.js 16 may behave
+#   differently.
+on: push
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: example-org/cache/restore@v3
+        with:
+          path: build
+          key: build
+      - uses: example-org/cache/restore/../../v3/save@0123456789012345678901234567890123456789
+        with:
+          path: build
+          key: build

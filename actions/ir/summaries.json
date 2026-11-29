@@ -2116,6 +2116,21 @@
           "doc": "whether the path goes above the root of the repository with ..: the runner downloads owner/repo at the ref, and runs an action of another directory of its directory of actions"
         },
         {
+          "name": "runRepo",
+          "type": "string",
+          "doc": "owner/repo of the action or the reusable workflow that runs, as the runner reads it: as written when the path stays in its repository; when the path goes above the root of its repository, that of the one that another uses of the same steps downloads; empty when what runs is not one known action. A rule that reads what runs reads runRepo, runPath and runRef, and needs no condition of its own on outside"
+        },
+        {
+          "name": "runPath",
+          "type": "string",
+          "doc": "the path in runRepo of the action or the reusable workflow that runs, as the runner reads it (empty parts dropped, . and .. resolved); empty when it is at the root or when runRepo is empty"
+        },
+        {
+          "name": "runRef",
+          "type": "string",
+          "doc": "the ref of runRepo that the runner runs: the ref as written when the path stays in its repository, else the ref of the uses that downloads the action that runs; empty when runRepo is"
+        },
+        {
           "name": "runActions",
           "type": "[]string",
           "doc": "when outside and no other uses of the same steps downloads the action that runs: each reading of that action, as owner/repo@ref; empty otherwise"

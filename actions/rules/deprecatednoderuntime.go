@@ -38,10 +38,10 @@ func (deprecatedNodeRuntime) Check(ctx context.Context, c *lint.RuleContext, v i
 		}
 	}
 	for _, u := range v.Uses() {
-		if u.Level() != ir.UsesInStep || u.Outside() {
-			continue // a reusable workflow has no runs.using; owner/repo does not run when the path goes outside it
+		if u.Level() != ir.UsesInStep || u.RunRepo() == "" {
+			continue // a reusable workflow has no runs.using; no one action runs when the path goes above its repository into a directory no other uses downloads
 		}
-		f, ok, err := usedAction(ctx, c, u.Repo(), u.Path(), u.Ref(), u.UsesText())
+		f, ok, err := usedAction(ctx, c, u.RunRepo(), u.RunPath(), u.RunRef(), u.UsesText())
 		if err != nil {
 			return err
 		}
@@ -196,7 +196,6 @@ var deprecatedNodeRuntimeMeta = lint.QualityMeta{
 	DefaultRun: lint.DefaultRunFacts(facts.KindActionRunsUsing),
 	UndetectedForms: withRemoteCallee([]lint.UndetectedForm{
 		{ID: remoteComposite, Text: "a uses inside the action.yml of a composite action of another repository (a step of that composite action, not the uses that names the composite action) when action.definition has no answer for the composite action (a run without --online and without the answer in --facts, an answer of unknown, or an action deeper than the 4 levels of actions the linter reads): the rule reads the steps of a composite action of another repository only from the answer", Disposition: lint.Todo(lint.NeedFact)},
-		{ID: lint.MustUndetectedFormID("outside-other-path"), Text: "a uses whose path goes with .. above the root of its repository into the directory where the runner puts another uses' action, and names an action at another path there: the rule reads the other uses, not the action at that path", Disposition: lint.Todo(lint.NeedSameFile)},
 		{ID: lint.MustUndetectedFormID("node-version-alias"), Text: "a node-version of actions/setup-node that is an alias (lts/hydrogen), a range (>=18) or a build that is not a release (16-nightly, canary), which may resolve to a version whose support ended: the version is chosen when the workflow runs, and the rule reads only a version (18, v18, 18.x)", Disposition: lint.Todo(lint.NeedFact)},
 		{ID: lint.MustUndetectedFormID("node-version-expression"), Text: "a node-version of actions/setup-node written as a ${{ }}, such as a variable of a matrix: the rule reads only a version written as it is", Disposition: lint.Todo(lint.NeedSameFile)},
 		{ID: lint.MustUndetectedFormID("node-version-file"), Text: "a node-version-file of actions/setup-node, such as .nvmrc: the rule does not read the file", Disposition: lint.Todo(lint.NeedRepoFile)},

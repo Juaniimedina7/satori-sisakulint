@@ -1,0 +1,16 @@
+{"schema":"sisakulint/facts/v0","facts":[
+{"query":{"kind":"action.definition","repo":"example-org/cache","path":"restore","ref":"v3"},"state":"found","value":{"commit":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","file":"action.yml","content":"runs:\n  using: node24\n  main: index.js\n","archive_substituted":false}},
+{"query":{"kind":"action.definition","repo":"example-org/cache","path":"save","ref":"v3"},"state":"found","value":{"commit":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","file":"action.yml","content":"runs:\n  using: node24\n  main: index.js\n","archive_substituted":false}},
+{"query":{"kind":"action.runs-using","repo":"example-org/cache","path":"restore","ref":"v3"},"state":"found","value":"node24"},
+{"query":{"kind":"action.runs-using","repo":"example-org/cache","path":"save","ref":"v3"},"state":"found","value":"node16"},
+{"query":{"kind":"dependabot.version-updates","package_ecosystem":"github-actions","input_path":"advisory-high.outside-other-path.yml"},"state":"found","value":true},
+{"query":{"kind":"git.commit-tags","repo":"example-org/cache","sha":"3333333333333333333333333333333333333333"},"state":"found","value":["refs/tags/v3"]},
+{"query":{"kind":"git.ref-commit","repo":"example-org/cache","ref":"v3"},"state":"found","value":{"ref":"refs/tags/v3","sha":"3333333333333333333333333333333333333333"}},
+{"query":{"kind":"package.advisories","package":"example-org/cache"},"state":"found","value":[]},
+{"query":{"kind":"package.advisories","package":"example-org/cache/restore"},"state":"found","value":[]},
+{"query":{"kind":"package.advisories","package":"example-org/cache/save","version":"v3"},"state":"found","value":[{"first_patched_version":"4.0.0","ghsa_id":"GHSA-3333-4444-5555","severity":"high","vulnerable_version_range":">= 2.0.0, < 4.0.0"}]},
+{"query":{"kind":"package.advisories","package":"example-org/cache/save"},"state":"found","value":[{"first_patched_version":"4.0.0","ghsa_id":"GHSA-3333-4444-5555","severity":"high","vulnerable_version_range":">= 2.0.0, < 4.0.0"}]},
+{"query":{"kind":"repo.action-list"},"state":"found","value":["*","!untrusted/*","!suspicious/*","!tj-actions/changed-files@v39","!docker://aquasec/trivy:*","!example-org/unlisted-*","!docker://example-org/unlisted-*","!example-org/partly-listed/hidden@*"]},
+{"query":{"kind":"repo.archived","repo":"example-org/cache"},"state":"found","value":false},
+{"query":{"kind":"repo.default-token-write"},"state":"found","value":true}
+]}

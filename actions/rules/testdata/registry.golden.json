@@ -27152,6 +27152,11 @@
             },
             {
               "input_kind": "workflow",
+              "name": "advisory-high.outside-other-path.yml",
+              "text": "# situation: the first step uses example-org/cache/restore at the tag v3; the\n#   second step names example-org/cache/restore by a full SHA, but its path goes\n#   with .. above the root of the repository, into the directory where the\n#   runner puts example-org/cache at v3, and names the path save there.\n# reason: the second step runs example-org/cache/save at v3, which the first\n#   step downloads; an advisory of example-org/cache/save at that version is an\n#   advisory of the code that runs. The advisory is invented for the\n#   example.\n# attack: whoever can exploit the advisory of example-org/cache/save, as the\n#   advisory says, does so through the second step.\n# attack-run-behavior: the runner downloads example-org/cache at v3 for the\n#   first step, and the second step runs the save action of that download.\non: push\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: example-org/cache/restore@v3\n        with:\n          path: build\n          key: build\n      - uses: example-org/cache/restore/../../v3/save@0123456789012345678901234567890123456789\n        with:\n          path: build\n          key: build\n"
+            },
+            {
+              "input_kind": "workflow",
               "name": "advisory-high.yml",
               "text": "# situation: a step downloads an artifact with actions/download-artifact\n#   pinned to the commit of v4.1.2.\n# reason: GHSA-cxww-7g56-2vh6, which GitHub rates high, says the versions\n#   before 4.1.3 write the files of a crafted artifact outside the path, by\n#   path traversal file names.\n# attack: someone who makes the artifact this step downloads (the run of a\n#   pull request, for one) puts in it a file whose name climbs out of the\n#   path.\n# attack-run-behavior: v4.1.2 writes that file where its name points, over\n#   a file of the workspace or of the runner that a later step runs.\non: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/download-artifact@eaceaf801fd36c7dee90939fad912460b18a1ffe # v4.1.2\n"
             }
@@ -27720,28 +27725,6 @@
               "input_kind": "workflow",
               "name": "remote-composite.yml",
               "text": "# situation: a step uses example-org/composite-action (made up), a composite\n#   action whose action.yml, in its own repository, uses\n#   actions/download-artifact pinned to the commit of v4.1.2.\n# reason: the action this workflow names has no advisory; the one it uses\n#   inside has GHSA-cxww-7g56-2vh6 (path traversal in the files of an\n#   artifact).\n# cause: the rule reads the uses of the inputs, not of the action.yml of\n#   another repository.\n# attack: someone who makes the artifact the composite action downloads\n#   puts in it a file whose name climbs out of the path.\n# attack-run-behavior: v4.1.2, run inside the composite action, writes that\n#   file where its name points, and the rule says nothing.\non: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: example-org/composite-action@4444444444444444444444444444444444444444\n"
-            }
-          ]
-        },
-        {
-          "id": "outside-other-path",
-          "text": "a uses whose path goes with .. above the root of its repository into the directory where the runner puts another uses' action, and names an action at another path there: the rule reads the other uses, not the action at that path",
-          "finding_kinds": [
-            "known-vulnerable-actions.advisory-critical",
-            "known-vulnerable-actions.advisory-high",
-            "known-vulnerable-actions.advisory-medium",
-            "known-vulnerable-actions.advisory-low",
-            "known-vulnerable-actions.advisory-unknown"
-          ],
-          "disposition": "todo",
-          "needs": [
-            "same-file"
-          ],
-          "examples": [
-            {
-              "input_kind": "workflow",
-              "name": "outside-other-path.yml",
-              "text": "# situation: the first step uses actions/cache/restore at the tag v3; the\n#   second step names actions/cache/restore by a full SHA, but its path goes\n#   with .. above the root of the repository, into the directory where the\n#   runner puts actions/cache at v3, and names the path save there.\n# reason: the second step runs actions/cache/save at v3, which the first\n#   step downloads; an advisory of actions/cache/save at that version is an\n#   advisory of the code that runs.\n# cause: for the second step, the rule reads the action of the first step\n#   (restore), not the action at the path of the second step (save).\n# attack: whoever can exploit the advisory of actions/cache/save, as the\n#   advisory says, does so through the second step.\n# attack-run-behavior: the runner downloads actions/cache at v3 for the\n#   first step, and the second step runs the save action of that download.\non: push\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/cache/restore@v3\n        with:\n          path: build\n          key: build\n      - uses: actions/cache/restore/../../v3/save@0123456789012345678901234567890123456789\n        with:\n          path: build\n          key: build\n"
             }
           ]
         },
@@ -47838,6 +47821,11 @@
           "true_positives": [
             {
               "input_kind": "workflow",
+              "name": "used-action.outside-other-path.yml",
+              "text": "# situation: the first step uses example-org/cache/restore at the tag v3; the\n#   second step names example-org/cache/restore by a full SHA, but its path goes\n#   with .. above the root of the repository, into the directory where the\n#   runner puts example-org/cache at v3, and names the path save there.\n# reason: the second step runs example-org/cache/save at v3, whose action.yml\n#   declares runs.using: node16; the runner runs the action on Node.js 24,\n#   and code of the action that depends on Node.js 16 may behave\n#   differently.\non: push\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: example-org/cache/restore@v3\n        with:\n          path: build\n          key: build\n      - uses: example-org/cache/restore/../../v3/save@0123456789012345678901234567890123456789\n        with:\n          path: build\n          key: build\n"
+            },
+            {
+              "input_kind": "workflow",
               "name": "used-action.remote-called.yml",
               "text": "# situation: a job calls example-org/release-workflow/.github/workflows/release.yml@v1,\n#   a reusable workflow of another repository whose step uses\n#   actions/create-release@v1, which declares node12.\n# reason: the runner runs the action on a newer Node than it declares, or\n#   fails the step when that Node is gone; workflow.definition answers the\n#   file of the called workflow.\non: push\njobs:\n  release:\n    uses: example-org/release-workflow/.github/workflows/release.yml@v1\n"
             },
@@ -47885,27 +47873,6 @@
               "input_kind": "workflow",
               "name": "remote-composite.yml",
               "text": "# situation: a workflow runs example-org/release-action@v1, a composite\n#   action of another repository, and a step of that composite action uses\n#   an action that declares runs.using: node20.\n# reason: the runner runs the inner action on Node.js 24, not on Node.js\n#   20, and adds a warning to the job.\n# cause: the rule reads the runs.using of the action that the workflow names\n#   (composite), and does not fetch the action.yml of a composite action of\n#   another repository to read the steps of the composite action.\non: push\npermissions: {contents: write}\njobs:\n  release:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: example-org/release-action@v1\n"
-            }
-          ]
-        },
-        {
-          "id": "outside-other-path",
-          "text": "a uses whose path goes with .. above the root of its repository into the directory where the runner puts another uses' action, and names an action at another path there: the rule reads the other uses, not the action at that path",
-          "finding_kinds": [
-            "deprecated-node-runtime.declared-runtime",
-            "deprecated-node-runtime.eol-node-version",
-            "deprecated-node-runtime.runtime-setting",
-            "deprecated-node-runtime.used-action"
-          ],
-          "disposition": "todo",
-          "needs": [
-            "same-file"
-          ],
-          "examples": [
-            {
-              "input_kind": "workflow",
-              "name": "outside-other-path.yml",
-              "text": "# situation: the first step uses actions/cache/restore at the tag v3; the\n#   second step names actions/cache/restore by a full SHA, but its path goes\n#   with .. above the root of the repository, into the directory where the\n#   runner puts actions/cache at v3, and names the path save there.\n# reason: the second step runs actions/cache/save at v3, whose runs.using\n#   decides the Node.js version that the step asks for.\n# cause: for the second step, the rule reads the action of the first step\n#   (restore), not the action at the path of the second step (save).\non: push\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/cache/restore@v3\n        with:\n          path: build\n          key: build\n      - uses: actions/cache/restore/../../v3/save@0123456789012345678901234567890123456789\n        with:\n          path: build\n          key: build\n"
             }
           ]
         },

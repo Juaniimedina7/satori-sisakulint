@@ -80,10 +80,28 @@ func TestUsesExact(t *testing.T) {
 func TestUsesPath(t *testing.T) {
 	var got []string
 	for _, u := range KnownVulnerableActionsView.Reader(newIR(t, usesWorkflow).RuleAccess()).Uses() {
-		got = append(got, u.Repo()+"|"+u.Path())
+		got = append(got, u.RunRepo()+"|"+u.RunPath())
 	}
 	if strings.Join(got, " ") != "o/r|.github/workflows/w.yml actions/checkout| o/folded|" {
 		t.Errorf("got %v", got)
+	}
+}
+
+// TestUsesRun: the action that runs (run-repo, run-path, run-ref) of a
+// path that goes above the root of its repository is the one of the
+// directory another uses of the steps downloads, and none when no uses
+// downloads it.
+func TestUsesRun(t *testing.T) {
+	const src = "on: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n" +
+		"      - uses: o/r/a@v3\n" +
+		"      - uses: o/r/a/../../v3/b@0123456789012345678901234567890123456789\n" +
+		"      - uses: o/r/a/../../v9/b@v1\n"
+	var got []string
+	for _, u := range DeprecatedNodeRuntimeView.Reader(newIR(t, src).RuleAccess()).Uses() {
+		got = append(got, u.RunRepo()+"|"+u.RunPath()+"|"+u.RunRef())
+	}
+	if want := "o/r|a|v3 o/r|b|v3 ||"; strings.Join(got, " ") != want {
+		t.Errorf("got %q, want %q", strings.Join(got, " "), want)
 	}
 }
 

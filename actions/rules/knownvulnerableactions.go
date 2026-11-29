@@ -43,9 +43,21 @@ type usesRef interface {
 	Repo() string
 	Path() string
 	Exact() bool
+	Outside() bool
 	ReadByOutside() bool
 	RefAt() ir.Handle
 }
+
+// runUses is a summary of the input as a usesRef: the action that runs
+// (RunRepo, RunPath, RunRef), which is not the one written when the path
+// goes above the root of its repository.
+type runUses struct {
+	ir.KnownVulnerableActionsOfUses
+}
+
+func (u runUses) Repo() string { return u.RunRepo() }
+func (u runUses) Path() string { return u.RunPath() }
+func (u runUses) Ref() string  { return u.RunRef() }
 
 // innerUses is the uses of a step of a composite action of another
 // repository that a step of the input runs (ir.CompositeStep): RefAt is
@@ -60,6 +72,7 @@ func (u innerUses) Ref() string         { return u.s.Ref }
 func (u innerUses) Repo() string        { return u.s.Repo }
 func (u innerUses) Path() string        { return u.s.Path }
 func (u innerUses) Exact() bool         { return false }
+func (u innerUses) Outside() bool       { return false }
 func (u innerUses) ReadByOutside() bool { return false }
 func (u innerUses) RefAt() ir.Handle    { return u.at }
 
@@ -97,10 +110,10 @@ func (knownVulnerableActions) Check(ctx context.Context, c *lint.RuleContext, v 
 		if u.AlwaysSkipped() {
 			continue // GitHub skips its job in every run
 		}
-		if u.Outside() {
-			continue // owner/repo does not run; what runs is another uses' or a composite action's (remote-composite)
+		if u.RunRepo() == "" {
+			continue // no one action runs: the path goes above the root of its repository into a directory no other uses downloads
 		}
-		add(u, nil)
+		add(runUses{u}, nil)
 	}
 	// the uses inside the composite actions of other repositories the
 	// steps run (action.definition); those of an action.yml of the inputs
@@ -335,6 +348,9 @@ func upgrade(ctx context.Context, c *lint.RuleContext, vu vulnerableUses, versio
 	if s := vu.inner; s != nil {
 		return nil, &lint.NoFix{Reason: ir.NoFixReasonManual, Note: vu.u.UsesText() + " is a step of the composite action " + s.Chain[len(s.Chain)-1].Uses + " of another repository, which this repository does not write: upgrade the composite action to a version whose step uses a version that fixes the advisories, or ask its maintainers to"}
 	}
+	if vu.u.Outside() {
+		return nil, &lint.NoFix{Reason: ir.NoFixReasonManual, Note: "the path of " + vu.u.UsesText() + " goes with .. above the root of its repository, so the action that runs is the one another uses of the steps downloads at " + vu.u.Ref() + ", not the one at the ref written: write the uses as owner/repo/path@ref of the action that runs, without .., and then upgrade it"}
+	}
 	if vu.u.ReadByOutside() {
 		return nil, &lint.NoFix{Reason: ir.NoFixReasonManual, Note: "another uses of the steps goes with .. into the directory where the runner puts the action of this uses at this ref; the runner names that directory by the ref, so an upgrade of this uses changes the name of the directory, and the job fails before the steps run because the uses that goes into the directory finds no action; write the uses that goes into the directory as owner/repo/path@ref, without .., and then upgrade this uses"}
 	}
@@ -537,7 +553,6 @@ var knownVulnerableActionsMeta = lint.Meta{
 	UndetectedForms: withRemoteCallee([]lint.UndetectedForm{
 		{ID: lint.MustUndetectedFormID("url-package"), Text: "an advisory whose package is named by a URL (https://github.com/owner/repo/path) rather than owner/repo: GitHub does not give it for affects=owner/repo, and the rule does not ask by URL", Disposition: lint.Todo(lint.NeedFact)},
 		{ID: lint.MustUndetectedFormID("remote-composite"), Text: "a vulnerable action that a composite action of another repository uses, when action.definition has no answer for the composite action (a run without --online and without the answer in --facts): the rule reads the steps of a composite action of another repository only from the answer", Disposition: lint.Todo(lint.NeedFact)},
-		{ID: lint.MustUndetectedFormID("outside-other-path"), Text: "a uses whose path goes with .. above the root of its repository into the directory where the runner puts another uses' action, and names an action at another path there: the rule reads the other uses, not the action at that path", Disposition: lint.Todo(lint.NeedSameFile)},
 		{ID: lint.MustUndetectedFormID("docker"), Text: "a uses of a Docker image (docker://): the actions ecosystem of the GitHub Advisory Database names packages by repository, not by image", Disposition: lint.NoAddedGain()},
 		{ID: lint.MustUndetectedFormID("installed-version"), Text: "an action whose code installs a tool at the version that an input of the step gives, not at the version that the version tag of the action gives, where the version of the tool is in the range of an advisory and the version tag of the action is not (tmatens/compose-lint from v0.18.0 installs the version of the compose-lint package that the input whose name is version gives): the rule compares the ranges of the advisories with the version tag of the action, and does not read the code of the action, though the code of the action decides the version of the tool that the step installs", Disposition: lint.Limitation(lint.DeciderRunTime)},
 	}),

@@ -50,12 +50,18 @@ func (limitFacts) Resolve(ctx context.Context, q facts.Query) facts.RawAnswer {
 	case facts.DependabotVersionUpdates, facts.RenovateManagerEnabled:
 		return dependabotExampleAnswer(q)
 	case facts.ActionRunsUsing:
-		// v1 of actions/create-release declares node12; the
-		// actions of the other examples are read as node24
+		// v1 of actions/create-release declares node12, and the save
+		// action of example-org/cache node16 (the true positive
+		// used-action.outside-other-path); the actions of the other
+		// examples are read as node24
 		using := facts.RunsUsingNode24
 		switch q.Repo.String() {
 		case "actions/create-release":
 			using = facts.RunsUsingNode12
+		case "example-org/cache":
+			if q.Path.String() == "save" {
+				using = facts.RunsUsingNode16
+			}
 		case "example-org/release-action": // the composite action of the undetected form remote-composite
 			using = facts.RunsUsingComposite
 		}

@@ -37172,6 +37172,30 @@
   - remedy: use a version of the action whose runs.using is node24, ask the maintainer of the action for such a version, or replace the action with one that is maintained
   - fact kinds: action.runs-using
   - true positives:
+    - used-action.outside-other-path.yml (workflow, true-positive)
+      ```yaml
+      # situation: the first step uses example-org/cache/restore at the tag v3; the
+      #   second step names example-org/cache/restore by a full SHA, but its path goes
+      #   with .. above the root of the repository, into the directory where the
+      #   runner puts example-org/cache at v3, and names the path save there.
+      # reason: the second step runs example-org/cache/save at v3, whose action.yml
+      #   declares runs.using: node16; the runner runs the action on Node.js 24,
+      #   and code of the action that depends on Node.js 16 may behave
+      #   differently.
+      on: push
+      jobs:
+        build:
+          runs-on: ubuntu-latest
+          steps:
+            - uses: example-org/cache/restore@v3
+              with:
+                path: build
+                key: build
+            - uses: example-org/cache/restore/../../v3/save@0123456789012345678901234567890123456789
+              with:
+                path: build
+                key: build
+      ```
     - used-action.remote-called.yml (workflow, true-positive)
       ```yaml
       # situation: a job calls example-org/release-workflow/.github/workflows/release.yml@v1,
@@ -37275,33 +37299,6 @@
         runs-on: ubuntu-latest
         steps:
           - uses: example-org/release-action@v1
-    ```
-- outside-other-path: a uses whose path goes with .. above the root of its repository into the directory where the runner puts another uses' action, and names an action at another path there: the rule reads the other uses, not the action at that path
-  - finding kinds: deprecated-node-runtime.declared-runtime, deprecated-node-runtime.eol-node-version, deprecated-node-runtime.runtime-setting, deprecated-node-runtime.used-action
-  - disposition: todo (needs: same-file)
-  - example: outside-other-path.yml (workflow, undetected)
-    ```yaml
-    # situation: the first step uses actions/cache/restore at the tag v3; the
-    #   second step names actions/cache/restore by a full SHA, but its path goes
-    #   with .. above the root of the repository, into the directory where the
-    #   runner puts actions/cache at v3, and names the path save there.
-    # reason: the second step runs actions/cache/save at v3, whose runs.using
-    #   decides the Node.js version that the step asks for.
-    # cause: for the second step, the rule reads the action of the first step
-    #   (restore), not the action at the path of the second step (save).
-    on: push
-    jobs:
-      build:
-        runs-on: ubuntu-latest
-        steps:
-          - uses: actions/cache/restore@v3
-            with:
-              path: build
-              key: build
-          - uses: actions/cache/restore/../../v3/save@0123456789012345678901234567890123456789
-            with:
-              path: build
-              key: build
     ```
 - node-version-alias: a node-version of actions/setup-node that is an alias (lts/hydrogen), a range (>=18) or a build that is not a release (16-nightly, canary), which may resolve to a version whose support ended: the version is chosen when the workflow runs, and the rule reads only a version (18, v18, 18.x)
   - finding kinds: deprecated-node-runtime.declared-runtime, deprecated-node-runtime.eol-node-version, deprecated-node-runtime.runtime-setting, deprecated-node-runtime.used-action
@@ -45130,6 +45127,34 @@
               with:
                 args: -Dsonar.projectName="${{ github.event.pull_request.title }}"
       ```
+    - advisory-high.outside-other-path.yml (workflow, true-positive)
+      ```yaml
+      # situation: the first step uses example-org/cache/restore at the tag v3; the
+      #   second step names example-org/cache/restore by a full SHA, but its path goes
+      #   with .. above the root of the repository, into the directory where the
+      #   runner puts example-org/cache at v3, and names the path save there.
+      # reason: the second step runs example-org/cache/save at v3, which the first
+      #   step downloads; an advisory of example-org/cache/save at that version is an
+      #   advisory of the code that runs. The advisory is invented for the
+      #   example.
+      # attack: whoever can exploit the advisory of example-org/cache/save, as the
+      #   advisory says, does so through the second step.
+      # attack-run-behavior: the runner downloads example-org/cache at v3 for the
+      #   first step, and the second step runs the save action of that download.
+      on: push
+      jobs:
+        build:
+          runs-on: ubuntu-latest
+          steps:
+            - uses: example-org/cache/restore@v3
+              with:
+                path: build
+                key: build
+            - uses: example-org/cache/restore/../../v3/save@0123456789012345678901234567890123456789
+              with:
+                path: build
+                key: build
+      ```
     - advisory-high.yml (workflow, true-positive)
       ```yaml
       # situation: a step downloads an artifact with actions/download-artifact
@@ -45545,38 +45570,6 @@
         runs-on: ubuntu-latest
         steps:
           - uses: example-org/composite-action@4444444444444444444444444444444444444444
-    ```
-- outside-other-path: a uses whose path goes with .. above the root of its repository into the directory where the runner puts another uses' action, and names an action at another path there: the rule reads the other uses, not the action at that path
-  - finding kinds: known-vulnerable-actions.advisory-critical, known-vulnerable-actions.advisory-high, known-vulnerable-actions.advisory-medium, known-vulnerable-actions.advisory-low, known-vulnerable-actions.advisory-unknown
-  - disposition: todo (needs: same-file)
-  - example: outside-other-path.yml (workflow, undetected)
-    ```yaml
-    # situation: the first step uses actions/cache/restore at the tag v3; the
-    #   second step names actions/cache/restore by a full SHA, but its path goes
-    #   with .. above the root of the repository, into the directory where the
-    #   runner puts actions/cache at v3, and names the path save there.
-    # reason: the second step runs actions/cache/save at v3, which the first
-    #   step downloads; an advisory of actions/cache/save at that version is an
-    #   advisory of the code that runs.
-    # cause: for the second step, the rule reads the action of the first step
-    #   (restore), not the action at the path of the second step (save).
-    # attack: whoever can exploit the advisory of actions/cache/save, as the
-    #   advisory says, does so through the second step.
-    # attack-run-behavior: the runner downloads actions/cache at v3 for the
-    #   first step, and the second step runs the save action of that download.
-    on: push
-    jobs:
-      build:
-        runs-on: ubuntu-latest
-        steps:
-          - uses: actions/cache/restore@v3
-            with:
-              path: build
-              key: build
-          - uses: actions/cache/restore/../../v3/save@0123456789012345678901234567890123456789
-            with:
-              path: build
-              key: build
     ```
 - docker: a uses of a Docker image (docker://): the actions ecosystem of the GitHub Advisory Database names packages by repository, not by image
   - finding kinds: known-vulnerable-actions.advisory-critical, known-vulnerable-actions.advisory-high, known-vulnerable-actions.advisory-medium, known-vulnerable-actions.advisory-low, known-vulnerable-actions.advisory-unknown

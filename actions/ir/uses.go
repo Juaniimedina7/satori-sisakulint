@@ -58,6 +58,12 @@ func (x *IR) projectUses(fu workflow.Field[workflow.Uses], at UsesLevel) *Uses {
 	var path string
 	var runActions []string
 	runUses := runUsesOf(u)
+	// the action that runs, when it is one: of a path in its repository,
+	// or of the uses whose download the path goes into
+	var run workflow.UsesAction
+	if len(u.Runs) == 1 && (!outside || u.Matched) {
+		run = u.Runs[0]
+	}
 	switch {
 	case !outside && len(u.Runs) == 1:
 		path = u.Runs[0].Path.String()
@@ -75,7 +81,10 @@ func (x *IR) projectUses(fu workflow.Field[workflow.Uses], at UsesLevel) *Uses {
 		pathAt:        pathAt,
 		repo:          u.Owner.Text + "/" + u.Repo.Text,
 		path:          path,
+		runRef:        run.Ref,
+		runPath:       run.Path.String(),
 		ref:           u.Ref.Text,
+		runRepo:       runRepoOf(run),
 		exact:         refAt.exact,
 		level:         at,
 		usesText:      u.AsString(),
@@ -86,6 +95,14 @@ func (x *IR) projectUses(fu workflow.Field[workflow.Uses], at UsesLevel) *Uses {
 		runUses:       runUses,
 		readByOutside: u.ReadByOutside,
 	}
+}
+
+// runRepoOf is owner/repo of a, or "" for the zero UsesAction.
+func runRepoOf(a workflow.UsesAction) string {
+	if a.Owner == "" {
+		return ""
+	}
+	return a.Owner + "/" + a.Repo
 }
 
 // runUsesOf is each reading of the action that u runs (Runs), as
