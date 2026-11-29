@@ -254,6 +254,7 @@ func RunWithBarriers(ctx context.Context, in Inputs, reg *Registry, r facts.Reso
 		st.fail(RuleID{}, facts.InputPath{}, "the run was canceled (%v): %d checks were not run", ctx.Err(), skipped)
 	}
 	st.finished = true
+	addCallPaths(&rep, in, callers().Graph())
 	sortPlaces(&rep)
 	rep.UnreadUses = unreadUsesOf(in, rec)
 	rep.Facts = rec.Entries()
@@ -1067,4 +1068,58 @@ func sortPlaces(rep *Report) {
 func (c *RuleContext) Refuted(ctx context.Context, cond Condition) bool {
 	return Eval(cond, func(q facts.Query) facts.RawAnswer { return c.Resolver.Resolve(ctx, q) },
 		func(facts.InputPath) LookupState { return LookupUnknown }) == expr.TruthFalse
+}
+
+// addCallPaths fills the CallPaths of the findings of rep from g, the
+// calls among in: the place of each call, then the place of the finding.
+func addCallPaths(rep *Report, in Inputs, g *calls.Graph) {
+	byNode := map[calls.Node][][]Related{}
+	for i := range rep.Findings {
+		f := &rep.Findings[i]
+		name := f.Location.File.Input
+		if name.IsZero() {
+			continue // in the file of a fact
+		}
+		n := calls.InputNode(name)
+		ps, ok := byNode[n]
+		if !ok {
+			ps = callPathsOf(in, g, n)
+			byNode[n] = ps
+		}
+		f.CallPaths = nil
+		for _, p := range ps {
+			f.CallPaths = append(f.CallPaths, append(slices.Clone(p), Related{Location: f.Location, Note: "the place of the finding"}))
+		}
+	}
+}
+
+// callPathsOf are the places of the calls of each call path of n in g,
+// without the place of the finding.
+func callPathsOf(in Inputs, g *calls.Graph, n calls.Node) [][]Related {
+	cps, _ := g.CallPaths(n)
+	var out [][]Related
+	for _, cp := range cps {
+		var p []Related
+		for i, c := range cp {
+			name, _ := c.Caller.Input()
+			x, st := in.Lookup(name)
+			if st != LookupFound || x.Tree == nil {
+				p = nil
+				break
+			}
+			called := n
+			if i+1 < len(cp) {
+				called = cp[i+1].Caller
+			}
+			if c.Step != nil {
+				p = append(p, Related{Location: At(x, c.Step.Base), Note: "the step that runs " + called.String()})
+			} else {
+				p = append(p, Related{Location: At(x, c.Job.Base), Note: "the job that calls " + called.String()})
+			}
+		}
+		if p != nil {
+			out = append(out, p)
+		}
+	}
+	return out
 }

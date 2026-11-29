@@ -294,12 +294,21 @@ func (p *printer) added(vs []lint.AddedAttacker, indent string) {
 	p.line("%s%s: %s", indent, label, strings.Join(names, ", "))
 }
 
-// places are the source of r, its evidence and its related places.
+// places are the source of r, its evidence and its related places, and
+// its call paths: the place of each call, from the workflow's, to the place
+// of r.
 func (p *printer) places(r lint.Finding) {
 	p.source(snippet(p.in, r.Location))
 	for _, e := range append(append([]lint.Related(nil), r.Evidence...), r.Related...) {
 		p.line("    %s  %s", p.loc(e.Location), clean(e.Note))
 		p.source(snippet(p.in, e.Location))
+	}
+	for _, cp := range r.CallPaths {
+		at := make([]string, len(cp))
+		for i, e := range cp {
+			at[i] = p.loc(e.Location)
+		}
+		p.line("    call path: %s", strings.Join(at, " → "))
 	}
 }
 

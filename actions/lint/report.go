@@ -325,6 +325,13 @@ type Finding struct {
 	// report in this form (RunAdded): the added attackers that alone give
 	// it, or all of them when only together
 	AddedAttackers []AddedAttacker
+	// CallPaths are the chains of calls by which the workflows of the run
+	// run the place of a finding in a composite action or a reusable
+	// workflow of the inputs (calls.Graph.CallPaths), one for each workflow
+	// that starts one: the job or the step of each uses, from the
+	// workflow's, then the place of the finding. None for a place no
+	// workflow of the run calls; the engine fills them for every finding.
+	CallPaths [][]Related
 	// KeyPath, SpanText and SpanLines are what an acceptance names the
 	// place of the finding by (Location.KeyPath and identityText); the
 	// engine fills them for every finding.
@@ -486,6 +493,7 @@ func (r Finding) MarshalJSON() ([]byte, error) {
 		Remedy      string          `json:"remedy"`
 		Related     []Related       `json:"related"`
 		Evidence    []Related       `json:"evidence"`
+		CallPaths   [][]Related     `json:"call_paths"`
 		Condition   *Condition      `json:"condition,omitempty"`
 		Fix         *fixJSON        `json:"fix,omitempty"`
 		NoFix       *noFixJSON      `json:"no_fix,omitempty"`
@@ -497,7 +505,7 @@ func (r Finding) MarshalJSON() ([]byte, error) {
 		Added       []AddedAttacker `json:"added_attackers,omitempty"`
 	}{
 		Rule: r.Rule, Severity: r.Severity, Certainty: r.Certainty, At: r.Location, Args: r.Args, Detected: r.Detected(), Impact: r.Consequence, Remedy: r.Remedy,
-		Related: nonNil(r.Related), Evidence: nonNil(r.Evidence), Condition: r.Condition,
+		Related: nonNil(r.Related), Evidence: nonNil(r.Evidence), CallPaths: nonNil(r.CallPaths), Condition: r.Condition,
 		KeyPath: r.KeyPath, SpanText: r.SpanText, SpanLines: r.SpanLines,
 		Fingerprint: r.Fingerprint, Added: r.AddedAttackers,
 	}

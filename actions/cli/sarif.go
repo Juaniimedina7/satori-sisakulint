@@ -267,7 +267,7 @@ func sarifLog(rep lint.Report, in lint.Inputs, reg *lint.Registry, version strin
 	}
 	results := []sarifResult{}
 	for _, f := range rep.FindingsWith(lint.CertaintyConfirmed, lint.CertaintyConditional) {
-		r, ok, err := b.finding(f.FindingDraft, f.Fingerprint, f.Certainty)
+		r, ok, err := b.finding(f.FindingDraft, f.Fingerprint, f.Certainty, f.CallPaths)
 		if err != nil {
 			return nil, err
 		}
@@ -285,7 +285,7 @@ func sarifLog(rep lint.Report, in lint.Inputs, reg *lint.Registry, version strin
 		results = append(results, r)
 	}
 	for _, f := range rep.QualityFindings {
-		r, ok, err := b.finding(f.FindingDraft, f.Fingerprint, f.Certainty)
+		r, ok, err := b.finding(f.FindingDraft, f.Fingerprint, f.Certainty, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -428,10 +428,11 @@ func inconclusiveRuleID(id lint.RuleID, k lint.InconclusiveKindID) string {
 	return lint.InconclusiveKindText(id, k)
 }
 
-// finding is the result of the finding or quality finding d, without its
-// level and its fix. It is false, with a notification, for a finding in
-// the file of a fact, which has no path in the repository.
-func (b *sarifBuilder) finding(d lint.FindingDraft, fp lint.Fingerprint, c lint.Certainty) (sarifResult, bool, error) {
+// finding is the result of the finding or quality finding d, with the
+// call paths cps (lint.Finding.CallPaths), without its level and its fix.
+// It is false, with a notification, for a finding in the file of a fact,
+// which has no path in the repository.
+func (b *sarifBuilder) finding(d lint.FindingDraft, fp lint.Fingerprint, c lint.Certainty, cps [][]lint.Related) (sarifResult, bool, error) {
 	id := d.Args.KindID().String()
 	i, ok := b.index[id]
 	if !ok {
@@ -447,15 +448,7 @@ func (b *sarifBuilder) finding(d lint.FindingDraft, fp lint.Fingerprint, c lint.
 		PartialFingerprints: map[string]string{sarifLineHash: fp.String(), sarifFingerprint: fp.String()},
 		Properties:          &sarifResultProps{Certainty: c, Args: d.Args},
 	}
-	var steps []sarifThreadFlowLocation
-	for _, e := range d.Evidence {
-		if l, ok := b.related(e, nil); ok {
-			steps = append(steps, sarifThreadFlowLocation{l})
-		}
-	}
-	if len(steps) != 0 {
-		r.CodeFlows = []sarifCodeFlow{{[]sarifThreadFlow{{steps}}}}
-	}
+	r.CodeFlows = b.codeFlows(cps, d.Evidence)
 	for _, x := range d.Related {
 		n := len(r.RelatedLocations)
 		if l, ok := b.related(x, &n); ok {
@@ -464,6 +457,37 @@ func (b *sarifBuilder) finding(d lint.FindingDraft, fp lint.Fingerprint, c lint.
 	}
 	r.Message.Text += relatedLinks(r.RelatedLocations) + factPlaces(d.Evidence, d.Related)
 	return r, true, nil
+}
+
+// codeFlows are the code flows of a result: one for each call path of cps,
+// whose thread flow has the places of the call path and then those of
+// evidence; with no call path, one whose thread flow has the places of
+// evidence, or none when it has none either. A place in the file of a fact
+// is left out.
+func (b *sarifBuilder) codeFlows(cps [][]lint.Related, evidence []lint.Related) []sarifCodeFlow {
+	flow := func(rs ...[]lint.Related) []sarifThreadFlowLocation {
+		var steps []sarifThreadFlowLocation
+		for _, xs := range rs {
+			for _, x := range xs {
+				if l, ok := b.related(x, nil); ok {
+					steps = append(steps, sarifThreadFlowLocation{l})
+				}
+			}
+		}
+		return steps
+	}
+	var out []sarifCodeFlow
+	for _, cp := range cps {
+		if steps := flow(cp, evidence); len(steps) != 0 {
+			out = append(out, sarifCodeFlow{[]sarifThreadFlow{{steps}}})
+		}
+	}
+	if len(cps) == 0 {
+		if steps := flow(evidence); len(steps) != 0 {
+			out = []sarifCodeFlow{{[]sarifThreadFlow{{steps}}}}
+		}
+	}
+	return out
 }
 
 // factPlaces names the places of rs in the files of facts, which a SARIF
@@ -576,6 +600,7 @@ func (b *sarifBuilder) inconclusive(g lint.Finding) (sarifResult, bool, error) {
 		PartialFingerprints: map[string]string{sarifLineHash: g.Fingerprint.String(), sarifFingerprint: g.Fingerprint.String()},
 		Properties:          &sarifInconclusiveProps{Certainty: g.Certainty, AddedAttackers: g.AddedAttackers},
 	}
+	r.CodeFlows = b.codeFlows(g.CallPaths, g.Evidence)
 	for _, x := range g.Related {
 		n := len(r.RelatedLocations)
 		if l, ok := b.related(x, &n); ok {
