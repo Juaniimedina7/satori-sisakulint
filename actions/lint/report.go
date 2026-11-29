@@ -59,6 +59,7 @@ type Report struct {
 	AddedAttackers []AddedAttacker
 
 	unreadCalls map[facts.InputPath][]facts.InputPath // the inputs not read or not valid that an input calls, by caller (Run)
+	onCallPaths map[facts.InputPath][]facts.InputPath // the inputs on a call path to an input, by the input called (Run)
 	// outside are the places of the counted inputs that Narrow left out of
 	// the arrays: Classify and Unreported count them.
 	outside outsidePlaces
@@ -143,17 +144,20 @@ func (r Report) reportedNames() []facts.InputPath {
 // Narrow is r with only the places of its reported inputs
 // (Report.Reported): a finding or a quality finding whose location,
 // evidence or related place is in one of them, whatever the certainty of
-// the finding. The evidence counts because a finding may be where a
-// value is used, in an input not reported, and come of a reported input,
-// where the value is given (a caller's with). A place in a file of a fact
+// the finding, or that is on a call path to its location (a caller
+// workflow, or a local composite action or reusable workflow between the
+// caller and the location). The evidence counts because a finding may be
+// where a value is used, in an input not reported, and come of a reported
+// input, where the value is given (a caller's with); a call path, because
+// the caller decides how the called file runs. A place in a file of a fact
 // is in no input. Nil Reported keeps every place.
 func (r Report) Narrow() Report {
 	out := r.narrowTo(r.Reported)
 	if r.Counted == nil || r.Reported == nil {
 		return out
 	}
-	reported := placeTest(r.Reported)
-	counted := placeTest(r.Counted)
+	reported := r.placeTest(r.Reported)
+	counted := r.placeTest(r.Counted)
 	out.outside = outsidePlaces{slices.Clone(r.outside.findings), slices.Clone(r.outside.quality)}
 	for _, f := range r.Findings {
 		if !reported(f.FindingDraft) && counted(f.FindingDraft) {
@@ -170,14 +174,18 @@ func (r Report) Narrow() Report {
 
 // In is whether f is of the inputs names: its location, a place of its
 // evidence or a related place is in one of them.
-func (f FindingDraft) In(names []facts.InputPath) bool { return placeTest(names)(f) }
+func (f FindingDraft) In(names []facts.InputPath) bool { return Report{}.placeTest(names)(f) }
 
-// placeTest is whether a finding is of the inputs names (its location,
-// evidence or related place).
-func placeTest(names []facts.InputPath) func(FindingDraft) bool {
+// placeTest is whether a finding of r is of the inputs names: its
+// location, evidence or related place is in one of them, or one of them is
+// on a call path to its location (Report.onCallPaths).
+func (r Report) placeTest(names []facts.InputPath) func(FindingDraft) bool {
 	in := func(l Location) bool { return !l.File.Input.IsZero() && slices.Contains(names, l.File.Input) }
+	onPath := func(l Location) bool {
+		return !l.File.Input.IsZero() && slices.ContainsFunc(r.onCallPaths[l.File.Input], func(n facts.InputPath) bool { return slices.Contains(names, n) })
+	}
 	return func(d FindingDraft) bool {
-		return in(d.Location) || slices.ContainsFunc(d.Evidence, func(x Related) bool { return in(x.Location) }) || slices.ContainsFunc(d.Related, func(x Related) bool { return in(x.Location) })
+		return in(d.Location) || onPath(d.Location) || slices.ContainsFunc(d.Evidence, func(x Related) bool { return in(x.Location) }) || slices.ContainsFunc(d.Related, func(x Related) bool { return in(x.Location) })
 	}
 }
 
@@ -187,7 +195,7 @@ func (r Report) narrowTo(names []facts.InputPath) Report {
 	if names == nil {
 		return r
 	}
-	touches := placeTest(names)
+	touches := r.placeTest(names)
 	var findings []Finding
 	for _, f := range r.Findings {
 		if touches(f.FindingDraft) {
