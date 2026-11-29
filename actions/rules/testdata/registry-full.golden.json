@@ -8149,14 +8149,6 @@
                 {
                   "query": {
                     "kind": "repo.runner-label-trusted",
-                    "runner_label": "self-hosted"
-                  },
-                  "state": "unknown",
-                  "reason": "the example does not answer it"
-                },
-                {
-                  "query": {
-                    "kind": "repo.runner-label-trusted",
                     "runner_label": "windows"
                   },
                   "state": "unknown",
@@ -18105,14 +18097,6 @@
                   },
                   "state": "found",
                   "value": true
-                },
-                {
-                  "query": {
-                    "kind": "repo.runner-label-trusted",
-                    "runner_label": "self-hosted"
-                  },
-                  "state": "unknown",
-                  "reason": "the example does not answer it"
                 }
               ],
               "notes": {
@@ -18243,14 +18227,6 @@
                   },
                   "state": "found",
                   "value": true
-                },
-                {
-                  "query": {
-                    "kind": "repo.runner-label-trusted",
-                    "runner_label": "self-hosted"
-                  },
-                  "state": "unknown",
-                  "reason": "the example does not answer it"
                 }
               ],
               "notes": {
@@ -18420,14 +18396,6 @@
                   },
                   "state": "found",
                   "value": true
-                },
-                {
-                  "query": {
-                    "kind": "repo.runner-label-trusted",
-                    "runner_label": "self-hosted"
-                  },
-                  "state": "unknown",
-                  "reason": "the example does not answer it"
                 }
               ],
               "notes": {
@@ -19269,14 +19237,6 @@
                   },
                   "state": "found",
                   "value": true
-                },
-                {
-                  "query": {
-                    "kind": "repo.runner-label-trusted",
-                    "runner_label": "self-hosted"
-                  },
-                  "state": "unknown",
-                  "reason": "the example does not answer it"
                 }
               ],
               "notes": {
@@ -19437,14 +19397,6 @@
                   },
                   "state": "found",
                   "value": true
-                },
-                {
-                  "query": {
-                    "kind": "repo.runner-label-trusted",
-                    "runner_label": "self-hosted"
-                  },
-                  "state": "unknown",
-                  "reason": "the example does not answer it"
                 }
               ],
               "notes": {
@@ -19578,14 +19530,6 @@
                   },
                   "state": "found",
                   "value": true
-                },
-                {
-                  "query": {
-                    "kind": "repo.runner-label-trusted",
-                    "runner_label": "self-hosted"
-                  },
-                  "state": "unknown",
-                  "reason": "the example does not answer it"
                 },
                 {
                   "query": {
@@ -19729,14 +19673,6 @@
                   },
                   "state": "found",
                   "value": true
-                },
-                {
-                  "query": {
-                    "kind": "repo.runner-label-trusted",
-                    "runner_label": "self-hosted"
-                  },
-                  "state": "unknown",
-                  "reason": "the example does not answer it"
                 }
               ],
               "notes": {
@@ -20669,14 +20605,6 @@
                   },
                   "state": "found",
                   "value": true
-                },
-                {
-                  "query": {
-                    "kind": "repo.runner-label-trusted",
-                    "runner_label": "self-hosted"
-                  },
-                  "state": "unknown",
-                  "reason": "the example does not answer it"
                 }
               ],
               "notes": {
@@ -21198,14 +21126,6 @@
                   },
                   "state": "found",
                   "value": true
-                },
-                {
-                  "query": {
-                    "kind": "repo.runner-label-trusted",
-                    "runner_label": "self-hosted"
-                  },
-                  "state": "unknown",
-                  "reason": "the example does not answer it"
                 }
               ],
               "notes": {
@@ -21981,14 +21901,6 @@
                   },
                   "state": "found",
                   "value": true
-                },
-                {
-                  "query": {
-                    "kind": "repo.runner-label-trusted",
-                    "runner_label": "self-hosted"
-                  },
-                  "state": "unknown",
-                  "reason": "the example does not answer it"
                 }
               ],
               "notes": {
@@ -22567,14 +22479,6 @@
                   },
                   "state": "found",
                   "value": true
-                },
-                {
-                  "query": {
-                    "kind": "repo.runner-label-trusted",
-                    "runner_label": "self-hosted"
-                  },
-                  "state": "unknown",
-                  "reason": "the example does not answer it"
                 }
               ],
               "notes": {
@@ -22708,14 +22612,6 @@
                   },
                   "state": "found",
                   "value": true
-                },
-                {
-                  "query": {
-                    "kind": "repo.runner-label-trusted",
-                    "runner_label": "self-hosted"
-                  },
-                  "state": "unknown",
-                  "reason": "the example does not answer it"
                 }
               ],
               "notes": {
@@ -23041,14 +22937,6 @@
                   "query": {
                     "kind": "repo.runner-label-trusted",
                     "runner_label": "linux"
-                  },
-                  "state": "unknown",
-                  "reason": "the example does not answer it"
-                },
-                {
-                  "query": {
-                    "kind": "repo.runner-label-trusted",
-                    "runner_label": "self-hosted"
                   },
                   "state": "unknown",
                   "reason": "the example does not answer it"
@@ -25460,14 +25348,6 @@
                   },
                   "state": "found",
                   "value": true
-                },
-                {
-                  "query": {
-                    "kind": "repo.runner-label-trusted",
-                    "runner_label": "self-hosted"
-                  },
-                  "state": "unknown",
-                  "reason": "the example does not answer it"
                 }
               ],
               "notes": {
@@ -25621,14 +25501,6 @@
                   },
                   "state": "found",
                   "value": true
-                },
-                {
-                  "query": {
-                    "kind": "repo.runner-label-trusted",
-                    "runner_label": "self-hosted"
-                  },
-                  "state": "unknown",
-                  "reason": "the example does not answer it"
                 }
               ],
               "notes": {
@@ -28790,14 +28662,6 @@
                   },
                   "state": "found",
                   "value": true
-                },
-                {
-                  "query": {
-                    "kind": "repo.runner-label-trusted",
-                    "runner_label": "self-hosted"
-                  },
-                  "state": "unknown",
-                  "reason": "the example does not answer it"
                 }
               ],
               "notes": {
@@ -28952,14 +28816,6 @@
                   },
                   "state": "found",
                   "value": true
-                },
-                {
-                  "query": {
-                    "kind": "repo.runner-label-trusted",
-                    "runner_label": "self-hosted"
-                  },
-                  "state": "unknown",
-                  "reason": "the example does not answer it"
                 }
               ],
               "notes": {
@@ -29113,14 +28969,6 @@
                   },
                   "state": "found",
                   "value": true
-                },
-                {
-                  "query": {
-                    "kind": "repo.runner-label-trusted",
-                    "runner_label": "self-hosted"
-                  },
-                  "state": "unknown",
-                  "reason": "the example does not answer it"
                 }
               ],
               "notes": {
@@ -32612,14 +32460,6 @@
                   },
                   "state": "found",
                   "value": true
-                },
-                {
-                  "query": {
-                    "kind": "repo.runner-label-trusted",
-                    "runner_label": "self-hosted"
-                  },
-                  "state": "unknown",
-                  "reason": "the example does not answer it"
                 },
                 {
                   "query": {
@@ -50359,14 +50199,6 @@
                   },
                   "state": "found",
                   "value": true
-                },
-                {
-                  "query": {
-                    "kind": "repo.runner-label-trusted",
-                    "runner_label": "self-hosted"
-                  },
-                  "state": "unknown",
-                  "reason": "the example does not answer it"
                 },
                 {
                   "query": {
@@ -70823,14 +70655,6 @@
                   },
                   "state": "found",
                   "value": true
-                },
-                {
-                  "query": {
-                    "kind": "repo.runner-label-trusted",
-                    "runner_label": "self-hosted"
-                  },
-                  "state": "unknown",
-                  "reason": "the example does not answer it"
                 }
               ],
               "notes": {
@@ -112512,14 +112336,6 @@
                   },
                   "state": "found",
                   "value": true
-                },
-                {
-                  "query": {
-                    "kind": "repo.runner-label-trusted",
-                    "runner_label": "self-hosted"
-                  },
-                  "state": "unknown",
-                  "reason": "the example does not answer it"
                 }
               ],
               "notes": {
@@ -152671,14 +152487,6 @@
                   },
                   "state": "unknown",
                   "reason": "the example does not answer it"
-                },
-                {
-                  "query": {
-                    "kind": "repo.runner-label-trusted",
-                    "runner_label": "self-hosted"
-                  },
-                  "state": "unknown",
-                  "reason": "the example does not answer it"
                 }
               ],
               "notes": {
@@ -152729,14 +152537,6 @@
                   "query": {
                     "kind": "repo.runner-label-trusted",
                     "runner_label": "linux"
-                  },
-                  "state": "unknown",
-                  "reason": "the example does not answer it"
-                },
-                {
-                  "query": {
-                    "kind": "repo.runner-label-trusted",
-                    "runner_label": "self-hosted"
                   },
                   "state": "unknown",
                   "reason": "the example does not answer it"
@@ -153214,14 +153014,6 @@
                   "query": {
                     "kind": "repo.runner-label-trusted",
                     "runner_label": "linux"
-                  },
-                  "state": "unknown",
-                  "reason": "the example does not answer it"
-                },
-                {
-                  "query": {
-                    "kind": "repo.runner-label-trusted",
-                    "runner_label": "self-hosted"
                   },
                   "state": "unknown",
                   "reason": "the example does not answer it"
@@ -159044,14 +158836,6 @@
                   "query": {
                     "kind": "repo.runner-label-trusted",
                     "runner_label": "linux"
-                  },
-                  "state": "unknown",
-                  "reason": "the example does not answer it"
-                },
-                {
-                  "query": {
-                    "kind": "repo.runner-label-trusted",
-                    "runner_label": "self-hosted"
                   },
                   "state": "unknown",
                   "reason": "the example does not answer it"
@@ -173887,7 +173671,8 @@
           "fact_kinds": [
             "repo.public",
             "repo.allow-forking",
-            "repo.fork-pr-run-workflows"
+            "repo.fork-pr-run-workflows",
+            "repo.runner-label-trusted"
           ],
           "true_positives": [
             {
@@ -173994,14 +173779,6 @@
                 },
                 {
                   "query": {
-                    "kind": "repo.runner-label-trusted",
-                    "runner_label": "self-hosted"
-                  },
-                  "state": "unknown",
-                  "reason": "the example does not answer it"
-                },
-                {
-                  "query": {
                     "kind": "workflow.definition",
                     "repo": "example-org/self-hosted-runner-remote",
                     "path": ".github/workflows/w.yml",
@@ -174087,14 +173864,6 @@
                   "query": {
                     "kind": "repo.runner-label-trusted",
                     "runner_label": "linux"
-                  },
-                  "state": "unknown",
-                  "reason": "the example does not answer it"
-                },
-                {
-                  "query": {
-                    "kind": "repo.runner-label-trusted",
-                    "runner_label": "self-hosted"
                   },
                   "state": "unknown",
                   "reason": "the example does not answer it"
@@ -174277,7 +174046,8 @@
           ],
           "fixes": [],
           "fact_kinds": [
-            "repo.public"
+            "repo.public",
+            "repo.runner-label-trusted"
           ],
           "true_positives": [
             {
@@ -174384,14 +174154,6 @@
                 },
                 {
                   "query": {
-                    "kind": "repo.runner-label-trusted",
-                    "runner_label": "self-hosted"
-                  },
-                  "state": "unknown",
-                  "reason": "the example does not answer it"
-                },
-                {
-                  "query": {
                     "kind": "workflow.definition",
                     "repo": "example-org/self-hosted-workflow",
                     "path": ".github/workflows/build.yml",
@@ -174477,14 +174239,6 @@
                   "query": {
                     "kind": "repo.runner-label-trusted",
                     "runner_label": "linux"
-                  },
-                  "state": "unknown",
-                  "reason": "the example does not answer it"
-                },
-                {
-                  "query": {
-                    "kind": "repo.runner-label-trusted",
-                    "runner_label": "self-hosted"
                   },
                   "state": "unknown",
                   "reason": "the example does not answer it"
@@ -174774,7 +174528,7 @@
         },
         {
           "id": "runs-on-expr",
-          "text": "a label of runs-on with a ${{ }} that refers to no input of workflow_dispatch and that the rule does not read as values written in the matrix, such as an input of workflow_call, fromJSON, or a value of the matrix in a string with other text (the rule reads the values of the matrix only for a label that is a ${{ matrix.<name> }} alone)",
+          "text": "a label of runs-on with a ${{ }} that refers to no input of workflow_dispatch and that the rule does not read as values written in the matrix, such as an input of workflow_call, fromJSON, or a value of the matrix in a string with other text",
           "disposition": "todo",
           "needs": [
             "same-file"
@@ -174976,14 +174730,6 @@
                   },
                   "state": "unknown",
                   "reason": "the example does not answer it"
-                },
-                {
-                  "query": {
-                    "kind": "repo.runner-label-trusted",
-                    "runner_label": "self-hosted"
-                  },
-                  "state": "unknown",
-                  "reason": "the example does not answer it"
                 }
               ],
               "notes": {
@@ -175056,14 +174802,6 @@
                   },
                   "state": "found",
                   "value": true
-                },
-                {
-                  "query": {
-                    "kind": "repo.runner-label-trusted",
-                    "runner_label": "self-hosted"
-                  },
-                  "state": "unknown",
-                  "reason": "the example does not answer it"
                 }
               ],
               "notes": {
@@ -175136,14 +174874,6 @@
                   },
                   "state": "found",
                   "value": true
-                },
-                {
-                  "query": {
-                    "kind": "repo.runner-label-trusted",
-                    "runner_label": "self-hosted"
-                  },
-                  "state": "unknown",
-                  "reason": "the example does not answer it"
                 }
               ],
               "notes": {
@@ -175222,14 +174952,6 @@
                   "query": {
                     "kind": "repo.runner-label-trusted",
                     "runner_label": "linux"
-                  },
-                  "state": "unknown",
-                  "reason": "the example does not answer it"
-                },
-                {
-                  "query": {
-                    "kind": "repo.runner-label-trusted",
-                    "runner_label": "self-hosted"
                   },
                   "state": "unknown",
                   "reason": "the example does not answer it"
@@ -175312,14 +175034,6 @@
                   },
                   "state": "unknown",
                   "reason": "the example does not answer it"
-                },
-                {
-                  "query": {
-                    "kind": "repo.runner-label-trusted",
-                    "runner_label": "self-hosted"
-                  },
-                  "state": "unknown",
-                  "reason": "the example does not answer it"
                 }
               ],
               "notes": {
@@ -175396,14 +175110,6 @@
                   "query": {
                     "kind": "repo.runner-label-trusted",
                     "runner_label": "linux"
-                  },
-                  "state": "unknown",
-                  "reason": "the example does not answer it"
-                },
-                {
-                  "query": {
-                    "kind": "repo.runner-label-trusted",
-                    "runner_label": "self-hosted"
                   },
                   "state": "unknown",
                   "reason": "the example does not answer it"
@@ -175556,14 +175262,6 @@
                   "query": {
                     "kind": "repo.runner-label-trusted",
                     "runner_label": "linux"
-                  },
-                  "state": "unknown",
-                  "reason": "the example does not answer it"
-                },
-                {
-                  "query": {
-                    "kind": "repo.runner-label-trusted",
-                    "runner_label": "self-hosted"
                   },
                   "state": "unknown",
                   "reason": "the example does not answer it"
@@ -186088,14 +185786,6 @@
                   "query": {
                     "kind": "repo.runner-label-trusted",
                     "runner_label": "linux"
-                  },
-                  "state": "unknown",
-                  "reason": "the example does not answer it"
-                },
-                {
-                  "query": {
-                    "kind": "repo.runner-label-trusted",
-                    "runner_label": "self-hosted"
                   },
                   "state": "unknown",
                   "reason": "the example does not answer it"

@@ -59114,7 +59114,7 @@
   - consequence: one who may read the repository and fork it, which every member of the enterprise reads for an internal one, can open a pull request that runs their code on the runner, whose state persists for the jobs after it: their secrets, their tokens and the runner's network
   - remedy: turn off Run workflows from fork pull requests, which the rule reads as the fact repo.fork-pr-run-workflows (with the fact false, the rule reports nothing), or run the jobs on GitHub-hosted runners: with a label of a GitHub-hosted runner in runs-on, the rule reports nothing. On self-hosted runners that no pull request from a fork reaches, declare a label of runs-on that only those runners have trusted with the fact repo.runner-label-trusted (true for the label, in a file of facts, --fact, or fact in --config): the rule then reports nothing for the job. An ephemeral runner removes the files and the processes that a job leaves on the machine of the runner before the next job, and the code of a pull request still reaches the network of the runner while the job runs.
   - severity: high (found from the CVSS metrics below by the table)
-  - fact kinds: repo.public (provider: repo-setting), repo.allow-forking (provider: repo-setting), repo.fork-pr-run-workflows (provider: repo-setting)
+  - fact kinds: repo.public (provider: repo-setting), repo.allow-forking (provider: repo-setting), repo.fork-pr-run-workflows (provider: repo-setting), repo.runner-label-trusted (provider: user-supplied)
   - attackers: fork-pr-author
   - preconditions: reader-fork, pr-workflow, runner-persists
   - true positives:
@@ -59206,7 +59206,7 @@
   - consequence: anyone who opens a pull request can run their code on the runner, whose state persists for the jobs after it: their secrets, their tokens and the runner's network
   - remedy: run the jobs of a public repository on GitHub-hosted runners: with a label of a GitHub-hosted runner in runs-on, the rule reports nothing. An owner of the organization can instead put the self-hosted runners in a runner group that does not allow public repositories: no job of the repository reaches those runners; declare a label of runs-on that only those runners have trusted with the fact repo.runner-label-trusted (true for the label, in a file of facts, --fact, or fact in --config), and the rule reports nothing for the job (otherwise the false positive form group-access). An ephemeral runner removes the files and the processes that a job leaves on the machine of the runner before the next job, and the code of a pull request still reaches the network of the runner while the job runs.
   - severity: high (found from the CVSS metrics below by the table)
-  - fact kinds: repo.public (provider: repo-setting)
+  - fact kinds: repo.public (provider: repo-setting), repo.runner-label-trusted (provider: user-supplied)
   - attackers: fork-pr-author
   - preconditions: public-repo, pr-workflow, runner-persists
   - incidents: pytorch-2023
@@ -59401,7 +59401,7 @@
         steps:
           - run: echo
     ```
-- runs-on-expr: a label of runs-on with a \${{ }} that refers to no input of workflow_dispatch and that the rule does not read as values written in the matrix, such as an input of workflow_call, fromJSON, or a value of the matrix in a string with other text (the rule reads the values of the matrix only for a label that is a \${{ matrix.&lt;name> }} alone)
+- runs-on-expr: a label of runs-on with a \${{ }} that refers to no input of workflow_dispatch and that the rule does not read as values written in the matrix, such as an input of workflow_call, fromJSON, or a value of the matrix in a string with other text
   - disposition: todo (needs: same-file)
   - example: runs-on-expr.yml (workflow, inconclusive)
     ```yaml
