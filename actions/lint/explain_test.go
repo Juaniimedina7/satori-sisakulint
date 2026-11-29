@@ -397,6 +397,26 @@ func TestExplainFactKindRemovingAnswer(t *testing.T) {
 	}
 }
 
+// TestRegistryFactKindRemovingAnswer: the JSON of a false positive form
+// gives each fact kind the answer that removes the finding, as --explain
+// does.
+func TestRegistryFactKindRemovingAnswer(t *testing.T) {
+	m := asking(ruleOf("a-rule"), facts.KindRepoAllowForking)
+	m.FalsePositiveForms = []FalsePositiveForm{{ID: MustFalsePositiveFormID("p"), Text: "a private repository with a protected environment", FindingKinds: []FindingKindID{m.FindingKinds[0].ID}, FactKinds: []facts.Kind{facts.KindRepoPublic, facts.KindRepoEnvironmentProtected}, Examples: []Example{withCause(exampleOf("p.yml"))}}}
+	reg, err := NewRegistry([]Rule{testRule{meta: m}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := reg.MarshalJSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `"fact_kinds":[{"kind":"repo.public","provider":"repo-setting","removing_answer":false},{"kind":"repo.environment-protected","provider":"repo-setting","removing_answer":true}]`
+	if !strings.Contains(string(b), want) {
+		t.Errorf("no\n%s\nin\n%s", want, b)
+	}
+}
+
 // TestExplainFindingFileFlipped: an example of several files whose finding
 // holds only with the kind's facts the other way says the file of the
 // finding, as CheckExamples runs a true positive.

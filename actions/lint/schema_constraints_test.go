@@ -207,7 +207,7 @@ func TestSchemaDispositions(t *testing.T) {
 		}},
 		{"fact kinds and a disposition without its fields", "false-positive-form", formsOf(rules, "false_positive_forms"), factKinds, func(m map[string]any) { m["disposition"] = "todo" }},
 		{"a limitation with fact kinds", "false-positive-form", formsOf(rules, "false_positive_forms"), disposition("limitation"), func(m map[string]any) {
-			m["fact_kinds"] = []any{map[string]any{"kind": "repo.wiki-open", "provider": "repo-setting"}}
+			m["fact_kinds"] = []any{map[string]any{"kind": "repo.wiki-open", "provider": "repo-setting", "removing_answer": false}}
 		}},
 		{"no fact kind", "false-positive-form", formsOf(rules, "false_positive_forms"), factKinds, func(m map[string]any) { m["fact_kinds"] = []any{} }},
 		{"a quality todo without needs", "quality-undetected-form", formsOf(quality, "undetected_forms"), disposition("todo"), func(m map[string]any) { delete(m, "needs") }},
@@ -221,7 +221,7 @@ func TestSchemaDispositions(t *testing.T) {
 			delete(m, "needs")
 		}},
 		{"a quality false positive form of both", "quality-false-positive-form", formsOf(quality, "false_positive_forms"), disposition("todo"), func(m map[string]any) {
-			m["fact_kinds"] = []any{map[string]any{"kind": "repo.wiki-open", "provider": "repo-setting"}}
+			m["fact_kinds"] = []any{map[string]any{"kind": "repo.wiki-open", "provider": "repo-setting", "removing_answer": false}}
 		}},
 		{"a metric of another metric's value", "metric", metrics(rules), func(m map[string]any) bool { return m["metric"] == "AV" }, func(m map[string]any) { m["value"] = "H" }},
 		{"a metric without its reason", "metric", metrics(rules), every, func(m map[string]any) { delete(m, "reason") }},
@@ -262,7 +262,7 @@ func TestSchemaQualityFactKinds(t *testing.T) {
 	base := clone(t, firstOf(t, formsOf(reg["quality_rules"], "false_positive_forms"), func(m map[string]any) bool { return m["disposition"] == "todo" }))
 	delete(base, "disposition")
 	delete(base, "needs")
-	base["fact_kinds"] = []any{map[string]any{"kind": "repo.wiki-open", "provider": "repo-setting"}}
+	base["fact_kinds"] = []any{map[string]any{"kind": "repo.wiki-open", "provider": "repo-setting", "removing_answer": false}}
 	check := func(m map[string]any, ok bool) {
 		t.Helper()
 		b, err := json.Marshal(m)

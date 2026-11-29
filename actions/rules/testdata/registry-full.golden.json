@@ -15036,7 +15036,8 @@
           "fact_kinds": [
             {
               "kind": "repo.pull-request-target-allowed",
-              "provider": "repo-setting"
+              "provider": "repo-setting",
+              "removing_answer": false
             }
           ],
           "examples": [
@@ -27884,7 +27885,8 @@
           "fact_kinds": [
             {
               "kind": "repo.pull-request-target-allowed",
-              "provider": "repo-setting"
+              "provider": "repo-setting",
+              "removing_answer": false
             }
           ],
           "examples": [
@@ -36145,7 +36147,8 @@
           "fact_kinds": [
             {
               "kind": "repo.pull-request-target-allowed",
-              "provider": "repo-setting"
+              "provider": "repo-setting",
+              "removing_answer": false
             }
           ],
           "examples": [
@@ -47153,7 +47156,8 @@
           "fact_kinds": [
             {
               "kind": "repo.pull-request-target-allowed",
-              "provider": "repo-setting"
+              "provider": "repo-setting",
+              "removing_answer": false
             }
           ],
           "examples": [
@@ -52963,7 +52967,8 @@
           "fact_kinds": [
             {
               "kind": "repo.pull-request-target-allowed",
-              "provider": "repo-setting"
+              "provider": "repo-setting",
+              "removing_answer": false
             }
           ],
           "examples": [
@@ -59303,7 +59308,8 @@
           "fact_kinds": [
             {
               "kind": "repo.pull-request-target-allowed",
-              "provider": "repo-setting"
+              "provider": "repo-setting",
+              "removing_answer": false
             }
           ],
           "examples": [
@@ -73098,7 +73104,8 @@
           "fact_kinds": [
             {
               "kind": "download.executed",
-              "provider": "user-supplied"
+              "provider": "user-supplied",
+              "removing_answer": false
             }
           ],
           "examples": [
@@ -73437,7 +73444,8 @@
           "fact_kinds": [
             {
               "kind": "repo.environment-protected",
-              "provider": "repo-setting"
+              "provider": "repo-setting",
+              "removing_answer": true
             }
           ],
           "examples": [
@@ -73584,7 +73592,8 @@
           "fact_kinds": [
             {
               "kind": "repo.default-token-write",
-              "provider": "repo-setting"
+              "provider": "repo-setting",
+              "removing_answer": false
             }
           ],
           "examples": [
@@ -76679,7 +76688,8 @@
           "fact_kinds": [
             {
               "kind": "repo.pull-request-target-allowed",
-              "provider": "repo-setting"
+              "provider": "repo-setting",
+              "removing_answer": false
             }
           ],
           "examples": [
@@ -82589,7 +82599,8 @@
           "fact_kinds": [
             {
               "kind": "repo.default-token-write",
-              "provider": "repo-setting"
+              "provider": "repo-setting",
+              "removing_answer": false
             }
           ],
           "examples": [
@@ -84404,7 +84415,8 @@
           "fact_kinds": [
             {
               "kind": "repo.pull-request-target-allowed",
-              "provider": "repo-setting"
+              "provider": "repo-setting",
+              "removing_answer": false
             }
           ],
           "examples": [
@@ -98533,7 +98545,8 @@
           "fact_kinds": [
             {
               "kind": "repo.pull-request-target-allowed",
-              "provider": "repo-setting"
+              "provider": "repo-setting",
+              "removing_answer": false
             }
           ],
           "examples": [
@@ -109745,7 +109758,8 @@
           "fact_kinds": [
             {
               "kind": "repo.wiki-open",
-              "provider": "repo-setting"
+              "provider": "repo-setting",
+              "removing_answer": false
             }
           ],
           "examples": [
@@ -110438,7 +110452,8 @@
           "fact_kinds": [
             {
               "kind": "repo.pull-request-target-allowed",
-              "provider": "repo-setting"
+              "provider": "repo-setting",
+              "removing_answer": false
             }
           ],
           "examples": [
@@ -114727,7 +114742,8 @@
           "fact_kinds": [
             {
               "kind": "repo.public",
-              "provider": "repo-setting"
+              "provider": "repo-setting",
+              "removing_answer": false
             }
           ],
           "examples": [
@@ -118983,7 +118999,8 @@
           "fact_kinds": [
             {
               "kind": "repo.environment-protected",
-              "provider": "repo-setting"
+              "provider": "repo-setting",
+              "removing_answer": true
             }
           ],
           "examples": [
@@ -119202,7 +119219,8 @@
           "fact_kinds": [
             {
               "kind": "repo.default-token-write",
-              "provider": "repo-setting"
+              "provider": "repo-setting",
+              "removing_answer": false
             }
           ],
           "examples": [
@@ -120509,7 +120527,8 @@
           "fact_kinds": [
             {
               "kind": "repo.pull-request-target-allowed",
-              "provider": "repo-setting"
+              "provider": "repo-setting",
+              "removing_answer": false
             }
           ],
           "examples": [
@@ -125779,7 +125798,8 @@
           "fact_kinds": [
             {
               "kind": "repo.wiki-open",
-              "provider": "repo-setting"
+              "provider": "repo-setting",
+              "removing_answer": false
             }
           ],
           "examples": [
@@ -126455,7 +126475,8 @@
           "fact_kinds": [
             {
               "kind": "repo.pull-request-target-allowed",
-              "provider": "repo-setting"
+              "provider": "repo-setting",
+              "removing_answer": false
             }
           ],
           "examples": [
@@ -132659,7 +132680,8 @@
           "fact_kinds": [
             {
               "kind": "repo.wiki-open",
-              "provider": "repo-setting"
+              "provider": "repo-setting",
+              "removing_answer": false
             }
           ],
           "examples": [
@@ -133327,7 +133349,8 @@
           "fact_kinds": [
             {
               "kind": "repo.pull-request-target-allowed",
-              "provider": "repo-setting"
+              "provider": "repo-setting",
+              "removing_answer": false
             }
           ],
           "examples": [
@@ -147669,7 +147692,8 @@
           "fact_kinds": [
             {
               "kind": "repo.wiki-open",
-              "provider": "repo-setting"
+              "provider": "repo-setting",
+              "removing_answer": false
             }
           ],
           "examples": [
@@ -148385,7 +148409,8 @@
           "fact_kinds": [
             {
               "kind": "repo.pull-request-target-allowed",
-              "provider": "repo-setting"
+              "provider": "repo-setting",
+              "removing_answer": false
             }
           ],
           "examples": [
@@ -150704,7 +150729,8 @@
           "fact_kinds": [
             {
               "kind": "repo.default-token-write",
-              "provider": "repo-setting"
+              "provider": "repo-setting",
+              "removing_answer": false
             }
           ],
           "examples": [
@@ -156919,7 +156945,8 @@
           "fact_kinds": [
             {
               "kind": "repo.wiki-open",
-              "provider": "repo-setting"
+              "provider": "repo-setting",
+              "removing_answer": false
             }
           ],
           "examples": [
@@ -157272,7 +157299,8 @@
           "fact_kinds": [
             {
               "kind": "repo.pull-request-target-allowed",
-              "provider": "repo-setting"
+              "provider": "repo-setting",
+              "removing_answer": false
             }
           ],
           "examples": [
@@ -161079,7 +161107,8 @@
           "fact_kinds": [
             {
               "kind": "request.destination-trusted",
-              "provider": "user-supplied"
+              "provider": "user-supplied",
+              "removing_answer": true
             }
           ],
           "examples": [
@@ -161140,7 +161169,8 @@
           "fact_kinds": [
             {
               "kind": "repo.fork-pr-secrets",
-              "provider": "repo-setting"
+              "provider": "repo-setting",
+              "removing_answer": false
             }
           ],
           "examples": [
@@ -161208,7 +161238,8 @@
           "fact_kinds": [
             {
               "kind": "request.destination-trusted",
-              "provider": "user-supplied"
+              "provider": "user-supplied",
+              "removing_answer": true
             }
           ],
           "examples": [
@@ -162852,7 +162883,8 @@
           "fact_kinds": [
             {
               "kind": "repo.pull-request-target-allowed",
-              "provider": "repo-setting"
+              "provider": "repo-setting",
+              "removing_answer": false
             }
           ],
           "examples": [
@@ -167499,7 +167531,8 @@
           "fact_kinds": [
             {
               "kind": "repo.public",
-              "provider": "repo-setting"
+              "provider": "repo-setting",
+              "removing_answer": false
             }
           ],
           "examples": [
@@ -173408,7 +173441,8 @@
           "fact_kinds": [
             {
               "kind": "repo.pull-request-target-allowed",
-              "provider": "repo-setting"
+              "provider": "repo-setting",
+              "removing_answer": false
             }
           ],
           "examples": [
@@ -175125,7 +175159,8 @@
           "fact_kinds": [
             {
               "kind": "repo.public",
-              "provider": "repo-setting"
+              "provider": "repo-setting",
+              "removing_answer": false
             }
           ],
           "examples": [
@@ -178774,7 +178809,8 @@
           "fact_kinds": [
             {
               "kind": "repo.pull-request-target-allowed",
-              "provider": "repo-setting"
+              "provider": "repo-setting",
+              "removing_answer": false
             }
           ],
           "examples": [
@@ -181384,7 +181420,8 @@
           "fact_kinds": [
             {
               "kind": "repo.public",
-              "provider": "repo-setting"
+              "provider": "repo-setting",
+              "removing_answer": false
             }
           ],
           "examples": [
@@ -187973,7 +188010,8 @@
           "fact_kinds": [
             {
               "kind": "repo.pull-request-target-allowed",
-              "provider": "repo-setting"
+              "provider": "repo-setting",
+              "removing_answer": false
             }
           ],
           "examples": [
@@ -193957,7 +193995,8 @@
           "fact_kinds": [
             {
               "kind": "repo.pull-request-target-allowed",
-              "provider": "repo-setting"
+              "provider": "repo-setting",
+              "removing_answer": false
             }
           ],
           "examples": [
@@ -209858,7 +209897,8 @@
           "fact_kinds": [
             {
               "kind": "checkout.executed",
-              "provider": "user-supplied"
+              "provider": "user-supplied",
+              "removing_answer": false
             }
           ],
           "examples": [
@@ -210188,7 +210228,8 @@
           "fact_kinds": [
             {
               "kind": "repo.environment-protected",
-              "provider": "repo-setting"
+              "provider": "repo-setting",
+              "removing_answer": true
             }
           ],
           "examples": [
@@ -213793,7 +213834,8 @@
           "fact_kinds": [
             {
               "kind": "repo.pull-request-target-allowed",
-              "provider": "repo-setting"
+              "provider": "repo-setting",
+              "removing_answer": false
             }
           ],
           "examples": [
@@ -218702,7 +218744,8 @@
           "fact_kinds": [
             {
               "kind": "repo.pull-request-target-allowed",
-              "provider": "repo-setting"
+              "provider": "repo-setting",
+              "removing_answer": false
             }
           ],
           "examples": [

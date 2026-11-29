@@ -68,6 +68,7 @@ var itemNamePaths = []struct {
 	{nInconclusive, []string{"inconclusive_kinds"}},
 	{nFalsePositiveForms, []string{"false_positive_forms"}},
 	{nProvider, []string{"false_positive_forms.fact_kinds.provider"}},
+	{nRemovingAnswer, []string{"false_positive_forms.fact_kinds.removing_answer"}},
 	{nDisposition, []string{"undetected_forms.disposition", "inconclusive_kinds.disposition", "false_positive_forms.disposition"}},
 	{nRule, []string{"undetected_forms.rule"}},
 	{nDecidedBy, []string{"undetected_forms.decided_by", "inconclusive_kinds.decided_by", "false_positive_forms.decided_by"}},
@@ -113,7 +114,6 @@ var itemNamesWithoutPath = []struct {
 	{nExample, "the example of a declaration, which the JSON of a rule an example catalog shows leaves out"},
 	{nTruePositives, "examples, which the JSON of a rule an example catalog shows leaves out"},
 	{nTrueNegatives, "examples, which the JSON of a rule an example catalog shows leaves out"},
-	{nRemovingAnswer, "the answer that removes the finding, of a kind of fact, which the terms and --explain write and the JSON of a rule does not have"},
 	{nFindingOn, "the files of the findings on an example, which the JSON of a rule leaves out with the examples"},
 	{nArguments, "the arguments of a kind, which the JSON of a rule leaves out; an example catalog shows the arguments from data of its own"},
 }

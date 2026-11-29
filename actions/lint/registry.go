@@ -1130,8 +1130,9 @@ func (r *Registry) marshalJSON(form registryForm) ([]byte, error) {
 		Examples *[]exampleJSON `json:"examples,omitempty"`
 	}
 	type factKindJSON struct {
-		Kind     facts.Kind     `json:"kind"`
-		Provider facts.Provider `json:"provider"`
+		Kind           facts.Kind     `json:"kind"`
+		Provider       facts.Provider `json:"provider"`
+		RemovingAnswer bool           `json:"removing_answer"`
 	}
 	type falsePositiveFormJSON struct {
 		ID           FalsePositiveFormID `json:"id"`
@@ -1194,7 +1195,8 @@ func (r *Registry) marshalJSON(form registryForm) ([]byte, error) {
 				fj.dispositionJSON = &d
 			}
 			for _, k := range f.FactKinds {
-				fj.FactKinds = append(fj.FactKinds, factKindJSON{k, providerOf(k)})
+				v, _ := removingAnswer(kindInfoOf(k)) // checkFalsePositiveForms: k has one
+				fj.FactKinds = append(fj.FactKinds, factKindJSON{k, providerOf(k), v == "true"})
 			}
 			out = append(out, fj)
 		}
