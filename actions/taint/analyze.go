@@ -144,7 +144,7 @@ func walk(cl *Callers, name calls.Node, w *workflow.Workflow, a *workflow.Action
 	cross := crossMemo{}
 	if w != nil {
 		evs := cl.EventsOr(name, TableEvents(), false, func() []analysis.EventActivity { return attackerEvents(w) })
-		anyEvs := valueEventsOf(cl, name, func() []analysis.EventActivity { return EventsOf(w, valueEventNames()) })
+		anyEvs := valueEventsOf(cl, name, func() []analysis.EventActivity { return EventsWithAnyCaller(w, valueEventNames()) })
 		c := workflowScope(cl, name, w, m)
 		c.cross = &cross
 		for _, je := range w.Jobs.Value.Entries {
@@ -240,7 +240,7 @@ func StepValuesIn(cl *Callers, name calls.Node, w *workflow.Workflow, a *workflo
 // workflowScope is the scope of w before a job and a step are known.
 func workflowScope(cl *Callers, name calls.Node, w *workflow.Workflow, m *shell.Memo) scope {
 	c := scope{wf: w, scripts: m, name: name, callers: cl, jobs: map[string]workflow.Job{}}
-	if _, remote := name.Remote(); remote || len(EventsOn(w, valueEventNames())) == 0 {
+	if _, remote := name.Remote(); remote || len(EventsWithoutCallers(w, valueEventNames())) == 0 {
 		// runs here only when called: past its callers' ifs too
 		c.callerNarrowings = cl.callerNarrowings(name)
 	}

@@ -180,7 +180,7 @@ func sameRunUploadsIn(c *taint.Callers, name calls.Node, w *workflow.Workflow, m
 	}
 	out = append(out, compositeUploads(c, w, checkouts, g, called)...)
 	if depth < maxCallDepth && w.Jobs.Status == workflow.Present {
-		evs := c.EventsOr(name, prCodeEvents, true, func() []analysis.EventActivity { return taint.EventsOf(w, prCodeEvents) })
+		evs := c.EventsOr(name, prCodeEvents, true, func() []analysis.EventActivity { return taint.EventsWithAnyCaller(w, prCodeEvents) })
 		for _, je := range w.Jobs.Value.Entries {
 			j := je.Value.Value
 			if je.Value.Status != workflow.Present || j.Kind != workflow.JobCall || j.Uses.Status != workflow.Present {

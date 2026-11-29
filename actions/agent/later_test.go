@@ -26,7 +26,7 @@ func laterOf(t *testing.T, src string, at int) []string {
 		t.Fatalf("step %d is no agent step", at)
 	}
 	var lines []string
-	for _, l := range LaterSteps(attacker.Outsider, w, &j, &j, steps, at, a, taint.EventsOf(w, job.Privileged()), nil, nil) {
+	for _, l := range LaterSteps(attacker.Outsider, w, &j, &j, steps, at, a, taint.EventsWithAnyCaller(w, job.Privileged()), nil, nil) {
 		var on []string
 		for _, e := range l.On {
 			if !slices.Contains(on, e.Name().String()) {
@@ -210,7 +210,7 @@ func TestLaterStepsEveryRun(t *testing.T) {
 	if !ok {
 		t.Fatal("no agent step")
 	}
-	everyRun := taint.EventsOf(w, []workflow.EventName{workflow.EventNameIssues, workflow.EventNameSchedule})
+	everyRun := taint.EventsWithAnyCaller(w, []workflow.EventName{workflow.EventNameIssues, workflow.EventNameSchedule})
 	on := func(everyRunOn []analysis.EventActivity) []string {
 		var out []string
 		for _, l := range LaterSteps(attacker.TableOf(analysis.BarrierPasses{}.With(analysis.BarrierVariableValue)), w, &j, &j, steps, 0, a, nil, everyRunOn, nil) {

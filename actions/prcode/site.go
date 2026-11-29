@@ -128,7 +128,7 @@ func AnalyzeIn(c *taint.Callers, name calls.Node, w *workflow.Workflow, a *workf
 func AnalyzeComposite(c *taint.Callers, name calls.Node, w *workflow.Workflow, a *workflow.ActionMetadata, m *shell.Memo, inner Inner) []CheckoutSite {
 	var out []CheckoutSite
 	if w != nil {
-		evs := c.EventsOr(name, prCodeEvents, true, func() []analysis.EventActivity { return taint.EventsOf(w, prCodeEvents) })
+		evs := c.EventsOr(name, prCodeEvents, true, func() []analysis.EventActivity { return taint.EventsWithAnyCaller(w, prCodeEvents) })
 		for _, je := range w.Jobs.Value.Entries {
 			j := je.Value.Value
 			jobIfs := attacker.JobIfs(w, &j)

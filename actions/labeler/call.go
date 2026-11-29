@@ -59,8 +59,11 @@ func (h hop) stepsBefore() []workflow.Step {
 	return nil
 }
 
-// own is the chain of w on the events of its own on.
-func own(w *workflow.Workflow) chain { return chain{evs: taint.EventsOn(w, attackerEvents)} }
+// own is the chain of w on the events of its own on; the callers' events
+// are in the chains of its callers (chainsOf).
+func own(w *workflow.Workflow) chain {
+	return chain{evs: taint.EventsWithoutCallers(w, attackerEvents)}
+}
 
 // chainsOf are the chains of the input name in g: its own on, and each
 // chain of each caller of the repository that calls it, through the ifs of

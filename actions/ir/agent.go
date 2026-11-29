@@ -104,7 +104,7 @@ func (x *IR) allAgentSteps() []*AgentStep {
 		// called, of its callers when they decide them, else any (unlike
 		// the IfSites, which keep their own: here that would be a miss)
 		if w := x.workflow; w != nil {
-			evs := taint.EventsOf(w, job.Privileged())
+			evs := taint.EventsWithAnyCaller(w, job.Privileged())
 			if got, cov := x.callersOf().Events(x.name, job.Privileged(), false); cov == analysis.CallerCoverageAll {
 				evs = got
 			}

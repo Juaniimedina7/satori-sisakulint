@@ -124,7 +124,7 @@ func Prepare(e lint.Example) (Preparation, error) {
 		if w == nil || w.Jobs.Status != workflow.Present {
 			continue
 		}
-		evs := taint.EventsOf(w, taint.TableEvents())
+		evs := taint.EventsWithAnyCaller(w, taint.TableEvents())
 		eventless = eventless || len(evs) == 0
 		value := valueIn(evs, carrier, a.Value())
 		at := valuePath(carrier)

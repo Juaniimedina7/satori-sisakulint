@@ -33,7 +33,7 @@ func TestAfterFailure(t *testing.T) {
 		e, _ := w.Jobs.Value.Lookup("a")
 		j := e.Value.Value
 		st := j.Steps.Value.Items[0]
-		if got := afterFailure(taint.EventsOf(w, taint.TableEvents()), attacker.StepIf(w, &j, st.If)); got != c.want {
+		if got := afterFailure(taint.EventsWithAnyCaller(w, taint.TableEvents()), attacker.StepIf(w, &j, st.If)); got != c.want {
 			t.Errorf("%q: got %v, want %v", c.cond, got, c.want)
 		}
 	}

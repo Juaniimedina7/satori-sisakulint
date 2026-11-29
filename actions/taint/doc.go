@@ -63,7 +63,7 @@
 //	                a step gives may hold a variable or a secret that the attacker of a run that adds one writes
 //	written.go      how a ${{ }} writes the value of each reference (text, the items of join, all of it as toJSON),
 //	                and what an attacker writes of it so
-//	events.go       EventsOf, EventsOn, EventsAll, Filter, FilterCode, FilterEventOnly (of analysis.EventActivity): the events of on
+//	events.go       EventsWithAnyCaller, EventsWithoutCallers, EventsAll, Filter, FilterCode, FilterEventOnly (of analysis.EventActivity): the events of on
 //	                (the attacker's, or those named), and the ifs that leave some out (by the attacker's runs, or by the
 //	                event alone)
 //	shell.go        Shell, ShellInvocation, ShellOf, ShellInvocationOf, Masked: the shell of a run,
@@ -103,7 +103,7 @@
 //	                    the case of a variable, Lines, the shell
 //	arguments_test.go   CommandArgument, and whether the value starts its word
 //	values_test.go      StepValues, read as the values of a sink are
-//	events_test.go      EventsOf, EventsOn, and the activity types of each event
+//	events_test.go      EventsWithAnyCaller, EventsWithoutCallers, and the activity types of each event
 //	narrow_test.go      the ifs that narrow a reference (attacker.Narrowing), also through env and callers
 //	callers_test.go     the events and the inputs a called workflow reads from its callers, and the worst case
 //	parallel_test.go    the outputs of a step that the steps of its parallel group do not see

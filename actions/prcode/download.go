@@ -135,8 +135,8 @@ func AnalyzeDownloads(w *workflow.Workflow, a *workflow.ActionMetadata, m *shell
 func AnalyzeDownloadsIn(c *taint.Callers, name calls.Node, w *workflow.Workflow, a *workflow.ActionMetadata, m *shell.Memo) []DownloadSite {
 	var out []DownloadSite
 	if w != nil {
-		evs := c.EventsOr(name, prCodeEvents, true, func() []analysis.EventActivity { return taint.EventsOf(w, prCodeEvents) })
-		all := taint.EventsOn(w, workflow.EventNames())
+		evs := c.EventsOr(name, prCodeEvents, true, func() []analysis.EventActivity { return taint.EventsWithAnyCaller(w, prCodeEvents) })
+		all := taint.EventsWithoutCallers(w, workflow.EventNames())
 		if onCall(w) {
 			all = append(all, taint.CalledMark()) // a caller not among the inputs runs it on its own event
 		}

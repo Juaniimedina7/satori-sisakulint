@@ -24,7 +24,7 @@ func dispatchOn(t attacker.Table, name calls.Node, w *workflow.Workflow, ifs ...
 	if _, remote := name.Remote(); w == nil || remote {
 		return nil
 	}
-	return taint.Filter(t, taint.EventsOn(w, []workflow.EventName{workflow.EventNameWorkflowDispatch}), ifs...)
+	return taint.Filter(t, taint.EventsWithoutCallers(w, []workflow.EventName{workflow.EventNameWorkflowDispatch}), ifs...)
 }
 
 // checkoutDispatchInput is whether an input of checkoutDispatchInputs in

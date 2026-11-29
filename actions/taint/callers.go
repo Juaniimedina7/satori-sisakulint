@@ -141,7 +141,7 @@ func (c *Callers) eventsIn(st *resolving, name calls.Node, names []workflow.Even
 		// starts runs in its repository
 		called = true
 	} else if w := f.Workflow; w != nil {
-		out = EventsOn(w, names)
+		out = EventsWithoutCallers(w, names)
 		if w.On.Status == workflow.Present {
 			_, called = w.On.Value.Event(workflow.EventNameWorkflowCall)
 		}
@@ -656,7 +656,7 @@ func (c *Callers) callerScope(st *resolving, call calls.Call) (scope, bool) {
 		sc.st = st
 		jobIfs := attacker.JobIfs(w, call.Job)
 		jobEvs := Filter(c.Table(), evs, jobIfs...)
-		sc.jobAnyEvents = FilterEventOnly(c.valueEventsIn(st, call.Caller, func() []analysis.EventActivity { return EventsOf(w, valueEventNames()) }), jobIfs...)
+		sc.jobAnyEvents = FilterEventOnly(c.valueEventsIn(st, call.Caller, func() []analysis.EventActivity { return EventsWithAnyCaller(w, valueEventNames()) }), jobIfs...)
 		if call.StepIndex < 0 {
 			sc.events, sc.job, sc.jobNarrowings, sc.anyEvents = jobEvs, call.Job, jobNarrowingsOf(c.Table(), w, call.Job), sc.jobAnyEvents
 			return sc, true
@@ -718,9 +718,9 @@ func (c *Callers) chains(name calls.Node, e *analysis.EventActivity, seen map[ca
 		ifs := callIfs(f.Workflow, call)
 		// a caller that runs on events of its own calls past its ifs alone
 		// in those runs, also when it is called too
-		own := f.Workflow != nil && len(EventsOn(f.Workflow, valueEventNames())) > 0
+		own := f.Workflow != nil && len(EventsWithoutCallers(f.Workflow, valueEventNames())) > 0
 		if e != nil {
-			own = f.Workflow != nil && slices.Contains(EventsOn(f.Workflow, []workflow.EventName{e.Name()}), *e)
+			own = f.Workflow != nil && slices.Contains(EventsWithoutCallers(f.Workflow, []workflow.EventName{e.Name()}), *e)
 		}
 		if len(c.g.CallsOf(call.Caller)) == 0 {
 			if e != nil && !own {

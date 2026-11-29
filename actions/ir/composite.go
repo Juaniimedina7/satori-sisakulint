@@ -38,7 +38,7 @@ func (x *IR) allCompositeCalls() []*CompositeCall {
 			}
 		}
 		if w := x.workflow; w != nil {
-			evs := taint.EventsOf(w, job.Privileged())
+			evs := taint.EventsWithAnyCaller(w, job.Privileged())
 			if got, cov := x.callersOf().Events(x.name, job.Privileged(), false); cov == analysis.CallerCoverageAll {
 				evs = got
 			}

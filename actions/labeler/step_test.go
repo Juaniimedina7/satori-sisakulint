@@ -593,7 +593,7 @@ func TestConfigOnBranchCount(t *testing.T) {
 	sites := prcode.AnalyzeIn(taint.NewCallersIn(calls.New(nil, false, false, facts.Repo{}), at), calls.Node{}, w, nil, nil)
 	steps := w.Jobs.Value.Entries[0].Value.Value.Steps.Value.Items
 	s := steps[len(steps)-1]
-	e := taint.EventsOn(w, attackerEvents)[0]
+	e := taint.EventsWithoutCallers(w, attackerEvents)[0]
 	got := configOn(facts.MustCleanInputPath(".github/labeler.yml"), s, steps[:len(steps)-1], sites, at, e, nil, nil)
 	if len(got) != n+1 {
 		t.Errorf("got %d readings, want %d", len(got), n+1)
@@ -618,7 +618,7 @@ func TestConfigOnBranchCountMay(t *testing.T) {
 	at := attacker.Outsider
 	sites := prcode.AnalyzeIn(taint.NewCallersIn(calls.New(nil, false, false, facts.Repo{}), at), calls.Node{}, w, nil, nil)
 	steps := w.Jobs.Value.Entries[0].Value.Value.Steps.Value.Items
-	e := taint.EventsOn(w, attackerEvents)[0]
+	e := taint.EventsWithoutCallers(w, attackerEvents)[0]
 	got := configOn(facts.MustCleanInputPath(".github/labeler.yml"), steps[len(steps)-1], steps[:len(steps)-1], sites, at, e, nil, nil)
 	if len(got) > 2*n+1 {
 		t.Errorf("got %d readings, want at most %d", len(got), 2*n+1)
@@ -645,7 +645,7 @@ func TestConfigOnBranchCountBackground(t *testing.T) {
 	at := attacker.Outsider
 	sites := prcode.AnalyzeIn(taint.NewCallersIn(calls.New(nil, false, false, facts.Repo{}), at), calls.Node{}, w, nil, nil)
 	steps := w.Jobs.Value.Entries[0].Value.Value.Steps.Value.Items
-	e := taint.EventsOn(w, attackerEvents)[0]
+	e := taint.EventsWithoutCallers(w, attackerEvents)[0]
 	got := configOn(facts.MustCleanInputPath(".github/labeler.yml"), steps[len(steps)-1], steps[:len(steps)-1], sites, at, e, nil, nil)
 	if len(got) > 2*n+1 {
 		t.Errorf("got %d readings, want at most %d", len(got), 2*n+1)
@@ -673,7 +673,7 @@ func TestConfigOnBranchCountKnownFailure(t *testing.T) {
 	at := attacker.Outsider
 	sites := prcode.AnalyzeIn(taint.NewCallersIn(calls.New(nil, false, false, facts.Repo{}), at), calls.Node{}, w, nil, nil)
 	steps := w.Jobs.Value.Entries[0].Value.Value.Steps.Value.Items
-	e := taint.EventsOn(w, attackerEvents)[0]
+	e := taint.EventsWithoutCallers(w, attackerEvents)[0]
 	got := configOn(facts.MustCleanInputPath(".github/labeler.yml"), steps[len(steps)-1], steps[:len(steps)-1], sites, at, e, nil, nil)
 	if len(got) > 2*n+1 {
 		t.Errorf("got %d readings, want at most %d", len(got), 2*n+1)

@@ -189,18 +189,24 @@ func EventsAll(names []workflow.EventName) []analysis.EventActivity {
 
 // attackerEvents are the attacker's events of w's on, each with the
 // activity types its types allow.
-func attackerEvents(w *workflow.Workflow) []analysis.EventActivity { return EventsOf(w, TableEvents()) }
+func attackerEvents(w *workflow.Workflow) []analysis.EventActivity {
+	return EventsWithAnyCaller(w, TableEvents())
+}
 
-// EventsOf are the events of WorkflowEvents of w whose names are in names,
-// with the activity types an attacker may cause. A workflow that can be
-// called (workflow_call) runs on its callers' events: any of names.
-func EventsOf(w *workflow.Workflow, names []workflow.EventName) []analysis.EventActivity {
+// EventsWithAnyCaller are the events of WorkflowEvents of w whose names are
+// in names, with the activity types an attacker may cause. A workflow that
+// can be called (workflow_call) runs on its callers' events: any of names.
+// Use it where the callers of w are not known.
+func EventsWithAnyCaller(w *workflow.Workflow, names []workflow.EventName) []analysis.EventActivity {
 	evs, _, _ := WorkflowEvents(w)
 	return sortEvents(attackerOnly(evs, names))
 }
 
-// EventsOn is EventsOf without the callers' events: those of w's on itself.
-func EventsOn(w *workflow.Workflow, names []workflow.EventName) []analysis.EventActivity {
+// EventsWithoutCallers is EventsWithAnyCaller without the callers' events:
+// those of w's on itself. A workflow with only on: workflow_call has none,
+// so a caller must add the callers' events itself (for example from
+// Callers) or state why a called workflow is read as running on none.
+func EventsWithoutCallers(w *workflow.Workflow, names []workflow.EventName) []analysis.EventActivity {
 	evs, _, _ := ownEvents(w)
 	return sortEvents(attackerOnly(evs, names))
 }

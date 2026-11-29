@@ -24,7 +24,7 @@ func TestEventsOf(t *testing.T) {
 		{"workflow_call", eventTexts(sortEvents(EventsAll(names)))},
 	} {
 		w, _ := workflow.Parse(cst.ParseMode([]byte("on: "+c.on+"\njobs:\n  a:\n    runs-on: x\n    steps: [{run: a}]\n"), cst.ModeGitHub))
-		if got := eventTexts(EventsOf(w, names)); !slices.Equal(got, c.want) {
+		if got := eventTexts(EventsWithAnyCaller(w, names)); !slices.Equal(got, c.want) {
 			t.Errorf("on %s: %v, want %v", c.on, got, c.want)
 		}
 	}
@@ -42,13 +42,13 @@ func eventTexts(evs []analysis.EventActivity) []string {
 func TestEventsOn(t *testing.T) {
 	w, _ := workflow.Parse(cst.ParseMode([]byte("on: [workflow_call, issues]\njobs:\n  a:\n    runs-on: x\n    steps: [{run: a}]\n"), cst.ModeGitHub))
 	names := []workflow.EventName{workflow.EventNameIssues, workflow.EventNamePullRequestTarget}
-	for _, e := range EventsOn(w, names) {
+	for _, e := range EventsWithoutCallers(w, names) {
 		if e.Name() != workflow.EventNameIssues {
 			t.Errorf("%+v", e)
 		}
 	}
-	if len(EventsOn(w, names)) == 0 || !slices.ContainsFunc(EventsOf(w, names), func(e analysis.EventActivity) bool { return e.Name() == workflow.EventNamePullRequestTarget }) {
-		t.Error("EventsOn has no issues, or EventsOf lost the callers' events")
+	if len(EventsWithoutCallers(w, names)) == 0 || !slices.ContainsFunc(EventsWithAnyCaller(w, names), func(e analysis.EventActivity) bool { return e.Name() == workflow.EventNamePullRequestTarget }) {
+		t.Error("EventsWithoutCallers has no issues, or EventsWithAnyCaller lost the callers' events")
 	}
 }
 
@@ -83,7 +83,7 @@ func TestEventsOfTypes(t *testing.T) {
 		{on: "pull_request_target", want: []string{"pull_request_target/opened", "pull_request_target/reopened", "pull_request_target/synchronize"}},
 	} {
 		w, _ := workflow.Parse(cst.ParseMode([]byte("on: "+c.on+"\njobs:\n  a:\n    runs-on: x\n    steps: [{run: a}]\n"), cst.ModeGitHub))
-		got := eventTexts(EventsOf(w, names))
+		got := eventTexts(EventsWithAnyCaller(w, names))
 		if c.has == nil && !slices.Equal(got, c.want) {
 			t.Errorf("on %s: %v, want %v", c.on, got, c.want)
 		}
@@ -111,7 +111,7 @@ func TestEventsOfCheckSuiteCompleted(t *testing.T) {
 		{"{check_suite: {types: [requested, completed]}}", []string{"check_suite/completed"}},
 	} {
 		w, _ := workflow.Parse(cst.ParseMode([]byte("on: "+c.on+"\njobs:\n  a:\n    runs-on: x\n    steps: [{run: a}]\n"), cst.ModeGitHub))
-		if got := eventTexts(EventsOf(w, names)); !slices.Equal(got, c.want) {
+		if got := eventTexts(EventsWithAnyCaller(w, names)); !slices.Equal(got, c.want) {
 			t.Errorf("on %s: %v, want %v", c.on, got, c.want)
 		}
 	}

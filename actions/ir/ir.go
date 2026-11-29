@@ -121,7 +121,7 @@ func (x *IR) ownEventsOn(names []workflow.EventName) []analysis.EventActivity {
 	if x.origin != nil || x.workflow == nil {
 		return nil
 	}
-	return taint.EventsOn(x.workflow, names)
+	return taint.EventsWithoutCallers(x.workflow, names)
 }
 
 // WithCallers is x, which reads the callers of its input from callers,
