@@ -110,6 +110,13 @@ jobs:
       - uses: actions/setup-node/./@v5
       - uses: actions/setup-node/../v4@v5
       - uses: ./../repo/.github/actions/old-node
+  app-token:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
 `)},
 	".github/actions/old-node/action.yml": {Data: []byte(`name: old-node
 description: an action that declares node20

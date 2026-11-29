@@ -929,6 +929,19 @@
       "fixes": []
     },
     {
+      "name": "AppKeySecret",
+      "list": "AppKeySecrets",
+      "slug": "app-key-secret",
+      "doc": "AppKeySecret is a step of actions/create-github-app-token whose private-key reads a secret other than the job's token (job.SecretsOf): secrets.NAME, secrets['NAME'], or the whole secrets context.",
+      "handles": [
+        {"name": "at", "doc": "the value of private-key"}
+      ],
+      "fields": [
+        {"name": "job", "type": "string", "doc": "the ID of the job of the step", "display": true}
+      ],
+      "fixes": []
+    },
+    {
       "name": "CacheRestoreSave",
       "list": "CacheRestoreSaves",
       "slug": "cache-restore-save",

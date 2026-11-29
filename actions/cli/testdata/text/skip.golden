@@ -72,7 +72,7 @@ conditional   unsecure-commands.wiki  ×1, 1 unknown  (not in the file of facts)
 conditional   unsound-contains.substring, unsound-contains.superstring  ×2, 1 unknown  (not in the file of facts)
 conditional   secret-exfiltration.untrusted-destination  ×1, 1 unknown  (not in the file of facts)
 conditional   untrusted-checkout-toctou.mutable-ref  ×1, 1 unknown  (not in the file of facts)
-inconclusive  23 findings (known-vulnerable-actions)
+inconclusive  24 findings (known-vulnerable-actions)
 inputs        24 read  (every workflow and action.yml under --root)
 
 rules  46 of 47 ran; skipped: impostor-commit
@@ -108,12 +108,13 @@ not read  .github/workflows/quality.yml:48:15 actions/setup-node@v5: action.defi
 not read  .github/workflows/quality.yml:52:15 actions/create-release@v1: action.definition: not in the file of facts
 not read  .github/workflows/quality.yml:59:15 actions/setup-node/./@v5: action.definition: not in the file of facts
 not read  .github/workflows/quality.yml:62:15 actions/setup-node/../v4@v5: action.definition: not in the file of facts
+not read  .github/workflows/quality.yml:68:15 actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547: action.definition: not in the file of facts
 not read  .github/workflows/request.yml:23:15 octokit/request-action@v2.4.0: action.definition: not in the file of facts
 not read  .github/workflows/vulnerable.yml:12:15 actions/download-artifact@eaceaf801fd36c7dee90939fad912460b18a1ffe: action.definition: not in the file of facts
 not read  .github/workflows/vulnerable.yml:13:15 tj-actions/branch-names@ab304d8562e2f137165e1d930e6d22d431189074: action.definition: not in the file of facts
 not read  .github/workflows/vulnerable.yml:14:15 lycheeverse/lychee-action@2bb232618be239862e31382c5c0eaeba12e5e966: action.definition: not in the file of facts
 not read  .github/workflows/vulnerable.yml:15:15 Azure/setup-kubectl@6025c840858f1afa584a5190a4426c338f59e503: action.definition: not in the file of facts
 not read  .github/workflows/vulnerable.yml:16:15 example-org/example-action@1111111111111111111111111111111111111111: action.definition: not in the file of facts
-159 findings: 90 confirmed (critical 24, high 62, medium 2, low 2), 46 conditional, 23 inconclusive
-85 quality findings: the bits do not count quality findings
+160 findings: 90 confirmed (critical 24, high 62, medium 2, low 2), 46 conditional, 24 inconclusive
+88 quality findings: the bits do not count quality findings
 bits 11 = 1 (confirmed findings) + 2 (conditional findings) + 8 (inconclusive findings)

@@ -1,0 +1,16 @@
+# situation: a job makes an installation token of a GitHub App with the
+#   private key of the App, which the repository keeps as a secret.
+# reason: the private key does not expire, and whoever reads the secret can
+#   make installation tokens with every permission of the App until someone
+#   revokes the key.
+on: push
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1.12.0
+        with:
+          app-id: ${{ vars.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}

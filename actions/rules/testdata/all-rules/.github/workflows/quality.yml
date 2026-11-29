@@ -61,3 +61,11 @@ jobs:
           node-version: 24
       - uses: actions/setup-node/../v4@v5
       - uses: ./../all-rules/.github/actions/old-node
+  app-token:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1.12.0
+        with:
+          app-id: ${{ vars.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}

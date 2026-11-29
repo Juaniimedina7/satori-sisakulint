@@ -1,0 +1,16 @@
+# situation: a job runs actions/create-github-app-token-malicious, whose name
+#   starts with that of actions/create-github-app-token, with a secret in its
+#   input private-key.
+# reason: the rule compares the whole name of the action, and this step does
+#   not run actions/create-github-app-token.
+on: push
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: actions/create-github-app-token-malicious@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1.12.0
+        with:
+          app-id: ${{ vars.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}

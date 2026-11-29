@@ -49849,6 +49849,114 @@
 - <https://docs.github.com/en/actions/concepts/security/github_token>
 - <https://unit42.paloaltonetworks.com/github-actions-supply-chain-attack/>
 
+## private-key-in-secrets
+
+- problem: a step passes a secret to private-key of actions/create-github-app-token, so the private key of the GitHub App, which does not expire, is kept in the secrets of the repository or the organization
+- expected: the private key of a GitHub App is kept where a workflow does not read it whole, such as a key management service that signs the JWT of the App
+- targets: workflow
+- quality rule: a finding of the quality rule alone gives no attacker a gain, and the findings of the quality rule set no bit of the exit code
+- default run: named: the rule runs only when --rule names the rule
+
+### finding kinds
+
+- private-key-in-secrets.app-token
+  - detected: a step of the job {job} passes a secret to private-key of actions/create-github-app-token
+  - arguments:
+    - {job}: The ID of the job of the step.
+  - consequence: the private key of the GitHub App lasts until someone revokes it, and whoever reads the secret can make installation tokens with every permission of the App
+  - remedy: keep the private key outside the repository secrets, for example in a key management service that signs the JWT of the App, or keep the secret in an environment with required reviewers
+  - true positives:
+    - app-token.remote-callee.yml (workflow, true-positive)
+      ```yaml
+      # situation: a job calls the reusable workflow .github/workflows/w.yml of
+      #   the repository example-org/private-key-in-secrets-remote, which the fact
+      #   workflow.definition answers with the workflow of the true positive
+      #   app-token (app-token.yml) of the rule, with on: workflow_call in place
+      #   of the on of app-token.yml. The job passes its secrets with secrets:
+      #   inherit. In the true positive, a job makes an installation token of a
+      #   GitHub App with the private key of the App, which the repository keeps
+      #   as a secret.
+      # reason: the jobs of a reusable workflow run on the event that started the
+      #   run of the calling job, so the reason of the true positive holds: the
+      #   private key does not expire, and whoever reads the secret can make
+      #   installation tokens with every permission of the App until someone
+      #   revokes the key.
+      on: push
+      jobs:
+        c:
+          uses: example-org/private-key-in-secrets-remote/.github/workflows/w.yml@v1
+          secrets: inherit
+      ```
+    - app-token.yml (workflow, true-positive)
+      ```yaml
+      # situation: a job makes an installation token of a GitHub App with the
+      #   private key of the App, which the repository keeps as a secret.
+      # reason: the private key does not expire, and whoever reads the secret can
+      #   make installation tokens with every permission of the App until someone
+      #   revokes the key.
+      on: push
+      jobs:
+        release:
+          runs-on: ubuntu-latest
+          timeout-minutes: 10
+          permissions: {}
+          steps:
+            - uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1.12.0
+              with:
+                app-id: ${{ vars.APP_ID }}
+                private-key: ${{ secrets.APP_PRIVATE_KEY }}
+      ```
+  - true negatives:
+    - app-token.yml (workflow, true-negative)
+      ```yaml
+      # situation: a job runs actions/create-github-app-token-malicious, whose name
+      #   starts with that of actions/create-github-app-token, with a secret in its
+      #   input private-key.
+      # reason: the rule compares the whole name of the action, and this step does
+      #   not run actions/create-github-app-token.
+      on: push
+      jobs:
+        release:
+          runs-on: ubuntu-latest
+          timeout-minutes: 10
+          permissions: {}
+          steps:
+            - uses: actions/create-github-app-token-malicious@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1.12.0
+              with:
+                app-id: ${{ vars.APP_ID }}
+                private-key: ${{ secrets.APP_PRIVATE_KEY }}
+      ```
+
+### undetected forms
+
+- remote-callee: a job or a step inside a reusable workflow of another repository (uses: owner/repo/.github/workflows/&lt;file>@&lt;ref>) whose content the fact workflow.definition does not give. For every rule: a run that does not ask the fact (a run without --online and without the answer in --facts). For a quality rule, also: a run where the linter asked the fact and got no answer (an answer of unknown: the GitHub API did not give the file), and a call deeper than the 3 levels of reusable workflows that the linter reads, for which the linter does not ask the fact. The rule reads a reusable workflow of another repository only from the answer of workflow.definition. For a rule that is not a quality rule (a rule with a threat), the last two forms are the inconclusive kind remote-callee-unknown, not this form
+  - finding kinds: private-key-in-secrets.app-token
+  - disposition: todo (needs: fact)
+  - example: remote-callee.yml (workflow, undetected)
+    ```yaml
+    # situation: a job calls the reusable workflow .github/workflows/w.yml of
+    #   the repository example-org/private-key-in-secrets-unanswered, whose
+    #   content is the workflow of the true positive app-token (app-token.yml)
+    #   of the rule, with on: workflow_call in place of the on of app-token.yml.
+    #   The linter has no answer of the fact workflow.definition for the
+    #   reusable workflow.
+    # reason: a todo (a fact): the jobs of a reusable workflow run on the event
+    #   that started the run of the calling job, and the linter does not read
+    #   the reusable workflow.
+    # cause: the rule reads a reusable workflow of another repository only from
+    #   the answer of workflow.definition.
+    on: push
+    permissions: {}
+    jobs:
+      c:
+        uses: example-org/private-key-in-secrets-unanswered/.github/workflows/w.yml@eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+    ```
+
+### citations
+
+- <https://github.com/actions/create-github-app-token#private-key>
+- <https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/managing-private-keys-for-github-apps>
+
 ## request-forgery
 
 - problem: an attacker's value decides the host to which a command or an action sends a request. When the request carries a secret or the job's token, the attacker's server receives the secret or the token. When the job runs on a self-hosted runner, the request reaches services of the runner's network, with or without a credential

@@ -235727,6 +235727,427 @@
       "false_positive_forms": []
     },
     {
+      "id": "private-key-in-secrets",
+      "default_run": "named",
+      "problem": "a step passes a secret to private-key of actions/create-github-app-token, so the private key of the GitHub App, which does not expire, is kept in the secrets of the repository or the organization",
+      "expected": "the private key of a GitHub App is kept where a workflow does not read it whole, such as a key management service that signs the JWT of the App",
+      "citations": [
+        "https://github.com/actions/create-github-app-token#private-key",
+        "https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/managing-private-keys-for-github-apps"
+      ],
+      "targets": [
+        "workflow"
+      ],
+      "finding_kinds": [
+        {
+          "id": "private-key-in-secrets.app-token",
+          "detected": "a step of the job {job} passes a secret to private-key of actions/create-github-app-token",
+          "consequence": "the private key of the GitHub App lasts until someone revokes it, and whoever reads the secret can make installation tokens with every permission of the App",
+          "remedy": "keep the private key outside the repository secrets, for example in a key management service that signs the JWT of the App, or keep the secret in an environment with required reviewers",
+          "fact_kinds": [],
+          "true_positives": [
+            {
+              "input_kind": "workflow",
+              "name": "app-token.remote-callee.yml",
+              "text": "# situation: a job calls the reusable workflow .github/workflows/w.yml of\n#   the repository example-org/private-key-in-secrets-remote, which the fact\n#   workflow.definition answers with the workflow of the true positive\n#   app-token (app-token.yml) of the rule, with on: workflow_call in place\n#   of the on of app-token.yml. The job passes its secrets with secrets:\n#   inherit. In the true positive, a job makes an installation token of a\n#   GitHub App with the private key of the App, which the repository keeps\n#   as a secret.\n# reason: the jobs of a reusable workflow run on the event that started the\n#   run of the calling job, so the reason of the true positive holds: the\n#   private key does not expire, and whoever reads the secret can make\n#   installation tokens with every permission of the App until someone\n#   revokes the key.\non: push\njobs:\n  c:\n    uses: example-org/private-key-in-secrets-remote/.github/workflows/w.yml@v1\n    secrets: inherit\n",
+              "facts": [
+                {
+                  "query": {
+                    "kind": "action.definition",
+                    "repo": "actions/create-github-app-token",
+                    "ref": "d72941d797fd3113feb6b93fd0dec494b13a2547"
+                  },
+                  "state": "found",
+                  "value": {
+                    "archive_substituted": false,
+                    "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                    "content": "runs:\n  using: node24\n  main: index.js\n",
+                    "file": "action.yml"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "action.runs-using",
+                    "repo": "actions/create-github-app-token",
+                    "ref": "d72941d797fd3113feb6b93fd0dec494b13a2547"
+                  },
+                  "state": "found",
+                  "value": "node24"
+                },
+                {
+                  "query": {
+                    "kind": "dependabot.version-updates",
+                    "package_ecosystem": "github-actions",
+                    "input_path": "app-token.remote-callee.yml"
+                  },
+                  "state": "found",
+                  "value": true
+                },
+                {
+                  "query": {
+                    "kind": "git.commit-ref",
+                    "repo": "actions/create-github-app-token",
+                    "sha": "d72941d797fd3113feb6b93fd0dec494b13a2547"
+                  },
+                  "state": "absent"
+                },
+                {
+                  "query": {
+                    "kind": "git.ref-commit",
+                    "repo": "example-org/private-key-in-secrets-remote",
+                    "ref": "v1"
+                  },
+                  "state": "found",
+                  "value": {
+                    "ref": "refs/tags/v1",
+                    "sha": "11bd71901bbe5b1630ceea73d27597364c9af683"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "package.advisories",
+                    "package": "actions/create-github-app-token"
+                  },
+                  "state": "found",
+                  "value": []
+                },
+                {
+                  "query": {
+                    "kind": "package.advisories",
+                    "package": "example-org/private-key-in-secrets-remote"
+                  },
+                  "state": "found",
+                  "value": []
+                },
+                {
+                  "query": {
+                    "kind": "package.advisories",
+                    "package": "example-org/private-key-in-secrets-remote/.github/workflows/w.yml"
+                  },
+                  "state": "found",
+                  "value": []
+                },
+                {
+                  "query": {
+                    "kind": "repo.action-list"
+                  },
+                  "state": "found",
+                  "value": [
+                    "*",
+                    "!untrusted/*",
+                    "!suspicious/*",
+                    "!tj-actions/changed-files@v39",
+                    "!docker://aquasec/trivy:*",
+                    "!example-org/unlisted-*",
+                    "!docker://example-org/unlisted-*",
+                    "!example-org/partly-listed/hidden@*"
+                  ]
+                },
+                {
+                  "query": {
+                    "kind": "repo.archived",
+                    "repo": "actions/create-github-app-token"
+                  },
+                  "state": "found",
+                  "value": false
+                },
+                {
+                  "query": {
+                    "kind": "repo.archived",
+                    "repo": "example-org/private-key-in-secrets-remote"
+                  },
+                  "state": "found",
+                  "value": false
+                },
+                {
+                  "query": {
+                    "kind": "repo.default-token-write"
+                  },
+                  "state": "found",
+                  "value": true
+                },
+                {
+                  "query": {
+                    "kind": "workflow.definition",
+                    "repo": "example-org/private-key-in-secrets-remote",
+                    "path": ".github/workflows/w.yml",
+                    "ref": "11bd71901bbe5b1630ceea73d27597364c9af683"
+                  },
+                  "state": "found",
+                  "value": {
+                    "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                    "content": "# situation: a job makes an installation token of a GitHub App with the\n#   private key of the App, which the repository keeps as a secret.\n# reason: the private key does not expire, and whoever reads the secret can\n#   make installation tokens with every permission of the App until someone\n#   revokes the key.\non: workflow_call\njobs:\n  release:\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    permissions: {}\n    steps:\n      - uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1.12.0\n        with:\n          app-id: ${{ vars.APP_ID }}\n          private-key: ${{ secrets.APP_PRIVATE_KEY }}\n"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "workflow.definition",
+                    "repo": "example-org/private-key-in-secrets-remote",
+                    "path": ".github/workflows/w.yml",
+                    "ref": "v1"
+                  },
+                  "state": "found",
+                  "value": {
+                    "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                    "content": "# situation: a job makes an installation token of a GitHub App with the\n#   private key of the App, which the repository keeps as a secret.\n# reason: the private key does not expire, and whoever reads the secret can\n#   make installation tokens with every permission of the App until someone\n#   revokes the key.\non: workflow_call\njobs:\n  release:\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    permissions: {}\n    steps:\n      - uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1.12.0\n        with:\n          app-id: ${{ vars.APP_ID }}\n          private-key: ${{ secrets.APP_PRIVATE_KEY }}\n"
+                  }
+                }
+              ],
+              "notes": {
+                "situation": "a job calls the reusable workflow .github/workflows/w.yml of the repository example-org/private-key-in-secrets-remote, which the fact workflow.definition answers with the workflow of the true positive app-token (app-token.yml) of the rule, with on: workflow_call in place of the on of app-token.yml. The job passes its secrets with secrets: inherit. In the true positive, a job makes an installation token of a GitHub App with the private key of the App, which the repository keeps as a secret.",
+                "reason": "the jobs of a reusable workflow run on the event that started the run of the calling job, so the reason of the true positive holds: the private key does not expire, and whoever reads the secret can make installation tokens with every permission of the App until someone revokes the key."
+              }
+            },
+            {
+              "input_kind": "workflow",
+              "name": "app-token.yml",
+              "text": "# situation: a job makes an installation token of a GitHub App with the\n#   private key of the App, which the repository keeps as a secret.\n# reason: the private key does not expire, and whoever reads the secret can\n#   make installation tokens with every permission of the App until someone\n#   revokes the key.\non: push\njobs:\n  release:\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    permissions: {}\n    steps:\n      - uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1.12.0\n        with:\n          app-id: ${{ vars.APP_ID }}\n          private-key: ${{ secrets.APP_PRIVATE_KEY }}\n",
+              "facts": [
+                {
+                  "query": {
+                    "kind": "action.definition",
+                    "repo": "actions/create-github-app-token",
+                    "ref": "d72941d797fd3113feb6b93fd0dec494b13a2547"
+                  },
+                  "state": "found",
+                  "value": {
+                    "archive_substituted": false,
+                    "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                    "content": "runs:\n  using: node24\n  main: index.js\n",
+                    "file": "action.yml"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "action.runs-using",
+                    "repo": "actions/create-github-app-token",
+                    "ref": "d72941d797fd3113feb6b93fd0dec494b13a2547"
+                  },
+                  "state": "found",
+                  "value": "node24"
+                },
+                {
+                  "query": {
+                    "kind": "dependabot.version-updates",
+                    "package_ecosystem": "github-actions",
+                    "input_path": "app-token.yml"
+                  },
+                  "state": "found",
+                  "value": true
+                },
+                {
+                  "query": {
+                    "kind": "git.commit-ref",
+                    "repo": "actions/create-github-app-token",
+                    "sha": "d72941d797fd3113feb6b93fd0dec494b13a2547"
+                  },
+                  "state": "absent"
+                },
+                {
+                  "query": {
+                    "kind": "package.advisories",
+                    "package": "actions/create-github-app-token"
+                  },
+                  "state": "found",
+                  "value": []
+                },
+                {
+                  "query": {
+                    "kind": "repo.action-list"
+                  },
+                  "state": "found",
+                  "value": [
+                    "*",
+                    "!untrusted/*",
+                    "!suspicious/*",
+                    "!tj-actions/changed-files@v39",
+                    "!docker://aquasec/trivy:*",
+                    "!example-org/unlisted-*",
+                    "!docker://example-org/unlisted-*",
+                    "!example-org/partly-listed/hidden@*"
+                  ]
+                },
+                {
+                  "query": {
+                    "kind": "repo.archived",
+                    "repo": "actions/create-github-app-token"
+                  },
+                  "state": "found",
+                  "value": false
+                }
+              ],
+              "notes": {
+                "situation": "a job makes an installation token of a GitHub App with the private key of the App, which the repository keeps as a secret.",
+                "reason": "the private key does not expire, and whoever reads the secret can make installation tokens with every permission of the App until someone revokes the key."
+              }
+            }
+          ],
+          "true_negatives": [
+            {
+              "input_kind": "workflow",
+              "name": "app-token.yml",
+              "text": "# situation: a job runs actions/create-github-app-token-malicious, whose name\n#   starts with that of actions/create-github-app-token, with a secret in its\n#   input private-key.\n# reason: the rule compares the whole name of the action, and this step does\n#   not run actions/create-github-app-token.\non: push\njobs:\n  release:\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    permissions: {}\n    steps:\n      - uses: actions/create-github-app-token-malicious@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1.12.0\n        with:\n          app-id: ${{ vars.APP_ID }}\n          private-key: ${{ secrets.APP_PRIVATE_KEY }}\n",
+              "facts": [
+                {
+                  "query": {
+                    "kind": "action.definition",
+                    "repo": "actions/create-github-app-token-malicious",
+                    "ref": "d72941d797fd3113feb6b93fd0dec494b13a2547"
+                  },
+                  "state": "found",
+                  "value": {
+                    "archive_substituted": false,
+                    "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                    "content": "runs:\n  using: node24\n  main: index.js\n",
+                    "file": "action.yml"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "action.runs-using",
+                    "repo": "actions/create-github-app-token-malicious",
+                    "ref": "d72941d797fd3113feb6b93fd0dec494b13a2547"
+                  },
+                  "state": "found",
+                  "value": "node24"
+                },
+                {
+                  "query": {
+                    "kind": "dependabot.version-updates",
+                    "package_ecosystem": "github-actions",
+                    "input_path": "app-token.yml"
+                  },
+                  "state": "found",
+                  "value": true
+                },
+                {
+                  "query": {
+                    "kind": "git.commit-ref",
+                    "repo": "actions/create-github-app-token-malicious",
+                    "sha": "d72941d797fd3113feb6b93fd0dec494b13a2547"
+                  },
+                  "state": "absent"
+                },
+                {
+                  "query": {
+                    "kind": "package.advisories",
+                    "package": "actions/create-github-app-token-malicious"
+                  },
+                  "state": "found",
+                  "value": []
+                },
+                {
+                  "query": {
+                    "kind": "repo.action-list"
+                  },
+                  "state": "found",
+                  "value": [
+                    "*",
+                    "!untrusted/*",
+                    "!suspicious/*",
+                    "!tj-actions/changed-files@v39",
+                    "!docker://aquasec/trivy:*",
+                    "!example-org/unlisted-*",
+                    "!docker://example-org/unlisted-*",
+                    "!example-org/partly-listed/hidden@*"
+                  ]
+                },
+                {
+                  "query": {
+                    "kind": "repo.archived",
+                    "repo": "actions/create-github-app-token-malicious"
+                  },
+                  "state": "found",
+                  "value": false
+                }
+              ],
+              "notes": {
+                "situation": "a job runs actions/create-github-app-token-malicious, whose name starts with that of actions/create-github-app-token, with a secret in its input private-key.",
+                "reason": "the rule compares the whole name of the action, and this step does not run actions/create-github-app-token."
+              }
+            }
+          ]
+        }
+      ],
+      "undetected_forms": [
+        {
+          "id": "remote-callee",
+          "text": "a job or a step inside a reusable workflow of another repository (uses: owner/repo/.github/workflows/<file>@<ref>) whose content the fact workflow.definition does not give. For every rule: a run that does not ask the fact (a run without --online and without the answer in --facts). For a quality rule, also: a run where the linter asked the fact and got no answer (an answer of unknown: the GitHub API did not give the file), and a call deeper than the 3 levels of reusable workflows that the linter reads, for which the linter does not ask the fact. The rule reads a reusable workflow of another repository only from the answer of workflow.definition. For a rule that is not a quality rule (a rule with a threat), the last two forms are the inconclusive kind remote-callee-unknown, not this form",
+          "finding_kinds": [
+            "private-key-in-secrets.app-token"
+          ],
+          "disposition": "todo",
+          "needs": [
+            "fact"
+          ],
+          "examples": [
+            {
+              "input_kind": "workflow",
+              "name": "remote-callee.yml",
+              "text": "# situation: a job calls the reusable workflow .github/workflows/w.yml of\n#   the repository example-org/private-key-in-secrets-unanswered, whose\n#   content is the workflow of the true positive app-token (app-token.yml)\n#   of the rule, with on: workflow_call in place of the on of app-token.yml.\n#   The linter has no answer of the fact workflow.definition for the\n#   reusable workflow.\n# reason: a todo (a fact): the jobs of a reusable workflow run on the event\n#   that started the run of the calling job, and the linter does not read\n#   the reusable workflow.\n# cause: the rule reads a reusable workflow of another repository only from\n#   the answer of workflow.definition.\non: push\npermissions: {}\njobs:\n  c:\n    uses: example-org/private-key-in-secrets-unanswered/.github/workflows/w.yml@eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\n",
+              "facts": [
+                {
+                  "query": {
+                    "kind": "dependabot.version-updates",
+                    "package_ecosystem": "github-actions",
+                    "input_path": "remote-callee.yml"
+                  },
+                  "state": "found",
+                  "value": true
+                },
+                {
+                  "query": {
+                    "kind": "package.advisories",
+                    "package": "example-org/private-key-in-secrets-unanswered"
+                  },
+                  "state": "found",
+                  "value": []
+                },
+                {
+                  "query": {
+                    "kind": "package.advisories",
+                    "package": "example-org/private-key-in-secrets-unanswered/.github/workflows/w.yml"
+                  },
+                  "state": "found",
+                  "value": []
+                },
+                {
+                  "query": {
+                    "kind": "repo.action-list"
+                  },
+                  "state": "found",
+                  "value": [
+                    "*",
+                    "!untrusted/*",
+                    "!suspicious/*",
+                    "!tj-actions/changed-files@v39",
+                    "!docker://aquasec/trivy:*",
+                    "!example-org/unlisted-*",
+                    "!docker://example-org/unlisted-*",
+                    "!example-org/partly-listed/hidden@*"
+                  ]
+                },
+                {
+                  "query": {
+                    "kind": "repo.archived",
+                    "repo": "example-org/private-key-in-secrets-unanswered"
+                  },
+                  "state": "found",
+                  "value": false
+                }
+              ],
+              "notes": {
+                "situation": "a job calls the reusable workflow .github/workflows/w.yml of the repository example-org/private-key-in-secrets-unanswered, whose content is the workflow of the true positive app-token (app-token.yml) of the rule, with on: workflow_call in place of the on of app-token.yml. The linter has no answer of the fact workflow.definition for the reusable workflow.",
+                "reason": "a todo (a fact): the jobs of a reusable workflow run on the event that started the run of the calling job, and the linter does not read the reusable workflow.",
+                "cause": "the rule reads a reusable workflow of another repository only from the answer of workflow.definition."
+              }
+            }
+          ]
+        }
+      ],
+      "false_positive_forms": []
+    },
+    {
       "id": "unset-configuration-variable",
       "default_run": "given-facts",
       "default_run_fact_kinds": [

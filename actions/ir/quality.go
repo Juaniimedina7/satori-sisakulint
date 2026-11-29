@@ -39,6 +39,42 @@ func (x *IR) allJobTimeouts() []*JobTimeout {
 	return x.jobTimeouts
 }
 
+// allAppKeySecrets are the steps of actions/create-github-app-token, in
+// any case of its owner and name and at any ref, whose private-key reads a
+// secret other than the job's token. A step of another action, a run that
+// writes the key to a file, and a callee of another repository are not
+// read.
+func (x *IR) allAppKeySecrets() []*AppKeySecret {
+	x.once(SummaryAppKeySecret, func() {
+		w := x.workflow
+		if w == nil {
+			return
+		}
+		var out []*AppKeySecret
+		for _, je := range w.Jobs.Value.Entries {
+			if je.Value.Status != workflow.Present {
+				continue
+			}
+			j := je.Value.Value
+			for _, s := range j.Steps.Value.Items {
+				if s.Uses.Status != workflow.Present || !remoteAction(s.Uses.Value, "actions", "create-github-app-token", "") {
+					continue
+				}
+				v, ok := stepInput(s, "private-key")
+				if !ok {
+					continue
+				}
+				if r := job.SecretsOf(v); !r.All && len(r.Names) == 0 {
+					continue
+				}
+				out = append(out, &AppKeySecret{key: keyOf(x.paths, x.input, x.tree, s.Base), at: x.handleOf(v.Base), job: j.ID.AsString()})
+			}
+		}
+		x.appKeySecrets = out
+	})
+	return x.appKeySecrets
+}
+
 // stepInput is the value of the input name of the with of s, or its ${{ }}
 // when the with or the value is one; ok is false when it is not written.
 func stepInput(s workflow.Step, name string) (v workflow.String, ok bool) {

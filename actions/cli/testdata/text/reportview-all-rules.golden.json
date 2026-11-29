@@ -8485,6 +8485,106 @@
       "related": []
     },
     {
+      "rule": "impostor-commit",
+      "severity": "high",
+      "certainty": "conditional",
+      "kind_id": "impostor-commit.fork-commit",
+      "detected": "actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 is pinned to a commit that no branch and no tag of actions/create-github-app-token has",
+      "consequence": "the step runs the code of a commit that exists only in a fork repository, and any GitHub user can create a fork repository and push commits to the fork repository; when no repository has the commit, the job fails in the step Set up job, and no step of the job runs",
+      "remedy": "pin a commit of a branch or a tag of the repository",
+      "fingerprint": "919e5a96b82066f2ed1e0c6de0f4effe48822154c4566509133543e83d1ff14b",
+      "args": {
+        "kind_id": "impostor-commit.fork-commit",
+        "uses": "actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547",
+        "repo": "actions/create-github-app-token",
+        "sha": "d72941d797fd3113feb6b93fd0dec494b13a2547"
+      },
+      "path": [
+        {
+          "role": "finding",
+          "input": ".github/workflows/quality.yml",
+          "line": 68,
+          "column": 47,
+          "key_path": "jobs.app-token.steps[0].uses",
+          "job": "app-token",
+          "step": "#1",
+          "source": "      - uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1.12.0",
+          "snippet": [
+            {
+              "line": 68,
+              "text": "      - uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1.12.0",
+              "at": true
+            },
+            {
+              "line": 69,
+              "text": "        with:"
+            },
+            {
+              "line": 70,
+              "text": "          app-id: ${{ vars.APP_ID }}"
+            },
+            {
+              "line": 71,
+              "text": "          private-key: ${{ secrets.APP_PRIVATE_KEY }}"
+            }
+          ]
+        }
+      ],
+      "related": [],
+      "condition": {
+        "id": 0,
+        "op": "leaf",
+        "text": "{\"query\":{\"kind\":\"git.commit-ref\",\"repo\":\"actions/create-github-app-token\",\"sha\":\"d72941d797fd3113feb6b93fd0dec494b13a2547\"},\"absent\":true}",
+        "truth": "unknown"
+      }
+    },
+    {
+      "rule": "known-vulnerable-actions",
+      "severity": "critical",
+      "certainty": "inconclusive",
+      "kind_id": "known-vulnerable-actions.advisories-unknown",
+      "kind_text": "the advisories of the package are not known: no file of facts answers, and --online was not given or failed",
+      "detected": "the advisories of actions/create-github-app-token are not known (not in the file of facts)",
+      "consequence": "a uses of another repository runs a version that an advisory of the GitHub Advisory Database says is vulnerable",
+      "remedy": "the rule known-vulnerable-actions examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
+      "fingerprint": "b03ace37d94c8280f4d666b2842ad566e20e32130f0759d806a94c3b96db617c",
+      "args": {
+        "kind_id": "known-vulnerable-actions.advisories-unknown"
+      },
+      "path": [
+        {
+          "role": "finding",
+          "input": ".github/workflows/quality.yml",
+          "line": 68,
+          "column": 47,
+          "key_path": "jobs.app-token.steps[0].uses",
+          "job": "app-token",
+          "step": "#1",
+          "source": "      - uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1.12.0",
+          "snippet": [
+            {
+              "line": 68,
+              "text": "      - uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1.12.0",
+              "at": true
+            },
+            {
+              "line": 69,
+              "text": "        with:"
+            },
+            {
+              "line": 70,
+              "text": "          app-id: ${{ vars.APP_ID }}"
+            },
+            {
+              "line": 71,
+              "text": "          private-key: ${{ secrets.APP_PRIVATE_KEY }}"
+            }
+          ]
+        }
+      ],
+      "related": []
+    },
+    {
       "rule": "dangerous-triggers",
       "severity": "high",
       "certainty": "confirmed",
@@ -13423,6 +13523,36 @@
               "at": true
             }
           ]
+        },
+        {
+          "role": "related",
+          "input": ".github/workflows/quality.yml",
+          "line": 68,
+          "column": 47,
+          "key_path": "jobs.app-token.steps[0].uses",
+          "job": "app-token",
+          "step": "#1",
+          "note": "another uses that is not updated",
+          "source": "      - uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1.12.0",
+          "snippet": [
+            {
+              "line": 68,
+              "text": "      - uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1.12.0",
+              "at": true
+            },
+            {
+              "line": 69,
+              "text": "        with:"
+            },
+            {
+              "line": 70,
+              "text": "          app-id: ${{ vars.APP_ID }}"
+            },
+            {
+              "line": 71,
+              "text": "          private-key: ${{ secrets.APP_PRIVATE_KEY }}"
+            }
+          ]
         }
       ],
       "condition": {
@@ -14575,6 +14705,188 @@
         }
       ],
       "related": []
+    },
+    {
+      "rule": "archived-uses",
+      "certainty": "conditional",
+      "kind_id": "archived-uses.archived-repository",
+      "detected": "actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 names actions/create-github-app-token, a repository that is archived",
+      "consequence": "an archived repository is read-only and is no longer maintained: when an error or a vulnerability is found in the action or the reusable workflow, the repository gets no fixed version, and the runner still runs the version that the uses names (the rule known-vulnerable-actions of this linter reports an advisory of the GitHub Advisory Database about the action)",
+      "remedy": "replace the action or the reusable workflow with one that is maintained, or fork the repository, maintain the fork, and point the uses to the fork",
+      "fingerprint": "c48421b9d39a595c3d1c8e29dd81427eaf96e125b8e031e95501eaf74fad4173",
+      "args": {
+        "kind_id": "archived-uses.archived-repository",
+        "uses": "actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547",
+        "repo": "actions/create-github-app-token"
+      },
+      "path": [
+        {
+          "role": "finding",
+          "input": ".github/workflows/quality.yml",
+          "line": 68,
+          "column": 47,
+          "key_path": "jobs.app-token.steps[0].uses",
+          "job": "app-token",
+          "step": "#1",
+          "source": "      - uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1.12.0",
+          "snippet": [
+            {
+              "line": 68,
+              "text": "      - uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1.12.0",
+              "at": true
+            },
+            {
+              "line": 69,
+              "text": "        with:"
+            },
+            {
+              "line": 70,
+              "text": "          app-id: ${{ vars.APP_ID }}"
+            },
+            {
+              "line": 71,
+              "text": "          private-key: ${{ secrets.APP_PRIVATE_KEY }}"
+            }
+          ]
+        }
+      ],
+      "related": [],
+      "condition": {
+        "id": 0,
+        "op": "leaf",
+        "text": "{\"query\":{\"kind\":\"repo.archived\",\"repo\":\"actions/create-github-app-token\"},\"eq\":true}",
+        "truth": "unknown"
+      }
+    },
+    {
+      "rule": "deprecated-node-runtime",
+      "certainty": "conditional",
+      "kind_id": "deprecated-node-runtime.used-action",
+      "detected": "the action actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 declares runs.using: node12, node16 or node20, an older Node.js version than node24",
+      "consequence": "GitHub-hosted runners run the action on Node.js 24 (seen on 2026-10-20), not on the Node.js version that the action declares, and add a warning to every run of every job that uses the action; code of the action that depends on the declared Node.js version may behave differently on Node.js 24",
+      "remedy": "use a version of the action whose runs.using is node24, ask the maintainer of the action for such a version, or replace the action with one that is maintained",
+      "fingerprint": "909e3d0ffcaa368fb5577028dfafaa231b669695cda3491a8ebde615dc8f962d",
+      "args": {
+        "kind_id": "deprecated-node-runtime.used-action",
+        "uses": "actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547",
+        "runs_using": "node12, node16 or node20"
+      },
+      "path": [
+        {
+          "role": "finding",
+          "input": ".github/workflows/quality.yml",
+          "line": 68,
+          "column": 47,
+          "key_path": "jobs.app-token.steps[0].uses",
+          "job": "app-token",
+          "step": "#1",
+          "source": "      - uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1.12.0",
+          "snippet": [
+            {
+              "line": 68,
+              "text": "      - uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1.12.0",
+              "at": true
+            },
+            {
+              "line": 69,
+              "text": "        with:"
+            },
+            {
+              "line": 70,
+              "text": "          app-id: ${{ vars.APP_ID }}"
+            },
+            {
+              "line": 71,
+              "text": "          private-key: ${{ secrets.APP_PRIVATE_KEY }}"
+            }
+          ]
+        }
+      ],
+      "related": [],
+      "condition": {
+        "id": 0,
+        "op": "any",
+        "parts": [
+          {
+            "id": 1,
+            "op": "leaf",
+            "text": "{\"query\":{\"kind\":\"action.runs-using\",\"repo\":\"actions/create-github-app-token\",\"ref\":\"d72941d797fd3113feb6b93fd0dec494b13a2547\"},\"eq\":\"node12\"}",
+            "truth": "unknown"
+          },
+          {
+            "id": 2,
+            "op": "leaf",
+            "text": "{\"query\":{\"kind\":\"action.runs-using\",\"repo\":\"actions/create-github-app-token\",\"ref\":\"d72941d797fd3113feb6b93fd0dec494b13a2547\"},\"eq\":\"node16\"}",
+            "truth": "unknown"
+          },
+          {
+            "id": 3,
+            "op": "leaf",
+            "text": "{\"query\":{\"kind\":\"action.runs-using\",\"repo\":\"actions/create-github-app-token\",\"ref\":\"d72941d797fd3113feb6b93fd0dec494b13a2547\"},\"eq\":\"node20\"}",
+            "truth": "unknown"
+          }
+        ],
+        "truth": "unknown"
+      }
+    },
+    {
+      "rule": "unset-configuration-variable",
+      "certainty": "confirmed",
+      "kind_id": "unset-configuration-variable.empty-value",
+      "detected": "the expression ${{ vars.APP_ID }} reads the configuration variable APP_ID as a value, and no list of defined names that this run of the linter has (repo.configuration-variables, and repo.environment-configuration-variables of each environment whose configuration variables the place of the expression reads) has the name APP_ID",
+      "consequence": "GitHub gives the empty string for a configuration variable that no level (repository, organization, environment) defines, and GitHub reports no error, so the expression gives the empty string where the workflow expects the value of the configuration variable. A misspelled name shows only in what the workflow run does, such as an empty argument of a step",
+      "remedy": "define the configuration variable at the repository, organization or environment level, or correct the name in the expression; when the workflow reads a missing configuration variable on purpose as meaning that the setting is not given, write the default value after ||, such as vars.NAME || 'default'",
+      "fingerprint": "42cbac8a91ab15670d25e35ba1249b53fef26f79e2df3f12ed298ae1e34569e3",
+      "args": {
+        "kind_id": "unset-configuration-variable.empty-value",
+        "name": "APP_ID",
+        "expression": "${{ vars.APP_ID }}"
+      },
+      "path": [
+        {
+          "role": "finding",
+          "input": ".github/workflows/quality.yml",
+          "line": 70,
+          "column": 23,
+          "key_path": "jobs.app-token.steps[0].with.app-id",
+          "job": "app-token",
+          "step": "#1",
+          "source": "          app-id: ${{ vars.APP_ID }}",
+          "snippet": [
+            {
+              "line": 68,
+              "text": "      - uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1.12.0"
+            },
+            {
+              "line": 69,
+              "text": "        with:"
+            },
+            {
+              "line": 70,
+              "text": "          app-id: ${{ vars.APP_ID }}",
+              "at": true
+            },
+            {
+              "line": 71,
+              "text": "          private-key: ${{ secrets.APP_PRIVATE_KEY }}"
+            }
+          ]
+        }
+      ],
+      "related": [],
+      "condition": {
+        "id": 0,
+        "op": "all",
+        "parts": [
+          {
+            "id": 1,
+            "op": "leaf",
+            "text": "{\"query\":{\"kind\":\"repo.configuration-variables\"},\"eq\":[\"BUILD_ENV\",\"DEPLOY_URL\",\"DRY_RUN\",\"TIMEOUT\"]}",
+            "truth": "true"
+          }
+        ],
+        "truth": "unknown"
+      }
     },
     {
       "rule": "allowed-actions",
@@ -15766,7 +16078,15 @@
         "        with:",
         "          node-version: 24",
         "      - uses: actions/setup-node/../v4@v5",
-        "      - uses: ./../all-rules/.github/actions/old-node"
+        "      - uses: ./../all-rules/.github/actions/old-node",
+        "  app-token:",
+        "    runs-on: ubuntu-latest",
+        "    timeout-minutes: 10",
+        "    steps:",
+        "      - uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1.12.0",
+        "        with:",
+        "          app-id: ${{ vars.APP_ID }}",
+        "          private-key: ${{ secrets.APP_PRIVATE_KEY }}"
       ]
     },
     {

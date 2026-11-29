@@ -47,7 +47,7 @@ func TestSkipRule(t *testing.T) {
 		args("--root", dir, "--facts", facts, "--skip-rule", "commit-sha,impostor-commit"),
 	} {
 		s := selection(t, run(t, e).stdout)
-		if strings.Join(s.Skipped, ",") != "commit-sha,impostor-commit,missing-timeout-minutes" {
+		if strings.Join(s.Skipped, ",") != "commit-sha,impostor-commit,missing-timeout-minutes,private-key-in-secrets" {
 			t.Errorf("skipped_rules %v", s.Skipped)
 		}
 		for _, f := range s.Findings {
@@ -107,7 +107,7 @@ func TestSelectionUsage(t *testing.T) {
 		{"a kind", "a kind of finding is not taken yet", args("--root", dir, "--rule", "commit-sha.unpinned")},
 		{"both flags", "--rule and --skip-rule", args("--root", dir, "--rule", "commit-sha", "--skip-rule", "impostor-commit")},
 		{"an unknown ID", `--skip-rule: no rule has the ID "comit-sha" (the rules are action-list, ai-action-excessive-tools, ai-action-execution-order, ai-action-prompt-injection, ai-action-unrestricted-trigger, ai-action-unsafe-sandbox, allowed-actions, archived-uses, argument-injection, artifact-poisoning, artipacked, bot-conditions, cache-bloat, cache-poisoning, code-injection,`, args("--root", dir, "--skip-rule", "comit-sha")},
-		{"no rule left", "no rule is left to run", args("--root", dir, "--skip-rule", "action-list,ai-action-excessive-tools,ai-action-execution-order,ai-action-prompt-injection,ai-action-unrestricted-trigger,ai-action-unsafe-sandbox,argument-injection,artifact-poisoning,artipacked,bot-conditions,cache-poisoning,code-injection,commit-sha,credentials,dangerous-triggers,envpath-injection,envvar-injection,impostor-commit,known-vulnerable-actions,output-clobbering,permissions,request-forgery,secret-exfiltration,secret-exposure,secret-in-log,secrets-in-artifacts,secrets-inherit,self-hosted-runner,set-output-injection,unmasked-secret-exposure,unpinned-images,unsecure-commands,unsound-contains,untrusted-checkout,untrusted-checkout-toctou,archived-uses,cache-bloat,dependabot-github-actions,dependency-review-settings,deprecated-node-runtime,missing-timeout-minutes,cond,env-var,deprecated-commands,uses-path,expression,allowed-actions")},
+		{"no rule left", "no rule is left to run", args("--root", dir, "--skip-rule", "action-list,ai-action-excessive-tools,ai-action-execution-order,ai-action-prompt-injection,ai-action-unrestricted-trigger,ai-action-unsafe-sandbox,argument-injection,artifact-poisoning,artipacked,bot-conditions,cache-poisoning,code-injection,commit-sha,credentials,dangerous-triggers,envpath-injection,envvar-injection,impostor-commit,known-vulnerable-actions,output-clobbering,permissions,request-forgery,secret-exfiltration,secret-exposure,secret-in-log,secrets-in-artifacts,secrets-inherit,self-hosted-runner,set-output-injection,unmasked-secret-exposure,unpinned-images,unsecure-commands,unsound-contains,untrusted-checkout,untrusted-checkout-toctou,archived-uses,cache-bloat,dependabot-github-actions,dependency-review-settings,deprecated-node-runtime,missing-timeout-minutes,private-key-in-secrets,cond,env-var,deprecated-commands,uses-path,expression,allowed-actions")},
 		{"with the registry", "--registry", raw("--registry", "--rule", "commit-sha")},
 		{"with explain", "--explain", raw("--explain=commit-sha", "--skip-rule", "commit-sha")},
 	} {
@@ -235,7 +235,7 @@ func TestNotCheckedWhenTheFixFails(t *testing.T) {
 func TestSkipRuleStdin(t *testing.T) {
 	src := "on: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\npermissions: {}\n"
 	got := run(t, Env{Args: []string{"--format=json", "--stdin-name", ".github/workflows/w.yml", "--skip-rule", "commit-sha"}, Stdin: strings.NewReader(src)})
-	if s := selection(t, got.stdout); len(s.Findings) != 0 || strings.Join(s.Skipped, ",") != "action-list,allowed-actions,archived-uses,commit-sha,deprecated-node-runtime,impostor-commit,known-vulnerable-actions,missing-timeout-minutes,unset-configuration-variable" || got.code != 0 {
+	if s := selection(t, got.stdout); len(s.Findings) != 0 || strings.Join(s.Skipped, ",") != "action-list,allowed-actions,archived-uses,commit-sha,deprecated-node-runtime,impostor-commit,known-vulnerable-actions,missing-timeout-minutes,private-key-in-secrets,unset-configuration-variable" || got.code != 0 {
 		t.Errorf("stdin, commit-sha skipped: exit %d, %+v", got.code, s)
 	}
 }
