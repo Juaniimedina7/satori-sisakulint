@@ -23,6 +23,11 @@ jobs:
           fi
       - name: Run tests
         run: go test -timeout 30m ./...
+      # The release builds linux/arm, where int has 32 bits (.goreleaser.yml); a
+      # constant that overflows a 32-bit int stops that build. go vet type-checks
+      # the packages and their tests for the target.
+      - name: Check the 32-bit build
+        run: GOOS=linux GOARCH=arm go vet ./...
       - name: Check known Go vulnerabilities
         run: |
           go install golang.org/x/vuln/cmd/govulncheck@v1.6.0

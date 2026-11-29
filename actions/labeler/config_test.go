@@ -230,7 +230,7 @@ func TestNonNegativeLargeLimit(t *testing.T) {
 		t.Errorf("10000000000000000000: got %d, %v, want %d", n, err, math.MaxInt)
 	}
 	if strconv.IntSize == 64 {
-		if n, err := read("4294967296"); err != nil || n != 4294967296 {
+		if n, err := read("4294967296"); err != nil || int64(n) != 4294967296 {
 			t.Errorf("4294967296: got %d, %v", n, err)
 		}
 	}
