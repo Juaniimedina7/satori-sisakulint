@@ -220,13 +220,13 @@ func TestRegistryRejects(t *testing.T) {
 			m.InconclusiveKinds = []InconclusiveKind{{ID: kindG, Text: "t", Disposition: NoAddedGain()}}
 		})}, "limitation or a todo"},
 		{"an inconclusive kind of another rule", []Rule{with(func(m *Meta) {
-			m.InconclusiveKinds = []InconclusiveKind{{ID: kindG, Text: "t", Disposition: OtherRule(MustRuleID("b-rule"))}}
+			m.InconclusiveKinds = []InconclusiveKind{{ID: kindG, Text: "t", Disposition: OtherRule(MustRuleID("b-rule"), MustFindingKindID("b-rule.k"))}}
 		})}, "limitation or a todo"},
 		{"an undetected form of itself", []Rule{with(func(m *Meta) {
-			m.UndetectedForms = []UndetectedForm{{ID: formL, Text: "t", Disposition: OtherRule(MustRuleID("a-rule"))}}
+			m.UndetectedForms = []UndetectedForm{{ID: formL, Text: "t", Disposition: OtherRule(MustRuleID("a-rule"), MustFindingKindID("a-rule.k"))}}
 		})}, "itself"},
 		{"an undetected form of the zero rule", []Rule{with(func(m *Meta) {
-			m.UndetectedForms = []UndetectedForm{{ID: formL, Text: "t", Disposition: OtherRule(RuleID{})}}
+			m.UndetectedForms = []UndetectedForm{{ID: formL, Text: "t", Disposition: OtherRule(RuleID{}, MustFindingKindID("a-rule.k"))}}
 		})}, "rule"},
 		{"a limitation decided by none", []Rule{with(func(m *Meta) {
 			m.UndetectedForms = []UndetectedForm{{ID: formL, Text: "t", Disposition: Limitation(DeciderUnset)}}

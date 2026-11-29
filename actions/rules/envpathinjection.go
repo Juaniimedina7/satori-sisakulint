@@ -140,7 +140,7 @@ var envpathLimits = []lint.UndetectedForm{
 	caseArmLimit,
 	{ID: lint.MustUndetectedFormID("github-script"), Text: "core.addPath of actions/github-script, which writes to $GITHUB_PATH what it is given: the rule does not read JavaScript", Disposition: lint.Todo(lint.NeedSameFile)},
 	{ID: lint.MustUndetectedFormID("action-input"), Text: "an input of an action that puts it in PATH (a setup action and the like): what the action does with it is in its action.yml, which the rule does not read", Disposition: lint.Todo(lint.NeedFact)},
-	{ID: lint.MustUndetectedFormID("add-path-command"), Text: "a value printed to the log of a job whose env sets ACTIONS_ALLOW_UNSECURE_COMMANDS to true, where the runner still reads ::add-path:: and puts the path in PATH", Disposition: lint.OtherRule(UnsecureCommandsID)},
-	{ID: lint.MustUndetectedFormID("github-env"), Text: "a value written to $GITHUB_ENV", Disposition: lint.OtherRule(EnvvarInjectionID)},
-	{ID: lint.MustUndetectedFormID("github-output"), Text: "a value written to $GITHUB_OUTPUT", Disposition: lint.OtherRule(OutputClobberingID)},
+	{ID: lint.MustUndetectedFormID("add-path-command"), Text: "a value printed to the log of a job whose env sets ACTIONS_ALLOW_UNSECURE_COMMANDS to true, where the runner still reads ::add-path:: and puts the path in PATH", Disposition: lint.OtherRule(UnsecureCommandsID, lint.MustFindingKindID("unsecure-commands.controlled"))},
+	{ID: lint.MustUndetectedFormID("github-env"), Text: "a value written to $GITHUB_ENV", Disposition: lint.OtherRule(EnvvarInjectionID, lint.MustFindingKindID("envvar-injection.controlled"))},
+	{ID: lint.MustUndetectedFormID("github-output"), Text: "a value written to $GITHUB_OUTPUT", Disposition: lint.OtherRule(OutputClobberingID, lint.MustFindingKindID("output-clobbering.controlled"))},
 }

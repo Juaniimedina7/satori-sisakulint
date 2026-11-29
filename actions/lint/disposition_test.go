@@ -35,7 +35,7 @@ func TestDispositionJSON(t *testing.T) {
 		want string
 	}{
 		{NoAddedGain(), `{"id":"x","text":"t","finding_kinds":["r.k"],"disposition":"no-added-gain","examples":[{"input_kind":"workflow","name":"x.yml","text":"on: push\n"}]}`},
-		{OtherRule(MustRuleID("commit-sha")), `{"id":"x","text":"t","finding_kinds":["r.k"],"disposition":"other-rule","rule":"commit-sha","examples":[{"input_kind":"workflow","name":"x.yml","text":"on: push\n"}]}`},
+		{OtherRule(MustRuleID("commit-sha"), MustFindingKindID("commit-sha.unpinned")), `{"id":"x","text":"t","finding_kinds":["r.k"],"disposition":"other-rule","rule":"commit-sha","examples":[{"input_kind":"workflow","name":"x.yml","text":"on: push\n"}]}`},
 		{Limitation(DeciderRemoteCaller), `{"id":"x","text":"t","finding_kinds":["r.k"],"disposition":"limitation","decided_by":"remote-caller","examples":[{"input_kind":"workflow","name":"x.yml","text":"on: push\n"}]}`},
 		{Limitation(DeciderDispatcher), `{"id":"x","text":"t","finding_kinds":["r.k"],"disposition":"limitation","decided_by":"dispatcher","examples":[{"input_kind":"workflow","name":"x.yml","text":"on: push\n"}]}`},
 		{Todo(NeedFact, NeedSameFile), `{"id":"x","text":"t","finding_kinds":["r.k"],"disposition":"todo","needs":["same-file","fact"],"examples":[{"input_kind":"workflow","name":"x.yml","text":"on: push\n"}]}`}, // in the order of the schema
@@ -60,7 +60,7 @@ func TestDispositionJSON(t *testing.T) {
 }
 
 func TestDispositionOtherRule(t *testing.T) {
-	if id, ok := OtherRule(MustRuleID("commit-sha")).OtherRule(); !ok || id.String() != "commit-sha" {
+	if id, ok := OtherRule(MustRuleID("commit-sha"), MustFindingKindID("commit-sha.unpinned")).OtherRule(); !ok || id.String() != "commit-sha" {
 		t.Errorf("got %v, %v", id, ok)
 	}
 	if _, ok := Todo(NeedFact).OtherRule(); ok {
@@ -88,7 +88,7 @@ func TestInconclusiveDispositionSchema(t *testing.T) {
 			t.Errorf("%s: %v", dispositionEntry(ok), err)
 		}
 	}
-	for _, bad := range []Disposition{NoAddedGain(), OtherRule(MustRuleID("commit-sha"))} {
+	for _, bad := range []Disposition{NoAddedGain(), OtherRule(MustRuleID("commit-sha"), MustFindingKindID("commit-sha.unpinned"))} {
 		if s.Validate("registry-v0.json", "#/$defs/inconclusive-kind", dispositionEntry(bad)) == nil {
 			t.Errorf("a kind of inconclusive place takes %s", dispositionEntry(bad))
 		}
@@ -100,5 +100,22 @@ func TestInconclusiveDispositionSchema(t *testing.T) {
 func TestUndetectedFormNeedsKindsSchema(t *testing.T) {
 	if schemas(t).Validate("registry-v0.json", "#/$defs/undetected-form", dispositionEntry(Todo(NeedFact))) == nil {
 		t.Error("the schema takes an undetected form without finding_kinds")
+	}
+}
+
+// TestDispositionOtherRuleKinds: the kinds of an other-rule Disposition
+// are kinds of its rule, each once.
+func TestDispositionOtherRuleKinds(t *testing.T) {
+	rule := MustRuleID("commit-sha")
+	if got := OtherRule(rule, MustFindingKindID("commit-sha.unpinned")).OtherRuleKinds(); len(got) != 1 || got[0].String() != "commit-sha.unpinned" {
+		t.Errorf("OtherRuleKinds = %v", got)
+	}
+	for _, bad := range []Disposition{
+		OtherRule(rule, MustFindingKindID("unpinned-images.mutable")),
+		OtherRule(rule, MustFindingKindID("commit-sha.unpinned"), MustFindingKindID("commit-sha.unpinned")),
+	} {
+		if err := bad.check(MustRuleID("impostor-commit"), ""); err == nil {
+			t.Errorf("%+v: no error", bad)
+		}
 	}
 }

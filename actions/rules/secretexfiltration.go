@@ -237,8 +237,8 @@ var secretExfiltrationMeta = lint.Meta{
 	UndetectedForms: withRemoteCallee([]lint.UndetectedForm{
 		splitEnvNameLimit,
 		secretInputLimit,
-		{ID: lint.MustUndetectedFormID("attacker-destination"), Text: "a request whose host an attacker's value may decide, or whose control is not analyzed", Disposition: lint.OtherRule(RequestForgeryID)},
-		{ID: lint.MustUndetectedFormID("whole-secrets"), Text: "the whole secrets context in a request (toJSON(secrets)): the fact names one secret", Disposition: lint.OtherRule(SecretExposureID)},
+		{ID: lint.MustUndetectedFormID("attacker-destination"), Text: "a request whose host an attacker's value may decide, or whose control is not analyzed", Disposition: lint.OtherRule(RequestForgeryID, lint.MustFindingKindID("request-forgery.credential-host"))},
+		{ID: lint.MustUndetectedFormID("whole-secrets"), Text: "the whole secrets context in a request (toJSON(secrets)): the fact names one secret", Disposition: lint.OtherRule(SecretExposureID, lint.MustFindingKindID("secret-exposure.all-secrets"))},
 		{ID: lint.MustUndetectedFormID("other-command"), Text: "a request sent by a command other than curl, wget and gh api: httpie, nc, dig, a script of python or node", Disposition: lint.Todo(lint.NeedSameFile)},
 		{ID: lint.MustUndetectedFormID("action-request"), Text: "a secret an action sends where its with or its code says, such as an upload of a coverage report", Disposition: lint.Todo(lint.NeedFact)},
 		{ID: lint.MustUndetectedFormID("file"), Text: "a secret that reaches the request through a file", Disposition: lint.Todo(lint.NeedSameFile)},

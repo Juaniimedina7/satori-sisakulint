@@ -324,3 +324,52 @@ func TestExplainAddedFindingFiles(t *testing.T) {
 		t.Errorf("no %q line in\n%s", nFindingOn.name, out)
 	}
 }
+
+// TestCheckExamplesOtherRuleKinds: the example of an undetected form of
+// another rule holds only when the other rule reports a finding of one of
+// the kinds the disposition names on it, not a finding of another of its
+// kinds.
+func TestCheckExamplesOtherRuleKinds(t *testing.T) {
+	step := withCause(exampleOf("l.yml"))
+	step.Text = "on: push\njobs:\n  a:\n    runs-on: x\n    steps:\n      - run: a\n"
+	for _, c := range []struct {
+		name  string
+		d     Disposition
+		holds bool
+	}{
+		{"its kind reported", OtherRule(MustRuleID("test"), saidKind), true},
+		{"one of its kinds reported", OtherRule(MustRuleID("test"), otherKind, saidKind), true},
+		{"another kind reported", OtherRule(MustRuleID("test"), otherKind), false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			m := ruleOf("a-rule")
+			m.UndetectedForms = []UndetectedForm{{ID: formL, Text: "l", Disposition: c.d, Examples: []Example{step}}}
+			other := meta("test")
+			other.FindingKinds = append(other.FindingKinds, saidOf(otherKind))
+			reg, err := NewRegistry([]Rule{testRule{meta: m}, testRule{meta: other, check: func(_ context.Context, c *RuleContext) error {
+				for _, s := range steps(c) {
+					c.Report(FindingDraft{Args: said("x"), Location: At(c.input, s.Base)})
+				}
+				return nil
+			}}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []ExampleCheck
+			for _, x := range reg.CheckExamples(context.Background(), m.ID) {
+				if x.What == ExampleUndetected {
+					got = append(got, x)
+				}
+			}
+			if len(got) != 1 {
+				t.Fatalf("undetected checks %+v", got)
+			}
+			if got[0].Holds != c.holds {
+				t.Errorf("holds %v, want %v (why %q)", got[0].Holds, c.holds, got[0].Why)
+			}
+			if !c.holds && !strings.Contains(got[0].Why, otherKind.String()) {
+				t.Errorf("why %q does not name the kinds of the disposition", got[0].Why)
+			}
+		})
+	}
+}

@@ -164,7 +164,7 @@ var impostorCommitMeta = lint.Meta{
 	InconclusiveKinds: withRemoteCalleeUnknown(nil),
 	UndetectedForms: withRemoteCallee([]lint.UndetectedForm{
 		{ID: lint.MustUndetectedFormID("reusable-workflow"), Text: "a job's uses (a reusable workflow): GitHub refuses one whose commit no branch or tag of the repository has, so the run never starts", Disposition: lint.NoAddedGain()},
-		{ID: lint.MustUndetectedFormID("sha256"), Text: "a ref of 64 hexadecimal digits (a SHA-256 repository): commit-sha reports it as not pinned", Disposition: lint.OtherRule(CommitSHAID)},
-		{ID: lint.MustUndetectedFormID("not-sha"), Text: "a ref that is not a full SHA (a tag, a branch, a shortened SHA): commit-sha reports it", Disposition: lint.OtherRule(CommitSHAID)},
+		{ID: lint.MustUndetectedFormID("sha256"), Text: "a ref of 64 hexadecimal digits (a SHA-256 repository): commit-sha reports it as not pinned", Disposition: lint.OtherRule(CommitSHAID, lint.MustFindingKindID("commit-sha.unpinned"))},
+		{ID: lint.MustUndetectedFormID("not-sha"), Text: "a ref that is not a full SHA (a tag, a branch, a shortened SHA): commit-sha reports it", Disposition: lint.OtherRule(CommitSHAID, lint.MustFindingKindID("commit-sha.unpinned"))},
 	}),
 }

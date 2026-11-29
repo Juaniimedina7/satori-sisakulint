@@ -86,7 +86,8 @@ type ExampleCheck struct {
 //     finding gives it with the kinds' FactKinds the other way, as a true
 //     positive;
 //   - an undetected form's gives no finding (of its FindingKinds, when it
-//     has them), and another rule's disposition's rule gives one; one of
+//     has them), and another rule's disposition's rule gives one of the
+//     disposition's kinds; one of
 //     no-added-gain gives no inconclusive place either, as the form says
 //     the flaw adds nothing to what an attacker gets;
 //   - an inconclusive kind's gives a place of that kind and no other.
@@ -206,9 +207,14 @@ func (r *Registry) CheckExamples(ctx context.Context, only ...RuleID) []ExampleC
 					}
 					if other, isOther := l.Disposition.OtherRule(); c.Holds && isOther {
 						run, err := r.runExample(ctx, other, e, nil)
-						if err != nil || len(kindsOf(run.Report)) == 0 {
+						want := l.Disposition.OtherRuleKinds()
+						switch got := kindsOf(run.Report); {
+						case err != nil || len(got) == 0:
 							c.Holds = false
 							c.Why = fmt.Sprintf("it is %s's, but %s reports nothing on it", other, other)
+						case !slices.ContainsFunc(got, func(k FindingKindID) bool { return slices.Contains(want, k) }):
+							c.Holds = false
+							c.Why = fmt.Sprintf("it is %s's, but %s reports none of %v on it: findings %v", other, other, want, got)
 						}
 					}
 				}

@@ -39,7 +39,7 @@ var envvarInjectionMeta = lint.Meta{
 	Citations:          []lint.Citation{cvss},
 	Targets:            []lint.InputKind{lint.InputKindWorkflow, lint.InputKindActionMetadata},
 	FixKinds:           []lint.FixKind{stepFixKinds[1]},
-	UndetectedForms:    withRemoteCallee(append(slices.Clone(fileLimits), fileContentLimit("$GITHUB_ENV"), forkReviewLimit, callAfterExecLimit, substitutionPipeEndLimit, lint.UndetectedForm{ID: lint.MustUndetectedFormID("github-output"), Text: "a value written to $GITHUB_OUTPUT", Disposition: lint.OtherRule(OutputClobberingID)}, insiderAssociationLimit, splitEnvNameLimit, wikiSummaryLimit)),
+	UndetectedForms:    withRemoteCallee(append(slices.Clone(fileLimits), fileContentLimit("$GITHUB_ENV"), forkReviewLimit, callAfterExecLimit, substitutionPipeEndLimit, lint.UndetectedForm{ID: lint.MustUndetectedFormID("github-output"), Text: "a value written to $GITHUB_OUTPUT", Disposition: lint.OtherRule(OutputClobberingID, lint.MustFindingKindID("output-clobbering.controlled"))}, insiderAssociationLimit, splitEnvNameLimit, wikiSummaryLimit)),
 	InconclusiveKinds:  withRemoteCalleeUnknown(withCallBodyUnknown(fileGaps)),
 	FalsePositiveForms: withCallee(append(append(injectionFalsePositives(kindEnvvarInjectionControlled, kindEnvvarInjectionWiki), fileCommandFalsePositives(kindEnvvarInjectionControlled)...), reassignedEnvFalsePositive("$GITHUB_ENV", "X=safe; echo \"A=$X\" >> \"$GITHUB_ENV\"", kindEnvvarInjectionControlled), backgroundWriteFalsePositive("$GITHUB_ENV", "(sleep 5; echo \"A=$X\" >> \"$GITHUB_ENV\") &", kindEnvvarInjectionControlled, kindEnvvarInjectionWiki)), kindEnvvarInjectionControlled, kindEnvvarInjectionWiki),
 }

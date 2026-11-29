@@ -536,7 +536,7 @@ var fileLimits = []lint.UndetectedForm{
 	otherShellLimit,
 	{ID: lint.MustUndetectedFormID("github-script"), Text: "core.exportVariable and core.setOutput of actions/github-script: @actions/core writes a random delimiter, and refuses a value that has it", Disposition: lint.NoAddedGain()},
 	{ID: lint.MustUndetectedFormID("other-file"), Text: "a value written to the file $GITHUB_STATE, which the post step of a JavaScript action reads", Disposition: lint.NoAddedGain()},
-	{ID: lint.MustUndetectedFormID("github-path"), Text: "a value written to $GITHUB_PATH", Disposition: lint.OtherRule(EnvpathInjectionID)},
+	{ID: lint.MustUndetectedFormID("github-path"), Text: "a value written to $GITHUB_PATH", Disposition: lint.OtherRule(EnvpathInjectionID, lint.MustFindingKindID("envpath-injection.controlled"))},
 	caseArmLimit,
 }
 
