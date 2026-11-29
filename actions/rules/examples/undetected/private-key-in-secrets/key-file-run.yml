@@ -1,0 +1,20 @@
+# situation: a run step writes the private key of a GitHub App from a secret
+#   to key.pem and signs the JWT of the App with openssl.
+# reason: a todo (the same file): the private key of the App, which does not
+#   expire, sits in the secrets of the repository as in the true positive
+#   app-token (app-token.yml).
+# cause: the rule reads only the input private-key of
+#   actions/create-github-app-token, and does not read what a run does with
+#   a secret.
+on: push
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - env:
+          KEY: ${{ secrets.APP_PRIVATE_KEY }}
+        run: |
+          echo "$KEY" > key.pem
+          printf '%s' "$HEADER.$PAYLOAD" | openssl dgst -sha256 -sign key.pem

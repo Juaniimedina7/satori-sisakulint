@@ -1,0 +1,21 @@
+# situation: a job passes a secret to ssh-key of actions/checkout and to
+#   ssh-private-key of webfactory/ssh-agent.
+# reason: a todo (the same file): a private key that does not expire sits in
+#   the secrets of the repository as in the true positive app-token
+#   (app-token.yml).
+# cause: the rule reads only the input private-key of
+#   actions/create-github-app-token.
+on: push
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ssh-key: ${{ secrets.DEPLOY_KEY }}
+          persist-credentials: false
+      - uses: webfactory/ssh-agent@a6f90b1f127823b31d4d4a8d96047790581349bd # v0.9.1
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}

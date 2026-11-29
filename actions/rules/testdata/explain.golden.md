@@ -49929,6 +49929,59 @@
 
 ### undetected forms
 
+- key-file-run: a run step that writes a secret to a key file and reads the file, such as echo "\$KEY" > key.pem followed by openssl, ssh -i or a signer of a JWT: the rule reads only the input private-key of actions/create-github-app-token, and does not read what a run does with a secret
+  - finding kinds: private-key-in-secrets.app-token
+  - disposition: todo (needs: same-file)
+  - example: key-file-run.yml (workflow, undetected)
+    ```yaml
+    # situation: a run step writes the private key of a GitHub App from a secret
+    #   to key.pem and signs the JWT of the App with openssl.
+    # reason: a todo (the same file): the private key of the App, which does not
+    #   expire, sits in the secrets of the repository as in the true positive
+    #   app-token (app-token.yml).
+    # cause: the rule reads only the input private-key of
+    #   actions/create-github-app-token, and does not read what a run does with
+    #   a secret.
+    on: push
+    jobs:
+      release:
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        permissions: {}
+        steps:
+          - env:
+              KEY: ${{ secrets.APP_PRIVATE_KEY }}
+            run: |
+              echo "$KEY" > key.pem
+              printf '%s' "$HEADER.$PAYLOAD" | openssl dgst -sha256 -sign key.pem
+    ```
+- other-action-key: a secret in the private key input of another action, such as ssh-key of actions/checkout or ssh-private-key of webfactory/ssh-agent: the rule reads only the input private-key of actions/create-github-app-token
+  - finding kinds: private-key-in-secrets.app-token
+  - disposition: todo (needs: same-file)
+  - example: other-action-key.yml (workflow, undetected)
+    ```yaml
+    # situation: a job passes a secret to ssh-key of actions/checkout and to
+    #   ssh-private-key of webfactory/ssh-agent.
+    # reason: a todo (the same file): a private key that does not expire sits in
+    #   the secrets of the repository as in the true positive app-token
+    #   (app-token.yml).
+    # cause: the rule reads only the input private-key of
+    #   actions/create-github-app-token.
+    on: push
+    jobs:
+      release:
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        permissions: {}
+        steps:
+          - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+            with:
+              ssh-key: ${{ secrets.DEPLOY_KEY }}
+              persist-credentials: false
+          - uses: webfactory/ssh-agent@a6f90b1f127823b31d4d4a8d96047790581349bd # v0.9.1
+            with:
+              ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+    ```
 - remote-callee: a job or a step inside a reusable workflow of another repository (uses: owner/repo/.github/workflows/&lt;file>@&lt;ref>) whose content the fact workflow.definition does not give. For every rule: a run that does not ask the fact (a run without --online and without the answer in --facts). For a quality rule, also: a run where the linter asked the fact and got no answer (an answer of unknown: the GitHub API did not give the file), and a call deeper than the 3 levels of reusable workflows that the linter reads, for which the linter does not ask the fact. The rule reads a reusable workflow of another repository only from the answer of workflow.definition. For a rule that is not a quality rule (a rule with a threat), the last two forms are the inconclusive kind remote-callee-unknown, not this form
   - finding kinds: private-key-in-secrets.app-token
   - disposition: todo (needs: fact)

@@ -3,6 +3,8 @@ package rules
 import (
 	"slices"
 	"testing"
+
+	"github.com/gh-intel/sisakulint/actions/lint"
 )
 
 func TestPrivateKeyInSecrets(t *testing.T) {
@@ -38,5 +40,27 @@ jobs:
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("%v", got)
+	}
+}
+
+// TestPrivateKeyInSecretsUndetected holds the forms the rule declares it
+// misses to their examples: each form is declared with an example, and the
+// rule reports nothing on the example.
+func TestPrivateKeyInSecretsUndetected(t *testing.T) {
+	m := PrivateKeyInSecrets.(lint.ExampledQualityRule).ExampledQualityMeta()
+	forms := map[string][]lint.Example{}
+	for _, f := range m.UndetectedForms {
+		forms[f.ID.String()] = f.Examples
+	}
+	for _, id := range []string{"key-file-run", "other-action-key", "remote-callee"} {
+		exs := forms[id]
+		if len(exs) == 0 {
+			t.Errorf("%s: no example", id)
+		}
+		for _, ex := range exs {
+			if got := qualityKinds(t, PrivateKeyInSecretsID, ex.Text); len(got) != 0 {
+				t.Errorf("%s: %v", ex.Name, got)
+			}
+		}
 	}
 }

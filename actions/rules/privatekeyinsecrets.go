@@ -37,9 +37,12 @@ var privateKeyInSecretsMeta = lint.QualityMeta{
 		lint.MustCitation("https://github.com/actions/create-github-app-token#private-key"),
 		lint.MustCitation("https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/managing-private-keys-for-github-apps"),
 	},
-	Targets:         []lint.InputKind{lint.InputKindWorkflow},
-	UndetectedForms: withRemoteCallee(nil),
-	FindingKinds:    []lint.QualityFindingKind{{FindingText: textPrivateKeyInSecretsAppToken}},
+	Targets: []lint.InputKind{lint.InputKindWorkflow},
+	UndetectedForms: withRemoteCallee([]lint.UndetectedForm{
+		{ID: lint.MustUndetectedFormID("key-file-run"), Text: "a run step that writes a secret to a key file and reads the file, such as echo \"$KEY\" > key.pem followed by openssl, ssh -i or a signer of a JWT: the rule reads only the input private-key of actions/create-github-app-token, and does not read what a run does with a secret", Disposition: lint.Todo(lint.NeedSameFile)},
+		{ID: lint.MustUndetectedFormID("other-action-key"), Text: "a secret in the private key input of another action, such as ssh-key of actions/checkout or ssh-private-key of webfactory/ssh-agent: the rule reads only the input private-key of actions/create-github-app-token", Disposition: lint.Todo(lint.NeedSameFile)},
+	}),
+	FindingKinds: []lint.QualityFindingKind{{FindingText: textPrivateKeyInSecretsAppToken}},
 	// Keeping the key in secrets is how the action's README shows it, and
 	// a key management service is a choice of operation: the rule runs for
 	// those whose policy asks for one.
