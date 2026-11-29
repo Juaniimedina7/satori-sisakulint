@@ -23,6 +23,18 @@ func EventOnly(p PlacedIf, e analysis.EventActivity) expr.Truth {
 	return p.truth(eventOf(e), eventLookup(e), nil)
 }
 
+// EventOnlyWith is EventOnly with the values of values first: a reader
+// gives the values of other paths (the matrix of a job, for one).
+func EventOnlyWith(p PlacedIf, e analysis.EventActivity, values func([]expr.PathElem) (expr.Value, bool)) expr.Truth {
+	base := eventLookup(e)
+	return p.truth(eventOf(e), func(path []expr.PathElem) (expr.Value, bool) {
+		if v, ok := values(path); ok {
+			return v, true
+		}
+		return base(path)
+	}, nil)
+}
+
 // EventNameOnly is what p is on a run of the event e, of github.event_name
 // alone: EventOnly for an event read without its activity type (not known
 // on a run of a called workflow, eventNameOf). An if of
@@ -231,4 +243,21 @@ func below(ctx string, p []expr.PathElem) (string, bool) {
 		names = append(names, strings.ToLower(e.Name))
 	}
 	return strings.Join(names, "."), true
+}
+
+// branchPullRequestRows are the head of a run of a pull request event for
+// a pull request from a branch of the repository, in a repository that is
+// not a fork: the head is the repository itself, which is no fork.
+var branchPullRequestRows = slices.Concat(repositoryRows, baseHeadRows, []row{{"event.pull_request.head.repo.fork", expr.Bool(false)}})
+
+// BranchPullRequestFalse is whether p is false in every run of e, an
+// event whose payload has pull_request (hasPullRequest), for a pull
+// request from a branch of the repository, in a repository that is not a
+// fork: p lets in only the runs for a pull request from a fork. False for
+// any other event.
+func BranchPullRequestFalse(p PlacedIf, e analysis.EventActivity) bool {
+	if !hasPullRequest(e.Name()) {
+		return false
+	}
+	return p.truth(eventOf(e), lookupRows(e, branchPullRequestRows), nil) == expr.TruthFalse
 }

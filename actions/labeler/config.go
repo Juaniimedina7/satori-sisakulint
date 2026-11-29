@@ -3,6 +3,7 @@ package labeler
 import (
 	"errors"
 	"fmt"
+	"math"
 	"regexp"
 	"slices"
 	"strconv"
@@ -544,7 +545,12 @@ func (l *configLimits) read(k string, v value) error {
 func nonNegative(v value, k string) (int, error) {
 	switch v.kind {
 	case kindNumber:
-		if n, ok := number(v.text); ok && n >= 0 && n == float64(int(n)) {
+		if n, ok := number(v.text); ok && n >= 0 && n == math.Trunc(n) {
+			// labeler has no upper bound; a limit above math.MaxInt
+			// answers every count of files as math.MaxInt does.
+			if n >= float64(math.MaxInt) {
+				return math.MaxInt, nil
+			}
 			return int(n), nil
 		}
 	case kindString:

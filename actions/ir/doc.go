@@ -23,7 +23,7 @@
 // The summary types, and the types of the values their fields hold, are
 // those of summaries.json; summary_gen.go is made from it and views.json
 // by go generate (internal/irgen). Each type is made in the file of what
-// it summarizes (Uses in uses.go, CheckoutSite in checkout.go with its
+// it summarizes (Uses and UnreadCallee in uses.go, CheckoutSite in checkout.go with its
 // fixes in checkoutfix.go, Sink in sink.go, AgentStep in agent.go,
 // CompositeCall in composite.go; the summaries of the quality rules in
 // quality.go, but ExpressionMistake in expression.go and
@@ -40,7 +40,7 @@
 // steps of the composite actions of other repositories the same way;
 // place.go makes the handles of a summary in the file of an input or of
 // such an action. skipped.go finds the job a summary is in, and whether
-// GitHub skips that job in every run (job.AlwaysSkipped), for the field
+// GitHub skips that job in every run (job.Reach), for the field
 // always-skipped of the summaries. NewRemote is the IR of a remote called workflow (a
 // reusable workflow of another repository, read for a chain of calls from
 // a job of an input): its handles are in the value of workflow.definition,

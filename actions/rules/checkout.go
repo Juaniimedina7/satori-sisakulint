@@ -208,7 +208,7 @@ func checkoutActors(via string, gains []lint.Gain) []lint.Actor {
 var checkoutLimits = []lint.UndetectedForm{
 	outsideCallerLimit,
 	{ID: lint.MustUndetectedFormID("git-in-run"), Text: "the code of a pull request fetched by git or gh in a run (git fetch origin pull/<n>/head, gh pr checkout), not by actions/checkout", Disposition: lint.Todo(lint.NeedSameFile)},
-	{ID: lint.MustUndetectedFormID("artifact"), Text: "the code of a pull request brought by the artifact of a run it drives: artifact-poisoning reports it", Disposition: lint.OtherRule(ArtifactPoisoningID)},
+	{ID: lint.MustUndetectedFormID("artifact"), Text: "the code of a pull request brought by the artifact of a run it drives: artifact-poisoning reports it when actions/download-artifact fetches it; a command of a run that fetches it (gh run download) stays undetected, as artifact-poisoning declares under run-command", Disposition: lint.OtherRule(ArtifactPoisoningID, lint.MustFindingKindID("artifact-poisoning.executed"))},
 	{ID: lint.MustUndetectedFormID("cache"), Text: "the code of a pull request brought by a cache that another run or job wrote", Disposition: lint.Todo(lint.NeedSameFile)},
 	{ID: lint.MustUndetectedFormID("remote-action"), Text: "a checkout in an action of another repository: the rule does not read the action", Disposition: lint.Todo(lint.NeedFact)},
 	{ID: lint.MustUndetectedFormID("literal-ref"), Text: "a ref written out, such as a branch's name of the repository", Disposition: lint.NoAddedGain()},

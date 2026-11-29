@@ -222,7 +222,7 @@ func RunWithBarriers(ctx context.Context, in Inputs, reg *Registry, r facts.Reso
 	in = withCallDiagnostics(in)
 	st := &runState{}
 	rec := facts.NewRecorder(r)
-	rep := Report{Inputs: in.List, Complete: in.Complete, Excluded: in.Excluded, Reported: in.Reported, SkippedRules: reg.Skipped(), unreadCalls: unreadCallsOf(in)}
+	rep := Report{Inputs: in.List, Complete: in.Complete, Excluded: in.Excluded, Reported: in.Reported, SkippedRules: reg.Skipped(), unreadCalls: unreadCallsOf(in), onCallPaths: onCallPathsOf(in)}
 	for _, rule := range reg.rules {
 		m := rule.Meta()
 		if reg.IsQuality(m.ID) {
@@ -254,7 +254,9 @@ func RunWithBarriers(ctx context.Context, in Inputs, reg *Registry, r facts.Reso
 		st.fail(RuleID{}, facts.InputPath{}, "the run was canceled (%v): %d checks were not run", ctx.Err(), skipped)
 	}
 	st.finished = true
+	addCallPaths(&rep, in, callers().Graph())
 	sortPlaces(&rep)
+	rep.UnreadUses = unreadUsesOf(in, rec)
 	rep.Facts = rec.Entries()
 	rep.Errors = st.errors
 	return rep
@@ -382,6 +384,37 @@ func unreadCallsOf(in Inputs) map[facts.InputPath][]facts.InputPath {
 			}
 			next = append(next, callees[n]...)
 		}
+	}
+	return out
+}
+
+// onCallPathsOf are, by input, the inputs on a call path to it: the
+// workflows and actions of in that call it by uses: ./… and $/…, directly
+// or through inputs they call (calls.Graph), each once, in order.
+func onCallPathsOf(in Inputs) map[facts.InputPath][]facts.InputPath {
+	var fs []calls.File
+	for _, x := range in.List {
+		if x.Tree != nil {
+			fs = append(fs, calls.File{Name: x.Name, Tree: x.Tree, Workflow: x.Workflow, Action: x.ActionMetadata})
+		}
+	}
+	g := calls.New(fs, in.Complete, false, in.Repo)
+	out := map[facts.InputPath][]facts.InputPath{}
+	for _, f := range fs {
+		seen := map[facts.InputPath]bool{f.Name: true}
+		next := []facts.InputPath{f.Name}
+		for len(next) > 0 {
+			n := next[0]
+			next = next[1:]
+			for _, c := range g.CallsOf(calls.InputNode(n)) {
+				if caller, ok := c.Caller.Input(); ok && !seen[caller] {
+					seen[caller] = true
+					out[f.Name] = append(out[f.Name], caller)
+					next = append(next, caller)
+				}
+			}
+		}
+		slices.SortFunc(out[f.Name], facts.CompareInputPaths)
 	}
 	return out
 }
@@ -1057,4 +1090,67 @@ func sortPlaces(rep *Report) {
 	slices.SortFunc(rep.QualityFindings, func(a, b QualityFinding) int {
 		return compareFindings(a.FindingDraft, b.FindingDraft, a.Fingerprint, b.Fingerprint)
 	})
+}
+
+// Refuted is whether the answers of c.Resolver make cond false: a rule
+// asks it to leave out a place whose consequence needs cond, as a finding
+// with cond as its Condition would be left out. An unknown answer does not
+// refute.
+func (c *RuleContext) Refuted(ctx context.Context, cond Condition) bool {
+	return Eval(cond, func(q facts.Query) facts.RawAnswer { return c.Resolver.Resolve(ctx, q) },
+		func(facts.InputPath) LookupState { return LookupUnknown }) == expr.TruthFalse
+}
+
+// addCallPaths fills the CallPaths of the findings of rep from g, the
+// calls among in: the place of each call, then the place of the finding.
+func addCallPaths(rep *Report, in Inputs, g *calls.Graph) {
+	byNode := map[calls.Node][][]Related{}
+	for i := range rep.Findings {
+		f := &rep.Findings[i]
+		name := f.Location.File.Input
+		if name.IsZero() {
+			continue // in the file of a fact
+		}
+		n := calls.InputNode(name)
+		ps, ok := byNode[n]
+		if !ok {
+			ps = callPathsOf(in, g, n)
+			byNode[n] = ps
+		}
+		f.CallPaths = nil
+		for _, p := range ps {
+			f.CallPaths = append(f.CallPaths, append(slices.Clone(p), Related{Location: f.Location, Note: "the place of the finding"}))
+		}
+	}
+}
+
+// callPathsOf are the places of the calls of each call path of n in g,
+// without the place of the finding.
+func callPathsOf(in Inputs, g *calls.Graph, n calls.Node) [][]Related {
+	cps, _ := g.CallPaths(n)
+	var out [][]Related
+	for _, cp := range cps {
+		var p []Related
+		for i, c := range cp {
+			name, _ := c.Caller.Input()
+			x, st := in.Lookup(name)
+			if st != LookupFound || x.Tree == nil {
+				p = nil
+				break
+			}
+			called := n
+			if i+1 < len(cp) {
+				called = cp[i+1].Caller
+			}
+			if c.Step != nil {
+				p = append(p, Related{Location: At(x, c.Step.Base), Note: "the step that runs " + called.String()})
+			} else {
+				p = append(p, Related{Location: At(x, c.Job.Base), Note: "the job that calls " + called.String()})
+			}
+		}
+		if p != nil {
+			out = append(out, p)
+		}
+	}
+	return out
 }

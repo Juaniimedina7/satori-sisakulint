@@ -63,13 +63,28 @@ func (secretExfiltration) Check(_ context.Context, c *lint.RuleContext, v ir.Sec
 					Location:  c.At(sec.At),
 					Anchor:    fmt.Sprintf("%s#%d", key, seen[key]),
 					Related:   []lint.Related{{Location: c.At(r.At), Note: "the request goes to " + dest.String() + " here"}},
-					Condition: factCond(facts.RequestDestinationTrusted{Secret: name, Destination: dest}, false),
+					Condition: exfiltrationCondition(c, s, x.secret, name, dest),
 					Args:      SecretExfiltrationUntrustedDestination{Command: r.Command, Secret: name.String(), Destination: dest.String()},
 				})
 			}
 		}
 	}
 	return nil
+}
+
+// exfiltrationCondition is the condition of the finding of the secret sec
+// of the name name that a request of the sink s sends to dest: the
+// destination is not trusted with it, and, in a job that runs only for a
+// pull request from a fork (ForkPullRequestOnly), the repository sends its
+// secrets to such runs (repo.fork-pr-secrets). The token of the job is
+// given to those runs whatever the fact says.
+func exfiltrationCondition(c *lint.RuleContext, s ir.SecretExfiltrationOfSink, sec ir.CarriedSecret, name facts.SecretName, dest facts.RequestDestination) *lint.Condition {
+	trusted := factCond(facts.RequestDestinationTrusted{Secret: name, Destination: dest}, false)
+	if !s.ForkPullRequestOnly() || secretName(sec) == "GITHUB_TOKEN" {
+		return trusted
+	}
+	all := lint.All(*trusted, *factCond(facts.RepoForkPRSecrets{Repo: c.Repo()}, true))
+	return &all
 }
 
 // attackerDestination is whether an attacker's value may decide the host
@@ -190,7 +205,7 @@ var secretExfiltrationMeta = lint.Meta{
 			FindingText:     textSecretExfiltrationUntrustedDestination,
 			Attackers:       []lint.Attacker{lint.AttackerDestinationHolder},
 			Preconditions:   []lint.PreconditionID{requestCarries, githubHoldsSecrets},
-			FactKinds:       []facts.Kind{facts.KindRequestDestinationTrusted},
+			FactKinds:       []facts.Kind{facts.KindRequestDestinationTrusted, facts.KindRepoForkPRSecrets},
 			CVSS:            exfiltrationBase,
 			ExploitMaturity: metric(lint.ExploitMaturityUnreported, "no report was found of a secret a workflow sent to a destination that its holder misused (searched 2026-10-19: the 43 findings of the upstream rule on 4,974 workflows of public repositories, none of which looked like a theft, and the issues and pull requests of sisakulint that ported the rule)"),
 		},
@@ -222,8 +237,8 @@ var secretExfiltrationMeta = lint.Meta{
 	UndetectedForms: withRemoteCallee([]lint.UndetectedForm{
 		splitEnvNameLimit,
 		secretInputLimit,
-		{ID: lint.MustUndetectedFormID("attacker-destination"), Text: "a request whose host an attacker's value may decide, or whose control is not analyzed", Disposition: lint.OtherRule(RequestForgeryID)},
-		{ID: lint.MustUndetectedFormID("whole-secrets"), Text: "the whole secrets context in a request (toJSON(secrets)): the fact names one secret", Disposition: lint.OtherRule(SecretExposureID)},
+		{ID: lint.MustUndetectedFormID("attacker-destination"), Text: "a request whose host an attacker's value may decide, or whose control is not analyzed", Disposition: lint.OtherRule(RequestForgeryID, lint.MustFindingKindID("request-forgery.credential-host"))},
+		{ID: lint.MustUndetectedFormID("whole-secrets"), Text: "the whole secrets context in a request (toJSON(secrets)): the fact names one secret", Disposition: lint.OtherRule(SecretExposureID, lint.MustFindingKindID("secret-exposure.all-secrets"))},
 		{ID: lint.MustUndetectedFormID("other-command"), Text: "a request sent by a command other than curl, wget and gh api: httpie, nc, dig, a script of python or node", Disposition: lint.Todo(lint.NeedSameFile)},
 		{ID: lint.MustUndetectedFormID("action-request"), Text: "a secret an action sends where its with or its code says, such as an upload of a coverage report", Disposition: lint.Todo(lint.NeedFact)},
 		{ID: lint.MustUndetectedFormID("file"), Text: "a secret that reaches the request through a file", Disposition: lint.Todo(lint.NeedSameFile)},
@@ -236,11 +251,13 @@ var secretExfiltrationMeta = lint.Meta{
 		recursiveUnsetLocalLimit,
 		unsetCallerLocalLimit,
 		severalDestinationsLimit,
+		destinationValueLimit,
+		severalDestinationVariablesLimit,
 	}),
 	FalsePositiveForms: []lint.FalsePositiveForm{
 		branchNotRun(kindSecretExfiltrationUntrustedDestination),
 		{ID: lint.MustFalsePositiveFormID("trusted-destination"), Text: "a destination that is the service the secret is for, such as an API key sent to the API that issued the key", FindingKinds: []lint.FindingKindID{kindSecretExfiltrationUntrustedDestination}, FactKinds: []facts.Kind{facts.KindRequestDestinationTrusted}},
-		{ID: lint.MustFalsePositiveFormID("fork-pull-request"), Text: "a job that runs only for a pull request from a fork (pull_request, pull_request_review or pull_request_review_comment, with an if such as github.event.pull_request.head.repo.fork == true or github.event.pull_request.head.repo.full_name != github.repository), in a base repository that is not a fork: the workflow run for a pull request from a fork has no secret except GITHUB_TOKEN, unless the settings of a private repository send secrets to such workflow runs (the fact repo.fork-pr-secrets), so a request that the job sends to a host (with curl, wget or gh api) carries an empty value in the place of a secret other than GITHUB_TOKEN; the rule does not distinguish a workflow run for a pull request from a fork from a workflow run for a pull request from a branch of the repository", FindingKinds: []lint.FindingKindID{kindSecretExfiltrationUntrustedDestination}, Disposition: lint.Todo(lint.NeedSameFile, lint.NeedFact)},
+		{ID: lint.MustFalsePositiveFormID("fork-pull-request"), Text: "a job that runs only for a pull request from a fork (pull_request, pull_request_review or pull_request_review_comment, with an if such as github.event.pull_request.head.repo.fork == true or github.event.pull_request.head.repo.full_name != github.repository), in a base repository that is not a fork: the workflow run for a pull request from a fork has no secret except GITHUB_TOKEN, unless the settings of a private repository send secrets to such workflow runs (the fact repo.fork-pr-secrets), so a request that the job sends to a host (with curl, wget or gh api) carries an empty value in the place of a secret other than GITHUB_TOKEN; the rule assumes that the settings send the secrets until a file of facts says otherwise", FindingKinds: []lint.FindingKindID{kindSecretExfiltrationUntrustedDestination}, FactKinds: []facts.Kind{facts.KindRepoForkPRSecrets}},
 		{ID: lint.MustFalsePositiveFormID("job-listener"), Text: "a destination on the runner itself or in the job's network that only the job listens on, such as a server the job starts, on a runner that is not known to be GitHub's", FindingKinds: []lint.FindingKindID{kindSecretExfiltrationUntrustedDestination}, FactKinds: []facts.Kind{facts.KindRequestDestinationTrusted}},
 	},
 }

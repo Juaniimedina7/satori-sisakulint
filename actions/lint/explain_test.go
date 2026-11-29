@@ -188,7 +188,7 @@ func TestExplainFields(t *testing.T) {
 	k.Incidents = []IncidentID{incidentI}
 	m.UndetectedForms = []UndetectedForm{
 		{ID: MustUndetectedFormID("o"), Text: "not an attack*", Disposition: NoAddedGain(), Examples: []Example{withCause(exampleOf("o.yml"))}},
-		{ID: MustUndetectedFormID("r"), Text: "b reports it", Disposition: OtherRule(MustRuleID("b-rule")), Examples: []Example{withCause(exampleOf("r.yml"))}},
+		{ID: MustUndetectedFormID("r"), Text: "b reports it", Disposition: OtherRule(MustRuleID("b-rule"), MustFindingKindID("b-rule.k")), Examples: []Example{withCause(exampleOf("r.yml"))}},
 		{ID: MustUndetectedFormID("l"), Text: "the run decides", Disposition: Limitation(DeciderRunTime), Examples: []Example{withCause(exampleOf("l.yml"))}},
 	}
 	m.InconclusiveKinds = []InconclusiveKind{{ID: MustInconclusiveKindID("g"), Text: "a place", Disposition: Todo(NeedFact, NeedSameFile), Examples: []Example{exampleOf("g.yml")}}}

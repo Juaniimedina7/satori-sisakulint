@@ -28,6 +28,10 @@ var (
 	PinSHAID    = lint.MustFixKindID("pin-sha")
 )
 
+// localCalleeUnread is the inconclusive kind of a uses by a ./ path whose
+// file is not among the files the run read.
+var localCalleeUnread = lint.MustInconclusiveKindID("local-callee-unread")
+
 type commitSHA struct{}
 
 var (
@@ -56,6 +60,14 @@ func (commitSHA) Check(ctx context.Context, c *lint.RuleContext, v ir.CommitSHAR
 		case !fullSHA.MatchString(u.Ref()):
 			c.Report(finding(ctx, c, u))
 		}
+	}
+	// a ./ callee that the run did not read: its uses are not checked
+	for _, u := range v.UnreadCallees() {
+		if u.AlwaysSkipped() {
+			continue // GitHub skips its job in every run
+		}
+		c.Inconclusive(lint.InconclusiveDraft{KindID: localCalleeUnread, Location: c.At(u.At()),
+			Note: "the local callee " + u.Path() + " was not among the read files, so the uses references inside it were not checked; add the file to the inputs"})
 	}
 	// a uses pinned to a full SHA whose action's file in the archive the
 	// runner downloads is unlike its blob (export-subst, action.definition):
@@ -238,12 +250,13 @@ var commitSHAMeta = lint.Meta{
 	Targets:   []lint.InputKind{lint.InputKindWorkflow, lint.InputKindActionMetadata},
 	UndetectedForms: withRemoteCallee(append([]lint.UndetectedForm{
 		{ID: lint.MustUndetectedFormID("export-subst"), Text: "a uses pinned to a full SHA of an action of another repository whose repository gives the metadata file of the action the attribute export-subst: the archive the runner downloads can put the name of a tag created after the commit into a step, so the action that runs can change after the pin; the rule does not find the attribute in a run with no answer of action.definition for the action (a run without --online and without the answer in --facts)", Disposition: lint.Todo(lint.NeedFact)},
-		{ID: lint.MustUndetectedFormID("docker"), Text: "a uses of a Docker image (docker://): unpinned-images reports it when no digest pins it", Disposition: lint.OtherRule(UnpinnedImagesID)},
+		{ID: lint.MustUndetectedFormID("docker"), Text: "a uses of a Docker image (docker://): unpinned-images reports it when no digest pins it", Disposition: lint.OtherRule(UnpinnedImagesID, lint.MustFindingKindID("unpinned-images.mutable"))},
 		{ID: lint.MustUndetectedFormID("outside-actions-directory"), Text: "a uses whose path goes with .. above the directory where the runner puts the actions of the job (_actions): what the path names is decided when the job runs: on a GitHub-hosted runner the workspace is empty when the runner reads the actions, so a path into the workspace makes the job fail before the steps run (seen on 2026-10-21), and on a self-hosted runner the path may name files that an earlier job left (not seen)", Disposition: lint.Limitation(lint.DeciderRunTime)},
 		{ID: lint.MustUndetectedFormID("self-outside"), Text: "a $/ uses (an action in the repository of the workflow, at the commit that runs) whose path goes with .. above the root of the repository into the directory of another action", Disposition: lint.Todo(lint.NeedSameFile)},
 		remoteCompositeStepsLimit(commitSHAInStepText, ""),
 	}, checkedOutLocalLimits(commitSHAInStepText)...)),
 	InconclusiveKinds: withRemoteCalleeUnknown([]lint.InconclusiveKind{
+		{ID: localCalleeUnread, Text: "a uses by a ./ path, of a job (a reusable workflow) or of a step of a workflow (a composite action), whose file (the workflow, or the action.yml or action.yaml of the directory) is not among the files the run read: the uses references inside the local callee are not checked; adding the file to the inputs resolves it", Disposition: lint.Todo(lint.NeedRepoFile)},
 		{ID: archiveSubstituted, Text: "a uses pinned to a full SHA of an action of another repository whose action.yml (or action.yaml) in the archive the runner downloads is unlike its blob (export-subst): placeholders such as %d and %(describe) take the names of refs created after the commit, so the action that runs can change after the pin; a file whose placeholders are only %H does not change, and the rule does not distinguish a file with placeholders of refs from a file whose placeholders are only %H", Disposition: lint.Limitation(lint.DeciderRunTime)},
 	}),
 	FixKinds: []lint.FixKind{{

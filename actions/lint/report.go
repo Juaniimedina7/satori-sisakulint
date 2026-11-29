@@ -44,8 +44,13 @@ type Report struct {
 	QualityRules    []RuleID
 	QualityFindings []QualityFinding
 	Facts           []facts.Entry // what the rules asked, and the answers
-	Errors          []RunError
-	Fix             *FixResult // nil unless the fixes were applied; Run leaves it nil
+	// UnreadUses are the uses of the inputs whose reusable workflow or
+	// action of another repository the run did not ask of its definition,
+	// in the order of the inputs and the places in them. They are no
+	// findings and set no bit of the exit code.
+	UnreadUses []UnreadUses
+	Errors     []RunError
+	Fix        *FixResult // nil unless the fixes were applied; Run leaves it nil
 	// Remote is what a run read of a repository of GitHub (--remote of the
 	// CLI); nil for files on disk. Run leaves it nil.
 	Remote *RemoteRevision
@@ -54,6 +59,7 @@ type Report struct {
 	AddedAttackers []AddedAttacker
 
 	unreadCalls map[facts.InputPath][]facts.InputPath // the inputs not read or not valid that an input calls, by caller (Run)
+	onCallPaths map[facts.InputPath][]facts.InputPath // the inputs on a call path to an input, by the input called (Run)
 	// outside are the places of the counted inputs that Narrow left out of
 	// the arrays: Classify and Unreported count them.
 	outside outsidePlaces
@@ -138,17 +144,20 @@ func (r Report) reportedNames() []facts.InputPath {
 // Narrow is r with only the places of its reported inputs
 // (Report.Reported): a finding or a quality finding whose location,
 // evidence or related place is in one of them, whatever the certainty of
-// the finding. The evidence counts because a finding may be where a
-// value is used, in an input not reported, and come of a reported input,
-// where the value is given (a caller's with). A place in a file of a fact
+// the finding, or that is on a call path to its location (a caller
+// workflow, or a local composite action or reusable workflow between the
+// caller and the location). The evidence counts because a finding may be
+// where a value is used, in an input not reported, and come of a reported
+// input, where the value is given (a caller's with); a call path, because
+// the caller decides how the called file runs. A place in a file of a fact
 // is in no input. Nil Reported keeps every place.
 func (r Report) Narrow() Report {
 	out := r.narrowTo(r.Reported)
 	if r.Counted == nil || r.Reported == nil {
 		return out
 	}
-	reported := placeTest(r.Reported)
-	counted := placeTest(r.Counted)
+	reported := r.placeTest(r.Reported)
+	counted := r.placeTest(r.Counted)
 	out.outside = outsidePlaces{slices.Clone(r.outside.findings), slices.Clone(r.outside.quality)}
 	for _, f := range r.Findings {
 		if !reported(f.FindingDraft) && counted(f.FindingDraft) {
@@ -165,14 +174,18 @@ func (r Report) Narrow() Report {
 
 // In is whether f is of the inputs names: its location, a place of its
 // evidence or a related place is in one of them.
-func (f FindingDraft) In(names []facts.InputPath) bool { return placeTest(names)(f) }
+func (f FindingDraft) In(names []facts.InputPath) bool { return Report{}.placeTest(names)(f) }
 
-// placeTest is whether a finding is of the inputs names (its location,
-// evidence or related place).
-func placeTest(names []facts.InputPath) func(FindingDraft) bool {
+// placeTest is whether a finding of r is of the inputs names: its
+// location, evidence or related place is in one of them, or one of them is
+// on a call path to its location (Report.onCallPaths).
+func (r Report) placeTest(names []facts.InputPath) func(FindingDraft) bool {
 	in := func(l Location) bool { return !l.File.Input.IsZero() && slices.Contains(names, l.File.Input) }
+	onPath := func(l Location) bool {
+		return !l.File.Input.IsZero() && slices.ContainsFunc(r.onCallPaths[l.File.Input], func(n facts.InputPath) bool { return slices.Contains(names, n) })
+	}
 	return func(d FindingDraft) bool {
-		return in(d.Location) || slices.ContainsFunc(d.Evidence, func(x Related) bool { return in(x.Location) }) || slices.ContainsFunc(d.Related, func(x Related) bool { return in(x.Location) })
+		return in(d.Location) || onPath(d.Location) || slices.ContainsFunc(d.Evidence, func(x Related) bool { return in(x.Location) }) || slices.ContainsFunc(d.Related, func(x Related) bool { return in(x.Location) })
 	}
 }
 
@@ -182,7 +195,7 @@ func (r Report) narrowTo(names []facts.InputPath) Report {
 	if names == nil {
 		return r
 	}
-	touches := placeTest(names)
+	touches := r.placeTest(names)
 	var findings []Finding
 	for _, f := range r.Findings {
 		if touches(f.FindingDraft) {
@@ -195,7 +208,13 @@ func (r Report) narrowTo(names []facts.InputPath) Report {
 			quality = append(quality, f)
 		}
 	}
-	r.Findings, r.QualityFindings = findings, quality
+	var unread []UnreadUses
+	for _, u := range r.UnreadUses {
+		if slices.Contains(names, u.Location.File.Input) {
+			unread = append(unread, u)
+		}
+	}
+	r.Findings, r.QualityFindings, r.UnreadUses = findings, quality, unread
 	return r
 }
 
@@ -314,6 +333,13 @@ type Finding struct {
 	// report in this form (RunAdded): the added attackers that alone give
 	// it, or all of them when only together
 	AddedAttackers []AddedAttacker
+	// CallPaths are the chains of calls by which the workflows of the run
+	// run the place of a finding in a composite action or a reusable
+	// workflow of the inputs (calls.Graph.CallPaths), one for each workflow
+	// that starts one: the job or the step of each uses, from the
+	// workflow's, then the place of the finding. None for a place no
+	// workflow of the run calls; the engine fills them for every finding.
+	CallPaths [][]Related
 	// KeyPath, SpanText and SpanLines are what an acceptance names the
 	// place of the finding by (Location.KeyPath and identityText); the
 	// engine fills them for every finding.
@@ -475,6 +501,7 @@ func (r Finding) MarshalJSON() ([]byte, error) {
 		Remedy      string          `json:"remedy"`
 		Related     []Related       `json:"related"`
 		Evidence    []Related       `json:"evidence"`
+		CallPaths   [][]Related     `json:"call_paths"`
 		Condition   *Condition      `json:"condition,omitempty"`
 		Fix         *fixJSON        `json:"fix,omitempty"`
 		NoFix       *noFixJSON      `json:"no_fix,omitempty"`
@@ -486,7 +513,7 @@ func (r Finding) MarshalJSON() ([]byte, error) {
 		Added       []AddedAttacker `json:"added_attackers,omitempty"`
 	}{
 		Rule: r.Rule, Severity: r.Severity, Certainty: r.Certainty, At: r.Location, Args: r.Args, Detected: r.Detected(), Impact: r.Consequence, Remedy: r.Remedy,
-		Related: nonNil(r.Related), Evidence: nonNil(r.Evidence), Condition: r.Condition,
+		Related: nonNil(r.Related), Evidence: nonNil(r.Evidence), CallPaths: nonNil(r.CallPaths), Condition: r.Condition,
 		KeyPath: r.KeyPath, SpanText: r.SpanText, SpanLines: r.SpanLines,
 		Fingerprint: r.Fingerprint, Added: r.AddedAttackers,
 	}
@@ -582,12 +609,13 @@ func (r Report) MarshalJSON() ([]byte, error) {
 		QualityRules []RuleID          `json:"quality_rules"`
 		Quality      []QualityFinding  `json:"quality_findings"`
 		Facts        []facts.Entry     `json:"facts"`
+		UnreadUses   []UnreadUses      `json:"unread_uses"`
 		Errors       []errorJSON       `json:"errors"`
 		Remote       *RemoteRevision   `json:"remote_revision"`
 		Fix          *fixResultJSON    `json:"fix,omitempty"`
 		Added        []AddedAttacker   `json:"added_attackers,omitempty"`
 	}{Added: r.AddedAttackers, Remote: r.Remote, Schema: ReportSchema, Inputs: []inputJSON{}, Complete: r.Complete, Excluded: nonNil(r.Excluded), Reported: r.reportedNames(), Rules: []ruleJSON{}, Skipped: nonNil(r.SkippedRules),
-		Findings: nonNil(r.Findings), QualityRules: nonNil(r.QualityRules), Quality: nonNil(r.QualityFindings), Facts: nonNil(r.Facts), Errors: []errorJSON{}}
+		Findings: nonNil(r.Findings), QualityRules: nonNil(r.QualityRules), Quality: nonNil(r.QualityFindings), Facts: nonNil(r.Facts), UnreadUses: nonNil(r.UnreadUses), Errors: []errorJSON{}}
 	for _, i := range r.Inputs {
 		ij := inputJSON{Name: i.Name, Kind: i.InputKind, State: i.State.String(), Reason: i.Reason, Diagnostics: []diagJSON{}}
 		for _, d := range i.Diagnostics {
@@ -619,6 +647,19 @@ func (r Report) MarshalJSON() ([]byte, error) {
 		out.Fix = &fixResultJSON{Safety: f.Safety, Written: nonNil(f.Written), Error: f.Error, UncheckedRules: ids}
 	}
 	return marshal(out)
+}
+
+func (u UnreadUses) MarshalJSON() ([]byte, error) {
+	q, err := facts.EncodeQuery(u.Query)
+	if err != nil {
+		return nil, err
+	}
+	return marshal(struct {
+		At     Location        `json:"location"`
+		Uses   string          `json:"uses"`
+		Query  json.RawMessage `json:"query"`
+		Reason string          `json:"reason"`
+	}{u.Location, u.Uses, q, u.Reason})
 }
 
 type fixResultJSON struct {

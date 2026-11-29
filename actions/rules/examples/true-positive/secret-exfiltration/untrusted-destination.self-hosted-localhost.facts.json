@@ -3,6 +3,5 @@
 {"query":{"kind":"repo.default-token-write"},"state":"found","value":true},
 {"query":{"kind":"repo.public"},"state":"found","value":true},
 {"query":{"kind":"repo.runner-label-trusted","runner_label":"linux"},"state":"unknown","reason":"the example does not answer it"},
-{"query":{"kind":"repo.runner-label-trusted","runner_label":"self-hosted"},"state":"unknown","reason":"the example does not answer it"},
 {"query":{"kind":"request.destination-trusted","secret":"API_KEY","destination":"localhost"},"state":"unknown","reason":"the example does not answer it"}
 ]}

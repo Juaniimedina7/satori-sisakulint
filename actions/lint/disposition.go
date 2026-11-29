@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // Need is what would be added to decide a form or a kind of place a rule
@@ -23,6 +24,7 @@ type Decider uint8
 type Disposition struct {
 	kind    dispositionKind
 	rule    RuleID
+	kinds   []FindingKindID
 	needs   []Need
 	decider Decider
 }
@@ -49,8 +51,11 @@ const (
 func NoAddedGain() Disposition { return Disposition{kind: dispositionNoAddedGain} }
 
 // OtherRule is a Disposition: the rule id reports the same form, as a form
-// of the threat of the rule id.
-func OtherRule(id RuleID) Disposition { return Disposition{kind: dispositionOtherRule, rule: id} }
+// of the threat of the rule id, with a finding of k or of one of more (the
+// kinds of id a check of the form's example takes, CheckExamples).
+func OtherRule(id RuleID, k FindingKindID, more ...FindingKindID) Disposition {
+	return Disposition{kind: dispositionOtherRule, rule: id, kinds: append([]FindingKindID{k}, more...)}
+}
 
 // Limitation is a Disposition: nothing that can be added is expected to decide it
 // now; by decides it.
@@ -68,6 +73,10 @@ func (c Disposition) IsZero() bool { return c.kind == dispositionUnset }
 // OtherRule is the rule that reports what c is of, when c is of another
 // rule.
 func (c Disposition) OtherRule() (RuleID, bool) { return c.rule, c.kind == dispositionOtherRule }
+
+// OtherRuleKinds are the kinds of finding of the other rule that report
+// what c is of, when c is of another rule.
+func (c Disposition) OtherRuleKinds() []FindingKindID { return slices.Clone(c.kinds) }
 
 // check checks c for the rule self. A declaration that may only be a
 // limitation or a todo gives why as only (an inconclusive kind: it may be
@@ -87,6 +96,14 @@ func (c Disposition) check(self RuleID, only string) error {
 			}
 			if c.rule == self {
 				return errors.New("the Disposition names the rule itself")
+			}
+			for i, k := range c.kinds {
+				if rule, _, _ := strings.Cut(k.String(), "."); k.IsZero() || rule != c.rule.String() {
+					return fmt.Errorf("the kind %q of the Disposition is not a kind of %s", k, c.rule)
+				}
+				if slices.Contains(c.kinds[:i], k) {
+					return fmt.Errorf("the kind %s of the Disposition is given twice", k)
+				}
 			}
 		}
 	case dispositionLimitation:

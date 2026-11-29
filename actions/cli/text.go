@@ -294,12 +294,21 @@ func (p *printer) added(vs []lint.AddedAttacker, indent string) {
 	p.line("%s%s: %s", indent, label, strings.Join(names, ", "))
 }
 
-// places are the source of r, its evidence and its related places.
+// places are the source of r, its evidence and its related places, and
+// its call paths: the place of each call, from the workflow's, to the place
+// of r.
 func (p *printer) places(r lint.Finding) {
 	p.source(snippet(p.in, r.Location))
 	for _, e := range append(append([]lint.Related(nil), r.Evidence...), r.Related...) {
 		p.line("    %s  %s", p.loc(e.Location), clean(e.Note))
 		p.source(snippet(p.in, e.Location))
+	}
+	for _, cp := range r.CallPaths {
+		at := make([]string, len(cp))
+		for i, e := range cp {
+			at[i] = p.loc(e.Location)
+		}
+		p.line("    call path: %s", strings.Join(at, " → "))
 	}
 }
 
@@ -649,6 +658,7 @@ func (p *printer) worst(folds []fold, inconclusive []lint.Finding) {
 func (p *printer) summary(rep lint.Report, threshold lint.Severity) {
 	p.rules(rep)
 	p.notRun(rep)
+	p.unreadUses(rep)
 	var confirmed, conditional, below int
 	bySev := map[lint.Severity]int{}
 	decided := rep.FindingsWith(lint.CertaintyConfirmed, lint.CertaintyConditional)
@@ -726,6 +736,15 @@ func (p *printer) notRun(rep lint.Report) {
 		if _, ok := d.FactKinds(); ok && p.reg.NotRunByDefault(id) {
 			p.line("not run  %s: %s", id, d.Text())
 		}
+	}
+}
+
+// unreadUses is a line for each uses whose reusable workflow or action of
+// another repository the run did not ask of its definition
+// (lint.UnreadUses): no rule read what it runs, and the line sets no bit.
+func (p *printer) unreadUses(rep lint.Report) {
+	for _, u := range rep.UnreadUses {
+		p.line("not read  %s %s: %s: %s", p.loc(u.Location), clean(u.Uses), u.Query.Kind(), clean(u.Reason))
 	}
 }
 

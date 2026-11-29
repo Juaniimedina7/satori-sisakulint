@@ -13,6 +13,7 @@
 //
 //	node.go     Node (an input or a remote called workflow), RemoteCalled, CompareNodes
 //	graph.go    File, Call, Graph: the calls by the node called (CallsOf) and by the caller (CalledBy), Coverage, Dependents, AddRemote, Remotes
+//	paths.go    CallPaths, MaxCallPaths: the chains of calls from each workflow that starts one to a node
 //	check.go    Diagnostics: GitHub's checks of a job's call of a workflow among the inputs (workflow.CheckCall)
 //	resolve.go  the calls of an input, the path a uses names, whether a step's ./… is the input (Resolved), IsCheckout, CheckoutRef
 package calls

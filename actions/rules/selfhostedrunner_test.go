@@ -42,20 +42,22 @@ func TestSelfHostedRunner(t *testing.T) {
 	for _, c := range []struct {
 		name, runsOn, strategy string
 		labels, gaps           int
+		trust                  string // the condition on repo.runner-label-trusted, if any
 	}{
-		{"label", "self-hosted", "", 1, 0},
-		{"list", "[self-hosted, linux]", "", 1, 0},
-		{"hosted", "ubuntu-latest", "", 0, 0},
-		{"matrix", "${{ matrix.os }}", "    strategy:\n      matrix: {os: [ubuntu-latest, self-hosted]}\n", 1, 0},
-		{"matrix include", "${{ matrix.os }}", "    strategy:\n      matrix: {v: [1], include: [{os: self-hosted}]}\n", 1, 0},
-		{"input", "${{ inputs.runner }}", "", 0, 1},
-		{"group", "{group: big}", "", 0, 0},
-		{"upper", "SELF-HOSTED", "", 1, 0},
-		{"scalar spaces", "' self-hosted '", "", 1, 0},
-		{"list spaces", "[' self-hosted']", "", 0, 0},
-		{"list unmatched", "[self-hosted, ' x']", "", 0, 0},
-		{"mapping spaces", "{labels: [' self-hosted ']}", "", 1, 0},
-		{"matrix spaces", "${{ matrix.os }}", "    strategy:\n      matrix: {os: [' self-hosted']}\n", 0, 0},
+		{"label", "self-hosted", "", 1, 0, ""},
+		{"list", "[self-hosted, linux]", "", 1, 0, `{"query":{"kind":"repo.runner-label-trusted","runner_label":"linux"},"eq":false}`},
+		{"matrix repeated", "${{ fromJSON(format('[\"self-hosted\",\"{0}\"]', matrix.r)) }}", "    strategy:\n      matrix: {r: [a, b]}\n", 1, 0, `{"any":[{"query":{"kind":"repo.runner-label-trusted","runner_label":"a"},"eq":false},{"query":{"kind":"repo.runner-label-trusted","runner_label":"b"},"eq":false}]}`},
+		{"hosted", "ubuntu-latest", "", 0, 0, ""},
+		{"matrix", "${{ matrix.os }}", "    strategy:\n      matrix: {os: [ubuntu-latest, self-hosted]}\n", 1, 0, ""},
+		{"matrix include", "${{ matrix.os }}", "    strategy:\n      matrix: {v: [1], include: [{os: self-hosted}]}\n", 1, 0, ""},
+		{"input", "${{ inputs.runner }}", "", 0, 1, ""},
+		{"group", "{group: big}", "", 0, 0, ""},
+		{"upper", "SELF-HOSTED", "", 1, 0, ""},
+		{"scalar spaces", "' self-hosted '", "", 1, 0, ""},
+		{"list spaces", "[' self-hosted']", "", 0, 0, ""},
+		{"list unmatched", "[self-hosted, ' x']", "", 0, 0, ""},
+		{"mapping spaces", "{labels: [' self-hosted ']}", "", 1, 0, ""},
+		{"matrix spaces", "${{ matrix.os }}", "    strategy:\n      matrix: {os: [' self-hosted']}\n", 0, 0, ""},
 	} {
 		src := "on: push\njobs:\n  a:\n    runs-on: " + c.runsOn + "\n" + c.strategy + "    steps:\n      - run: echo\n"
 		rep, _, _ := checkRules(t, []lint.Rule{SelfHostedRunner}, wfFile(src), exposureFacts{})
@@ -64,6 +66,11 @@ func TestSelfHostedRunner(t *testing.T) {
 			continue
 		}
 		want := map[string]string{"self-hosted-runner.public": publicCond, "self-hosted-runner.private": forkPRCond}
+		if c.trust != "" {
+			for k, v := range want {
+				want[k] = `{"all":[` + v + `,` + c.trust + `]}`
+			}
+		}
 		n := map[string]int{}
 		for _, f := range rep.FindingsWith(lint.CertaintyConfirmed, lint.CertaintyConditional) {
 			k := f.Args.KindID().String()
@@ -162,6 +169,7 @@ func TestSelfHostedRunnerTrusted(t *testing.T) {
 		{"trusted case", "[self-hosted, linux, FAST]", "", []string{"fast"}, 0},
 		{"other trusted", "[self-hosted, linux, slow]", "", []string{"fast"}, 1},
 		{"self-hosted alone", "self-hosted", "", []string{"fast"}, 1},
+		{"self-hosted trusted", "[self-hosted, linux]", "", []string{"self-hosted"}, 1},
 		{"ternary", ternary, eco, nil, 1},
 		{"ternary trusted", ternary, eco, []string{"eco"}, 0},
 		{"ternary other", ternary, eco, []string{"fast"}, 1},
@@ -176,6 +184,55 @@ func TestSelfHostedRunnerTrusted(t *testing.T) {
 		}
 		if n != c.public || len(rep.FindingsWith(lint.CertaintyInconclusive)) != 0 {
 			t.Errorf("%s: %d confirmed public, want %d; %+v", c.name, n, c.public, rep.FindingsWith(lint.CertaintyInconclusive))
+		}
+	}
+}
+
+// TestSelfHostedRunnerExprReached: a runs-on the rule cannot read is
+// undecided only while a pull request from a fork may reach a runner of
+// the repository.
+func TestSelfHostedRunnerExprReached(t *testing.T) {
+	src := "on: push\njobs:\n  a:\n    runs-on: ${{ vars.RUNNER || 'pool' }}\n    steps:\n      - run: echo\n"
+	for _, c := range []struct {
+		name string
+		f    forkFacts
+		gaps int
+	}{
+		{"unknown", forkFacts{}, 1},
+		{"public", forkFacts{public: ptr(true)}, 1},
+		{"private, forks run", forkFacts{public: ptr(false), forking: ptr(true), run: ptr(true)}, 1},
+		{"private, forks do not run", forkFacts{public: ptr(false), run: ptr(false)}, 0},
+		{"private, no fork", forkFacts{public: ptr(false), forking: ptr(false)}, 0},
+	} {
+		rep, _, _ := checkRules(t, []lint.Rule{SelfHostedRunner}, wfFile(src), c.f)
+		if got := len(rep.FindingsWith(lint.CertaintyInconclusive)); got != c.gaps {
+			t.Errorf("%s: %d inconclusive, want %d", c.name, got, c.gaps)
+		}
+	}
+}
+
+// TestSelfHostedRunnerTrustUnknown: a finding that an answer true of
+// repo.runner-label-trusted for a label of the job would remove is
+// conditional while no source answers the fact; the label self-hosted
+// alone leaves it confirmed.
+func TestSelfHostedRunnerTrustUnknown(t *testing.T) {
+	for _, c := range []struct {
+		runsOn string
+		want   lint.Certainty
+	}{
+		{"self-hosted", lint.CertaintyConfirmed},
+		{"[self-hosted, linux]", lint.CertaintyConditional},
+	} {
+		src := "on: pull_request\njobs:\n  a:\n    runs-on: " + c.runsOn + "\n    steps:\n      - run: echo\n"
+		rep, _, _ := checkRules(t, []lint.Rule{SelfHostedRunner}, wfFile(src), forkFacts{public: ptr(true)})
+		var got []lint.Certainty
+		for _, f := range rep.FindingsWith(lint.CertaintyConfirmed, lint.CertaintyConditional) {
+			if f.Args.KindID().String() == "self-hosted-runner.public" {
+				got = append(got, f.Certainty)
+			}
+		}
+		if len(got) != 1 || got[0] != c.want {
+			t.Errorf("%s: %v, want %v", c.runsOn, got, c.want)
 		}
 	}
 }

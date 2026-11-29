@@ -1282,20 +1282,33 @@
         "parts": [
           {
             "id": 1,
-            "op": "leaf",
-            "text": "{\"query\":{\"kind\":\"repo.public\"},\"eq\":false}",
+            "op": "all",
+            "parts": [
+              {
+                "id": 2,
+                "op": "leaf",
+                "text": "{\"query\":{\"kind\":\"repo.public\"},\"eq\":false}",
+                "truth": "unknown"
+              },
+              {
+                "id": 3,
+                "op": "leaf",
+                "text": "{\"query\":{\"kind\":\"repo.allow-forking\"},\"eq\":true}",
+                "truth": "unknown"
+              },
+              {
+                "id": 4,
+                "op": "leaf",
+                "text": "{\"query\":{\"kind\":\"repo.fork-pr-run-workflows\"},\"eq\":true}",
+                "truth": "unknown"
+              }
+            ],
             "truth": "unknown"
           },
           {
-            "id": 2,
+            "id": 5,
             "op": "leaf",
-            "text": "{\"query\":{\"kind\":\"repo.allow-forking\"},\"eq\":true}",
-            "truth": "unknown"
-          },
-          {
-            "id": 3,
-            "op": "leaf",
-            "text": "{\"query\":{\"kind\":\"repo.fork-pr-run-workflows\"},\"eq\":true}",
+            "text": "{\"query\":{\"kind\":\"repo.runner-label-trusted\",\"runner_label\":\"linux\"},\"eq\":false}",
             "truth": "unknown"
           }
         ],
@@ -1329,8 +1342,21 @@
       "related": [],
       "condition": {
         "id": 0,
-        "op": "leaf",
-        "text": "{\"query\":{\"kind\":\"repo.public\"},\"eq\":true}",
+        "op": "all",
+        "parts": [
+          {
+            "id": 1,
+            "op": "leaf",
+            "text": "{\"query\":{\"kind\":\"repo.public\"},\"eq\":true}",
+            "truth": "unknown"
+          },
+          {
+            "id": 2,
+            "op": "leaf",
+            "text": "{\"query\":{\"kind\":\"repo.runner-label-trusted\",\"runner_label\":\"linux\"},\"eq\":false}",
+            "truth": "unknown"
+          }
+        ],
         "truth": "unknown"
       }
     },
@@ -5431,8 +5457,21 @@
       "related": [],
       "condition": {
         "id": 0,
-        "op": "leaf",
-        "text": "{\"query\":{\"kind\":\"repo.public\"},\"eq\":true}",
+        "op": "all",
+        "parts": [
+          {
+            "id": 1,
+            "op": "leaf",
+            "text": "{\"query\":{\"kind\":\"repo.public\"},\"eq\":true}",
+            "truth": "unknown"
+          },
+          {
+            "id": 2,
+            "op": "leaf",
+            "text": "{\"query\":{\"kind\":\"repo.runner-label-trusted\",\"runner_label\":\"linux\"},\"eq\":false}",
+            "truth": "unknown"
+          }
+        ],
         "truth": "unknown"
       }
     },
@@ -5467,20 +5506,33 @@
         "parts": [
           {
             "id": 1,
-            "op": "leaf",
-            "text": "{\"query\":{\"kind\":\"repo.public\"},\"eq\":false}",
+            "op": "all",
+            "parts": [
+              {
+                "id": 2,
+                "op": "leaf",
+                "text": "{\"query\":{\"kind\":\"repo.public\"},\"eq\":false}",
+                "truth": "unknown"
+              },
+              {
+                "id": 3,
+                "op": "leaf",
+                "text": "{\"query\":{\"kind\":\"repo.allow-forking\"},\"eq\":true}",
+                "truth": "unknown"
+              },
+              {
+                "id": 4,
+                "op": "leaf",
+                "text": "{\"query\":{\"kind\":\"repo.fork-pr-run-workflows\"},\"eq\":true}",
+                "truth": "unknown"
+              }
+            ],
             "truth": "unknown"
           },
           {
-            "id": 2,
+            "id": 5,
             "op": "leaf",
-            "text": "{\"query\":{\"kind\":\"repo.allow-forking\"},\"eq\":true}",
-            "truth": "unknown"
-          },
-          {
-            "id": 3,
-            "op": "leaf",
-            "text": "{\"query\":{\"kind\":\"repo.fork-pr-run-workflows\"},\"eq\":true}",
+            "text": "{\"query\":{\"kind\":\"repo.runner-label-trusted\",\"runner_label\":\"linux\"},\"eq\":false}",
             "truth": "unknown"
           }
         ],
@@ -8818,8 +8870,21 @@
       "related": [],
       "condition": {
         "id": 0,
-        "op": "leaf",
-        "text": "{\"query\":{\"kind\":\"repo.public\"},\"eq\":true}",
+        "op": "all",
+        "parts": [
+          {
+            "id": 1,
+            "op": "leaf",
+            "text": "{\"query\":{\"kind\":\"repo.public\"},\"eq\":true}",
+            "truth": "unknown"
+          },
+          {
+            "id": 2,
+            "op": "leaf",
+            "text": "{\"query\":{\"kind\":\"repo.runner-label-trusted\",\"runner_label\":\"linux\"},\"eq\":false}",
+            "truth": "unknown"
+          }
+        ],
         "truth": "unknown"
       }
     },
@@ -8854,20 +8919,33 @@
         "parts": [
           {
             "id": 1,
-            "op": "leaf",
-            "text": "{\"query\":{\"kind\":\"repo.public\"},\"eq\":false}",
+            "op": "all",
+            "parts": [
+              {
+                "id": 2,
+                "op": "leaf",
+                "text": "{\"query\":{\"kind\":\"repo.public\"},\"eq\":false}",
+                "truth": "unknown"
+              },
+              {
+                "id": 3,
+                "op": "leaf",
+                "text": "{\"query\":{\"kind\":\"repo.allow-forking\"},\"eq\":true}",
+                "truth": "unknown"
+              },
+              {
+                "id": 4,
+                "op": "leaf",
+                "text": "{\"query\":{\"kind\":\"repo.fork-pr-run-workflows\"},\"eq\":true}",
+                "truth": "unknown"
+              }
+            ],
             "truth": "unknown"
           },
           {
-            "id": 2,
+            "id": 5,
             "op": "leaf",
-            "text": "{\"query\":{\"kind\":\"repo.allow-forking\"},\"eq\":true}",
-            "truth": "unknown"
-          },
-          {
-            "id": 3,
-            "op": "leaf",
-            "text": "{\"query\":{\"kind\":\"repo.fork-pr-run-workflows\"},\"eq\":true}",
+            "text": "{\"query\":{\"kind\":\"repo.runner-label-trusted\",\"runner_label\":\"linux\"},\"eq\":false}",
             "truth": "unknown"
           }
         ],

@@ -60,6 +60,18 @@ func TestAlwaysSkipped(t *testing.T) {
 		{"uses step if false", "on: push\njobs:\n  x:\n    runs-on: ubuntu-latest\n    steps:\n      - if: false\n        env:\n          K: v\n        uses: o/a@v1\n", job, false},
 		{"merged on opened", "on:\n  pull_request:\n    types: [opened]\njobs:\n  x:\n    if: github.event.pull_request.merged == true\n" + steps, job, true},
 		{"merged on closed", "on:\n  pull_request:\n    types: [opened, closed]\njobs:\n  x:\n    if: github.event.pull_request.merged == true\n" + steps, job, false},
+		{"merged on push", "on: push\njobs:\n  x:\n    if: github.event.pull_request.merged == true\n" + steps, job, true},
+		{"pull_request on push", "on: push\njobs:\n  x:\n    if: github.event.pull_request\n" + steps, job, true},
+		{"merged on review", "on: pull_request_review\njobs:\n  x:\n    if: github.event.pull_request.merged == true\n" + steps, job, false},
+		{"merged on synchronize", "on:\n  pull_request:\n    types: [synchronize]\njobs:\n  x:\n    if: github.event.pull_request.merged == true\n" + steps, job, true},
+		{"merged on labeled", "on:\n  pull_request_target:\n    types: [labeled]\njobs:\n  x:\n    if: github.event.pull_request.merged == true\n" + steps, job, false},
+		{"step matrix of no value", "on: push\njobs:\n  x:\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        os: [ubuntu]\n    steps:\n      - if: matrix.os == 'windows'\n        env:\n          K: v\n        run: echo\n", job, true},
+		{"step matrix of a value", "on: push\njobs:\n  x:\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        os: [ubuntu, windows]\n    steps:\n      - if: matrix.os == 'windows'\n        env:\n          K: v\n        run: echo\n", job, false},
+		{"step matrix include", "on: push\njobs:\n  x:\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        os: [ubuntu]\n        include:\n          - os: windows\n    steps:\n      - if: matrix.os == 'windows'\n        env:\n          K: v\n        run: echo\n", job, false},
+		{"step matrix exclude", "on: push\njobs:\n  x:\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        os: [ubuntu]\n        v: [1, 2]\n        exclude:\n          - v: 2\n    steps:\n      - if: matrix.os == 'windows' || matrix.v == 3\n        env:\n          K: v\n        run: echo\n", job, true},
+		{"step matrix number", "on: push\njobs:\n  x:\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        v: [18, 20]\n    steps:\n      - if: matrix.v == 20\n        env:\n          K: v\n        run: echo\n", job, false},
+		{"step matrix empty", "on: push\njobs:\n  x:\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        os: []\n    steps:\n      - if: matrix.os == 'windows'\n        env:\n          K: v\n        run: echo\n", job, false},
+		{"step matrix expression", "on: push\njobs:\n  x:\n    runs-on: ubuntu-latest\n    strategy:\n      matrix: ${{ fromJSON('{}') }}\n    steps:\n      - if: matrix.os == 'windows'\n        env:\n          K: v\n        run: echo\n", job, false},
 		{"own event", "on: push\njobs:\n  x:\n    if: github.event_name == 'push'\n" + steps, job, false},
 		{"stacked", "on:\n  pull_request:\n    types: [opened, stacked]\njobs:\n  x:\n    if: github.event.action == 'stacked'\n" + steps, job, false},
 		{"unknown event", "on: [push, no_such_event]\njobs:\n  x:\n    if: github.event_name == 'no_such_event'\n" + steps, job, false},
@@ -75,16 +87,21 @@ func TestAlwaysSkipped(t *testing.T) {
 	}
 }
 
-// TestAlwaysSkippedCalled: a called workflow whose callers among the
-// inputs are all skipped is not skipped (a caller in another repository
-// is not seen); a remote called workflow is skipped when the job of the
+// TestAlwaysSkippedCalled: a called workflow whose callers are all among
+// the inputs and all skipped is skipped, unless it has another trigger; a
+// remote called workflow is skipped when the job of the
 // input that calls it is.
 func TestAlwaysSkippedCalled(t *testing.T) {
 	const called = "on: workflow_call\njobs:\n  x:\n    runs-on: ubuntu-latest\n    steps:\n      - env:\n          K: v\n        run: echo\n"
 	x := calledIR(t, [2]string{".github/workflows/called.yml", called},
 		[2]string{".github/workflows/ci.yml", "on: push\njobs:\n  c:\n    if: false\n    uses: ./.github/workflows/called.yml\n"})
+	if !x.alwaysSkipped(firstStepEnv(t, x.workflow, "x")) {
+		t.Errorf("a called workflow whose callers are all skipped is not skipped")
+	}
+	x = calledIR(t, [2]string{".github/workflows/called.yml", strings.Replace(called, "on: workflow_call", "on: [workflow_call, push]", 1)},
+		[2]string{".github/workflows/ci.yml", "on: push\njobs:\n  c:\n    if: false\n    uses: ./.github/workflows/called.yml\n"})
 	if x.alwaysSkipped(firstStepEnv(t, x.workflow, "x")) {
-		t.Errorf("a called workflow whose callers among the inputs are skipped is skipped")
+		t.Errorf("a called workflow that also runs on push is skipped")
 	}
 	for _, c := range []struct {
 		cond string

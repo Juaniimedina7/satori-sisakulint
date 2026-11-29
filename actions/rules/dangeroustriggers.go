@@ -208,4 +208,4 @@ var dangerousTriggersMeta = lint.Meta{
 // checkout.
 var labelApprovedCheckoutLimit = lint.UndetectedForm{ID: lint.MustUndetectedFormID("label-approved-checkout"),
 	Text:        "a job that runs only when a label is added to a pull request (pull_request_target with the activity type labeled), and whose checkout takes code that the person who adds the label did not see: a ref that moves after the label is added (refs/pull/<number>/head, which follows the branch of the pull request), or the head commit at the time of the label (github.event.pull_request.head.sha), which can be a commit that the author of the pull request pushed after a review and before the label. The rule reads the label as the approval of the job. untrusted-checkout-toctou reports the checkout of a ref that moves (the kind untrusted-checkout-toctou.mutable-ref), and declares the checkout of the head commit at the time of the label as the undetected form sha-ref of untrusted-checkout-toctou",
-	Disposition: lint.OtherRule(UntrustedCheckoutToctouID)}
+	Disposition: lint.OtherRule(UntrustedCheckoutToctouID, lint.MustFindingKindID("untrusted-checkout-toctou.mutable-ref"))}

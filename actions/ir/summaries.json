@@ -1248,6 +1248,12 @@
           "display": true
         },
         {
+          "name": "sameRunUnknown",
+          "type": "[]string",
+          "doc": "as written, the uses in the jobs it needs whose uploads of the current run are not known, and its own pattern when the rule does not read it",
+          "display": true
+        },
+        {
           "name": "dynamic",
           "type": "bool",
           "doc": "whether with is a whole ${{ }}"
@@ -1934,7 +1940,8 @@
           "type": "[]CallsNotRead",
           "doc": "for a run of bash or sh, none, or the first call of a function whose body the readings of the run did not read past their limit of calls"
         },
-        {"name": "alwaysSkipped", "type": "bool", "doc": "whether GitHub skips, in every run, the job it is in: on every event and activity type of the on of its workflow, an if that a run of the job goes through (attacker.JobIfs) is false by github.event_name and github.event.action alone; of a remote called workflow, also when the job of the input that calls it is; of an action.yml, never"}
+        {"name": "alwaysSkipped", "type": "bool", "doc": "whether GitHub skips, in every run, the job it is in: on every event and activity type of the on of its workflow, an if that a run of the job goes through (attacker.JobIfs) is false by github.event_name and github.event.action alone; of a remote called workflow, also when the job of the input that calls it is; of an action.yml, never"},
+        {"name": "forkPullRequestOnly", "type": "bool", "doc": "whether its job runs only on pull_request, pull_request_review and pull_request_review_comment, and there only for a pull request from a fork, in a repository that is not a fork (job.ForkPullRequestOnly): on every event and activity type of the on of its workflow, an if that a run of the job goes through is false by the event alone, or the event is one of the three and that if is false in a run for a pull request from a branch of the repository; of a remote called workflow or an action.yml, never"}
       ],
       "fixes": [
         {
@@ -1978,6 +1985,20 @@
           "doc": "what each place of the step gets",
           "compare": false
         }
+      ],
+      "fixes": []
+    },
+    {
+      "name": "UnreadCallee",
+      "list": "UnreadCallees",
+      "slug": "unread-callee",
+      "doc": "UnreadCallee is the summary of a uses by a ./ path, of a job (a reusable workflow) or of a step of a workflow (a composite action), whose file is not among the files the run read (calls.Graph.UnreadCalls): the uses of other repositories in that file are not read.",
+      "handles": [
+        {"name": "at", "doc": "the uses"}
+      ],
+      "fields": [
+        {"name": "path", "type": "string", "doc": "the file the uses runs, in the repository: the workflow, or the action.yml of the directory (action.yaml is read too)"},
+        {"name": "alwaysSkipped", "type": "bool", "doc": "whether GitHub skips, in every run, the job it is in"}
       ],
       "fixes": []
     },

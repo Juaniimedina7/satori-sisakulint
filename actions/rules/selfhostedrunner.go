@@ -2,6 +2,7 @@ package rules
 
 import (
 	"context"
+	"sync"
 
 	"github.com/gh-intel/sisakulint/actions/facts"
 	"github.com/gh-intel/sisakulint/actions/ir"
@@ -40,33 +41,80 @@ func forkPRRuns(c *lint.RuleContext) *lint.Condition {
 	return &all
 }
 
-// trustedLabel is whether the owner declares a label of ls trusted
-// (repo.runner-label-trusted answered true): a job runs only on a runner
-// that has every label of its runs-on, so one label whose runners no pull
-// request from a fork reaches keeps the job away from such a runner. A
-// label no source answers is not trusted, and leaves the finding as it is.
-func trustedLabel(ctx context.Context, c *lint.RuleContext, ls []workflow.RunnerLabelName) bool {
+// untrusted is the condition that the owner declares no label of ls
+// trusted (repo.runner-label-trusted answered false): a job runs only on a
+// runner that has every label of its runs-on, so one label whose runners no
+// pull request from a fork reaches keeps the job away from such a runner.
+// The label self-hosted, which every self-hosted runner has, is not asked:
+// declaring it trusted would declare every self-hosted runner trusted. A
+// label no source answers leaves the condition unknown. With no label to
+// ask, it is nil.
+func untrusted(c *lint.RuleContext, ls []workflow.RunnerLabelName) *lint.Condition {
+	var cs []*lint.Condition
 	for _, l := range ls {
+		if l.Equal(workflow.SelfHostedLabel) {
+			continue
+		}
 		fl, err := facts.ParseRunnerLabel(l.String())
 		if err != nil {
 			continue // a label of runs-on is a label of a runner
 		}
-		if a := (facts.RepoRunnerLabelTrusted{Repo: c.Repo(), RunnerLabel: fl}).Ask(ctx, c.Resolver); a.State == facts.StateFound && a.Value {
-			return true
-		}
+		cs = append(cs, factCond(facts.RepoRunnerLabelTrusted{Repo: c.Repo(), RunnerLabel: fl}, false))
 	}
-	return false
+	return allOf(cs...)
+}
+
+// withTrust is cond and that some combination of labels in sets has no
+// trusted label; a combination with no label to ask leaves cond as it is.
+func withTrust(c *lint.RuleContext, cond *lint.Condition, sets [][]workflow.RunnerLabelName) *lint.Condition {
+	var alts []lint.Condition
+	for _, ls := range sets {
+		u := untrusted(c, ls)
+		if u == nil {
+			return cond
+		}
+		alts = append(alts, *u)
+	}
+	t := alts[0]
+	if len(alts) > 1 {
+		t = lint.Any(alts...)
+	}
+	a := lint.All(*cond, t)
+	return &a
 }
 
 func (selfHostedRunner) Check(ctx context.Context, c *lint.RuleContext, v ir.SelfHostedRunnerReader) error {
+	// reached is false when the facts answer that no pull request from a
+	// fork reaches any runner of the repository (neither condition of the
+	// findings can hold): then a label the rule cannot determine leaves
+	// nothing undecided. It asks the facts only for such a label.
+	reached := sync.OnceValue(func() bool { return !c.Refuted(ctx, lint.Any(*isPublic(c), *forkPRRuns(c))) })
 	for _, j := range v.Jobs() {
+		// the combinations of the matrix that give the same self-hosted
+		// label at the runs-on of the job are one finding
+		var order []string
+		sets := map[string][][]workflow.RunnerLabelName{}
+		ats := map[string]ir.RunnerLabel{}
 		for _, r := range j.RunnerLabels() {
-			if r.HasSelfHostedLabel && !trustedLabel(ctx, c, append([]workflow.RunnerLabelName{r.Label}, r.With...)) {
-				c.Report(lint.FindingDraft{Location: c.At(r.At), Args: SelfHostedRunnerPublic{Label: r.Label.String()}, Condition: isPublic(c)})
-				c.Report(lint.FindingDraft{Location: c.At(r.At), Anchor: "private", Args: SelfHostedRunnerPrivate{Label: r.Label.String()}, Condition: forkPRRuns(c)})
+			if !r.HasSelfHostedLabel {
+				continue
 			}
+			k := r.Label.String()
+			if _, ok := sets[k]; !ok {
+				order = append(order, k)
+				ats[k] = r
+			}
+			sets[k] = append(sets[k], append([]workflow.RunnerLabelName{r.Label}, r.With...))
+		}
+		for _, k := range order {
+			r := ats[k]
+			c.Report(lint.FindingDraft{Location: c.At(r.At), Args: SelfHostedRunnerPublic{Label: k}, Condition: withTrust(c, isPublic(c), sets[k])})
+			c.Report(lint.FindingDraft{Location: c.At(r.At), Anchor: "private", Args: SelfHostedRunnerPrivate{Label: k}, Condition: withTrust(c, forkPRRuns(c), sets[k])})
 		}
 		for _, g := range j.InconclusiveLabels() {
+			if !reached() {
+				continue
+			}
 			if g.Dispatch {
 				c.Inconclusive(lint.InconclusiveDraft{KindID: inputDispatch, Location: c.At(g.At), Note: g.Text + " refers to an input of workflow_dispatch, whose value the one who dispatches the workflow chooses; the rule does not determine the runner that the label names"})
 				continue
@@ -134,7 +182,7 @@ var selfHostedRunnerMeta = lint.Meta{
 		FindingText:     textSelfHostedRunnerPrivate,
 		Attackers:       []lint.Attacker{lint.AttackerForkPRAuthor},
 		Preconditions:   []lint.PreconditionID{readerFork, prWorkflow, runnerPersists},
-		FactKinds:       []facts.Kind{facts.KindRepoPublic, facts.KindRepoAllowForking, facts.KindRepoForkPRRunWorkflows},
+		FactKinds:       []facts.Kind{facts.KindRepoPublic, facts.KindRepoAllowForking, facts.KindRepoForkPRRunWorkflows, facts.KindRepoRunnerLabelTrusted},
 		CVSS:            selfHostedPrivateCVSS,
 		ExploitMaturity: metric(lint.ExploitMaturityUnreported, "no report was found of one who may read a private or internal repository taking its self-hosted runner by a pull request from a fork (searched 2026-10-14)"),
 	}, {
@@ -142,7 +190,7 @@ var selfHostedRunnerMeta = lint.Meta{
 		Attackers:       []lint.Attacker{lint.AttackerForkPRAuthor},
 		Preconditions:   []lint.PreconditionID{publicRepo, prWorkflow, runnerPersists},
 		Incidents:       []lint.IncidentID{pytorch2023},
-		FactKinds:       []facts.Kind{facts.KindRepoPublic},
+		FactKinds:       []facts.Kind{facts.KindRepoPublic, facts.KindRepoRunnerLabelTrusted},
 		CVSS:            selfHostedBase,
 		ExploitMaturity: metric(lint.ExploitMaturityProofOfConcept, "in 2023 researchers fixed a typo of pytorch/pytorch to become contributors, then ran a pull request's workflow on its self-hosted runners and took secrets and tokens there, as a bug bounty", stawinski),
 	}},
@@ -169,7 +217,7 @@ var selfHostedRunnerMeta = lint.Meta{
 	}),
 	InconclusiveKinds: withRemoteCalleeUnknown([]lint.InconclusiveKind{
 		{ID: inputDispatch, Text: "a label of runs-on with a ${{ }} that refers to an input of workflow_dispatch (inputs, github.event.inputs), alone or in a string with other text: " + dispatcherChooses, Disposition: lint.Limitation(lint.DeciderDispatcher)},
-		{ID: runsOnExpr, Text: "a label of runs-on with a ${{ }} that refers to no input of workflow_dispatch and that the rule does not read as values written in the matrix, such as an input of workflow_call, fromJSON, or a value of the matrix in a string with other text (the rule reads the values of the matrix only for a label that is a ${{ matrix.<name> }} alone)", Disposition: lint.Todo(lint.NeedSameFile)},
+		{ID: runsOnExpr, Text: "a label of runs-on with a ${{ }} that refers to no input of workflow_dispatch and that the rule does not read as values written in the matrix, such as an input of workflow_call, fromJSON, or a value of the matrix in a string with other text", Disposition: lint.Todo(lint.NeedSameFile)},
 	}),
 	FalsePositiveForms: []lint.FalsePositiveForm{
 		{ID: lint.MustFalsePositiveFormID("group-access"), Text: "a job whose labels only self-hosted runners of the organization have, where all those runners are in runner groups that do not allow public repositories: GitHub does not let a public repository use any runner of such a runner group, and a runner group does not allow public repositories by default", FindingKinds: []lint.FindingKindID{kindSelfHostedRunnerPublic}, Disposition: lint.Todo(lint.NeedFact)},

@@ -45,8 +45,9 @@ func (r *Registry) Explain(ids []RuleID, commit string) ([]byte, error) {
 }
 
 // findingFiles finds, for an example of several files of the rule id, the
-// files of the findings of kinds on it: with its facts, or else with flip
-// answered the other way, as CheckExamples runs a true positive. The
+// files of the findings of kinds on it: with its facts, or else with a
+// subset of flip answered the other way (flipSubsets), as CheckExamples
+// runs a true positive. The
 // examples carry their facts and ask no network, so it runs them without a
 // context of its caller's.
 func (r *Registry) findingFiles(id RuleID) exampleFiles {
@@ -70,7 +71,7 @@ func (r *Registry) findingFiles(id RuleID) exampleFiles {
 			}
 			return out
 		}
-		for _, f := range [][]facts.Kind{nil, flip} {
+		for _, f := range append([][]facts.Kind{nil}, flipSubsets(flip)...) {
 			run, err := r.runExample(context.Background(), id, e, f)
 			if err != nil {
 				return nil // CheckExamples tells the error; the text leaves the line out
@@ -81,7 +82,7 @@ func (r *Registry) findingFiles(id RuleID) exampleFiles {
 					out = append(out, p)
 				}
 			}
-			if len(out) != 0 || len(flip) == 0 {
+			if len(out) != 0 {
 				return out
 			}
 		}

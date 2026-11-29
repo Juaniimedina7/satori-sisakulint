@@ -29,6 +29,7 @@ package jsonschema
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"regexp"
 	"slices"
 	"strconv"
@@ -377,6 +378,10 @@ func (s *Set) read(v *value, file, at string, root bool, all *[]*Schema) (*Schem
 			n, ok := integer(e.num)
 			if e.kind != kNumber || !ok || n < 0 {
 				return nil, fail("%s must be a non-negative integer", kw)
+			}
+			// int may be 32 bits wide; a larger bound is refused, not wrapped
+			if n > math.MaxInt32 {
+				return nil, fail("%s must be at most %d", kw, math.MaxInt32)
 			}
 			k := int(n)
 			if kw == "minLength" {

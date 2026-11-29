@@ -61,7 +61,9 @@ func TestFalsePositiveFormChecks(t *testing.T) {
 		{"both", form(func(f *FalsePositiveForm) { f.FactKinds = []facts.Kind{facts.KindRepoPublic} }), "one of"},
 		{"neither", form(func(f *FalsePositiveForm) { f.Disposition = Disposition{} }), "one of"},
 		{"no-added-gain", form(func(f *FalsePositiveForm) { f.Disposition = NoAddedGain() }), "limitation or a todo"},
-		{"other-rule", form(func(f *FalsePositiveForm) { f.Disposition = OtherRule(MustRuleID("b-rule")) }), "limitation or a todo"},
+		{"other-rule", form(func(f *FalsePositiveForm) {
+			f.Disposition = OtherRule(MustRuleID("b-rule"), MustFindingKindID("b-rule.k"))
+		}), "limitation or a todo"},
 		{"no answer that removes the finding", form(func(f *FalsePositiveForm) {
 			f.Disposition = Disposition{}
 			f.FactKinds = []facts.Kind{facts.KindGitRefCommit}

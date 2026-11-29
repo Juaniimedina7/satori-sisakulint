@@ -14,12 +14,13 @@
     "quality_rules": {"description": "The quality rules that ran, by ID. A quality rule's finding alone gives no attacker a gain: an attack needs another flaw. The flaw that a quality rule finds may still let an attack through another flaw give the attacker more, or keep a vulnerability unfixed for longer. The quality rules check reliability and maintainability, in the words of GitHub Code Quality. A quality rule has no threat, no CVSS and no severity. The findings of a quality rule set no bit of the exit code; the findings of the other rules, of every certainty, and the inputs set the bits as in a run without the quality rules.", "type": "array", "items": {"$ref": "registry-v0.json#/$defs/id"}},
     "quality_findings": {"description": "The findings of the quality rules, in the order of their places. A quality finding sets no bit of the exit code (Classify). The kinds are in the registry (finding_kinds of each of quality_rules).", "type": "array", "items": {"$ref": "#/$defs/quality-finding"}},
     "facts": {"description": "The facts the rules asked about, and the answers.", "type": "array", "items": {"$ref": "facts-v0.json#/$defs/entry"}},
+    "unread_uses": {"description": "The uses of the reported inputs that name a reusable workflow or an action of another repository whose definition the run did not ask (workflow.definition of the uses of a job, action.definition of the uses of a step), in the order of the inputs and the places in them: no rule read the jobs or the steps it runs, so no finding about them is in findings. One entry for each place and fact, whatever the rules that ran. A place whose fact was answered (--facts) or asked (--online) is not here. An entry is no finding: it sets no bit of the exit code, and an acceptance does not apply to it.", "type": "array", "items": {"$ref": "#/$defs/unread-uses"}},
     "errors": {"description": "Internal errors: a rule that failed, a finding or a fix that broke the contract.", "type": "array", "items": {"$ref": "#/$defs/error"}},
     "remote_revision": {"description": "What a run read of a repository of GitHub (--remote of the CLI): the repository, the commit, its tree and the files whose contents the run read or tried to read. Null for a run of files on disk.", "oneOf": [{"$ref": "#/$defs/remote-revision"}, {"type": "null"}]},
     "added_attackers": {"description": "The attackers that the run added with --add-attacker. The report has this field only when the run added an attacker; only then can a finding have added_attackers. The run adds each of these attackers alone, as a separate attacker: the report does not have a place that only two or more of these attackers together give.", "$ref": "registry-v0.json#/$defs/added-attackers"},
     "fix": {"description": "What came of applying the fixes to the files: there only when they were applied (--fix of the CLI). It counts for nothing in the bits of the exit code (Classify): the findings are of the files before the fixes. The CLI exits 70 when error is there.", "$ref": "#/$defs/fix-result"}
   },
-  "required": ["schema", "inputs", "complete", "excluded", "reported_inputs", "rules", "skipped_rules", "findings", "quality_rules", "quality_findings", "facts", "errors", "remote_revision"],
+  "required": ["schema", "inputs", "complete", "excluded", "reported_inputs", "rules", "skipped_rules", "findings", "quality_rules", "quality_findings", "facts", "unread_uses", "errors", "remote_revision"],
   "additionalProperties": false,
   "$defs": {
     "remote-revision": {"description": "A repository of GitHub as a run read it.", "type": "object", "properties": {
@@ -207,6 +208,7 @@
         "remedy": {"description": "What a person does about it, fix or none: the same for every finding of its kind (remedy of the kind in the registry).", "type": "string", "minLength": 1},
         "related": {"type": "array", "items": {"$ref": "#/$defs/related"}},
         "evidence": {"description": "The path of the evidence, in order: from where a value comes to where it is used.", "type": "array", "items": {"$ref": "#/$defs/related"}},
+        "call_paths": {"description": "The call paths of the place of the finding, one for each workflow of the run that runs the place through calls: a place in a composite action or a reusable workflow of the inputs. Each call path lists, in order, the step (for a composite action) or the job (for a reusable workflow) of each uses from the workflow down, then the place of the finding. A workflow starts a call path when no input calls it, or when it also runs on an event other than workflow_call. Empty for a place that no workflow of the run calls.", "type": "array", "items": {"type": "array", "items": {"$ref": "#/$defs/related"}, "minItems": 2}},
         "condition": {"$ref": "#/$defs/condition"},
         "fix": {"description": "How to fix it: there when its kind fixes and no_fix is not.", "$ref": "#/$defs/fix"},
         "no_fix": {"description": "Why there is no fix: there when its kind fixes and fix is not.", "$ref": "#/$defs/no-fix"},
@@ -216,7 +218,7 @@
         "span_lines": {"description": "The text of the lines the span of the place is on, from the start of the first line to the end of the last line, taken from the same bytes as span_text (from the anchor when the place is an element reached through an alias): the indentation that the lines have in common is taken off, and the spaces and tabs at the end of each line; the lines are joined by a line feed.", "type": "string"},
         "fingerprint": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
       },
-      "required": ["rule", "severity", "certainty", "location", "args", "detected", "consequence", "remedy", "related", "evidence", "key_path", "span_text", "span_lines", "fingerprint"],
+      "required": ["rule", "severity", "certainty", "location", "args", "detected", "consequence", "remedy", "related", "evidence", "call_paths", "key_path", "span_text", "span_lines", "fingerprint"],
       "additionalProperties": false
     },
     "inconclusive-finding": {
@@ -233,6 +235,7 @@
         "remedy": {"description": "What a person does about the place of the finding: the same for every inconclusive finding of the rule.", "type": "string", "minLength": 1},
         "related": {"description": "The places that would take part in the consequence if the consequence occurred at the place of the finding, each with what the place would do.", "type": "array", "items": {"$ref": "#/$defs/related"}},
         "evidence": {"description": "Empty: an inconclusive finding has the places of the consequence in related.", "type": "array", "items": {"$ref": "#/$defs/related"}},
+        "call_paths": {"description": "The call paths of the place of the finding, one for each workflow of the run that runs the place through calls: a place in a composite action or a reusable workflow of the inputs. Each call path lists, in order, the step (for a composite action) or the job (for a reusable workflow) of each uses from the workflow down, then the place of the finding. A workflow starts a call path when no input calls it, or when it also runs on an event other than workflow_call. Empty for a place that no workflow of the run calls.", "type": "array", "items": {"type": "array", "items": {"$ref": "#/$defs/related"}, "minItems": 2}},
         "key_path": {"description": "The path of YAML keys from the document to the element of the place: keys joined by dots; a key of other characters than letters, digits, - and _ as a JSON string in brackets; an item of a sequence as its index in brackets; an item of steps or of a parallel group as its id in brackets, when no other item of the same sequence has the id (when two or more items of one sequence have one id, each of the items is its index). An element reached through aliases has the path of the outermost alias, then the path from what each alias refers to.", "type": "string"},
         "span_text": {"description": "The text of the span of the place. The text is taken from the bytes the element is written in: from the anchor when the place is an element reached through an alias. The indentation that the lines of span_lines have in common is taken off each line after the first; the first line of span_text starts where the span starts, so the first line has no indentation to take off. The spaces and tabs at the end of each line are taken off, and the lines are joined by a line feed.", "type": "string"},
         "span_lines": {"description": "The text of the lines the span of the place is on, from the start of the first line to the end of the last line, taken from the same bytes as span_text (from the anchor when the place is an element reached through an alias): the indentation that the lines have in common is taken off, and the spaces and tabs at the end of each line; the lines are joined by a line feed.", "type": "string"},
@@ -246,7 +249,7 @@
         "added_attackers": {"description": "The added attackers with which a run reports this finding. A finding has this field only when a run that adds no attacker reports no finding at this place with the same certainty and the same condition. When the run that adds no attacker reports a finding at this place with another certainty or another condition, the report has the finding of the run with the added attackers, with this field, instead. The list holds each added attacker such that a run that adds that attacker alone reports this finding in this form.", "$ref": "registry-v0.json#/$defs/added-attackers"},
         "fingerprint": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
       },
-      "required": ["rule", "severity", "certainty", "location", "args", "detected", "consequence", "remedy", "related", "evidence", "key_path", "span_text", "span_lines", "fingerprint"],
+      "required": ["rule", "severity", "certainty", "location", "args", "detected", "consequence", "remedy", "related", "evidence", "call_paths", "key_path", "span_text", "span_lines", "fingerprint"],
       "additionalProperties": false
     },
     "quality-finding": {
@@ -266,6 +269,18 @@
         "fingerprint": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
       },
       "required": ["rule", "certainty", "location", "args", "detected", "consequence", "remedy", "related", "evidence", "fingerprint"],
+      "additionalProperties": false
+    },
+    "unread-uses": {
+      "description": "A uses whose definition the run did not ask: its place, the uses as written, the fact not asked (its kind is workflow.definition or action.definition), and the reason of the answer no one gave: the reason of the unknown answer the run recorded (offline: pass --facts or --online in a run without --online and --facts), or no rule that ran asked the fact, when no rule that ran asked it (a run of --rule).",
+      "type": "object",
+      "properties": {
+        "location": {"$ref": "#/$defs/location"},
+        "uses": {"type": "string"},
+        "query": {"$ref": "facts-v0.json#/$defs/query"},
+        "reason": {"type": "string", "minLength": 1}
+      },
+      "required": ["location", "uses", "query", "reason"],
       "additionalProperties": false
     },
     "error": {
