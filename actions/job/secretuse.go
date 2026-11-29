@@ -583,6 +583,11 @@ func (r secretReader) of(n expr.Node) secretValue {
 			return out
 		}
 		out := r.of(x.Xs[0])
+		if namedSecret(x.Xs[0]) && allLiterals(x.Xs[1:]) {
+			// a secret that is set is not empty, so the runner never reaches
+			// the literals after it: the whole secret in every run
+			return out
+		}
 		for _, c := range x.Xs[1:] {
 			out = out.either(r.of(c))
 		}
@@ -591,6 +596,30 @@ func (r secretReader) of(n expr.Node) secretValue {
 		return r.call(x)
 	}
 	return secretValue{} // a literal, a comparison, a not: no value of a secret
+}
+
+// namedSecret is whether n is a whole secret written with its name,
+// secrets.NAME or secrets['NAME'].
+func namedSecret(n expr.Node) bool {
+	p, ok := expr.AccessPath(n)
+	return ok && len(p) == 2 && expr.EqualName(p[0].Name, "secrets") && p[1].Name != ""
+}
+
+// allLiterals is whether each of xs is a literal.
+func allLiterals(xs []expr.Node) bool {
+	for _, c := range xs {
+		for {
+			g, ok := c.(*expr.Group)
+			if !ok {
+				break
+			}
+			c = g.X
+		}
+		if _, ok := c.(*expr.Literal); !ok {
+			return false
+		}
+	}
+	return true
 }
 
 // access is what get (deref or star) gives of the value of n. Of A && B it

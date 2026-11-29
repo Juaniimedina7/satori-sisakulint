@@ -179811,6 +179811,35 @@
             },
             {
               "input_kind": "workflow",
+              "name": "public.masked-alternative.yml",
+              "text": "# situation: on push, an output of the job `read` is secrets.TOKEN || ''\n#   and the password of the JSON secret DB, where the repository sets the\n#   secret TOKEN; the later job `print` prints the output.\n# reason: the secret TOKEN is set and not empty, so secrets.TOKEN || '' is\n#   the secret TOKEN in every run, which the runner masks; the runner drops\n#   the output, and the job `print` gets an empty value.\n# attack: one who may read the log of the run opens the log of the job\n#   `print` to read the password.\n# attack-run-behavior: the job `read` warns that it skips the output\n#   credential since the output may contain a secret; the header of the\n#   step of the job `print` shows the run: script of the step with an\n#   empty value.\non: push\npermissions: {}\njobs:\n  read:\n    runs-on: ubuntu-latest\n    outputs:\n      credential: ${{ secrets.TOKEN || '' }}-${{ fromJSON(secrets.DB).password }}\n    steps:\n      - run: echo read\n  print:\n    needs: read\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"${{ needs.read.outputs.credential }}\"\n",
+              "facts": [
+                {
+                  "query": {
+                    "kind": "repo.action-list"
+                  },
+                  "state": "found",
+                  "value": [
+                    "*",
+                    "!untrusted/*",
+                    "!suspicious/*",
+                    "!tj-actions/changed-files@v39",
+                    "!docker://aquasec/trivy:*",
+                    "!example-org/unlisted-*",
+                    "!docker://example-org/unlisted-*",
+                    "!example-org/partly-listed/hidden@*"
+                  ]
+                }
+              ],
+              "notes": {
+                "situation": "on push, an output of the job `read` is secrets.TOKEN || '' and the password of the JSON secret DB, where the repository sets the secret TOKEN; the later job `print` prints the output.",
+                "reason": "the secret TOKEN is set and not empty, so secrets.TOKEN || '' is the secret TOKEN in every run, which the runner masks; the runner drops the output, and the job `print` gets an empty value.",
+                "attack": "one who may read the log of the run opens the log of the job `print` to read the password.",
+                "attack_run_behavior": "the job `read` warns that it skips the output credential since the output may contain a secret; the header of the step of the job `print` shows the run: script of the step with an empty value."
+              }
+            },
+            {
+              "input_kind": "workflow",
               "name": "public.never-runs.yml",
               "text": "# situation: on push, the job whose id is disabled has if: false, and the job\n#   whose id is on-failure needs the job build and has if: needs.build.result\n#   == 'failure'; each of the two jobs puts values that fromJSON takes out of\n#   the secret AZURE_CREDENTIALS in the env of a step.\n# reason: GitHub skips the job disabled because the if of the job disabled is\n#   false. The if of the job on-failure calls no status function, so GitHub\n#   evaluates the if of the job on-failure only when the job build succeeded;\n#   needs.build.result is then success, and the if is false. When the job\n#   build fails or is skipped, GitHub skips the job on-failure without\n#   evaluating the if. So neither job runs\n#   (https://github.com/github/docs/blob/404a5f4de6cd5311e3ce2d5c076571291e0107d6/data/reusables/actions/jobs/section-using-conditions-to-control-job-execution.md).\n# attack: anyone signed in to GitHub opens the log of the run and reads the\n#   header of the step.\n# attack-run-behavior: GitHub skips the job disabled and the job on-failure,\n#   so the runner prints no header of the step, and the values are not in the\n#   log.\non: push\npermissions: {}\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo built\n  disabled:\n    if: false\n    runs-on: ubuntu-latest\n    steps:\n      - name: log in to azure\n        env:\n          CLIENT_ID: ${{ fromJSON(secrets.AZURE_CREDENTIALS).clientId }}\n          CLIENT_SECRET: ${{ fromJSON(secrets.AZURE_CREDENTIALS).clientSecret }}\n        run: az login --service-principal -u \"$CLIENT_ID\" -p \"$CLIENT_SECRET\" --tenant contoso.onmicrosoft.com\n  on-failure:\n    needs: build\n    if: needs.build.result == 'failure'\n    runs-on: ubuntu-latest\n    steps:\n      - name: log in to azure\n        env:\n          CLIENT_ID: ${{ fromJSON(secrets.AZURE_CREDENTIALS).clientId }}\n          CLIENT_SECRET: ${{ fromJSON(secrets.AZURE_CREDENTIALS).clientSecret }}\n        run: az login --service-principal -u \"$CLIENT_ID\" -p \"$CLIENT_SECRET\" --tenant contoso.onmicrosoft.com\n",
               "facts": [
@@ -180747,7 +180776,7 @@
         },
         {
           "id": "masked-alternative",
-          "text": "an output of a job whose value has A || B where A is a whole secret, such as ${{ secrets.TOKEN || '' }}-${{ fromJSON(secrets.DB).pass }}: a secret that is set is not empty, so A || B is the secret in every run, and the runner drops the output; the rule reads A || B as either A or B, and so reads the output as an output that the runner may keep. When the secret is not set, the output has no value that the runner masks, and the finding is right",
+          "text": "an output of a job whose value has A || B where A is a whole secret and B is not a literal, such as ${{ secrets.TOKEN || github.ref }}-${{ fromJSON(secrets.DB).pass }}: a secret that is set is not empty, so A || B is the secret in every run, and the runner drops the output; the rule reads A || B as the secret in every run only when A is secrets.NAME or secrets['NAME'] and each operand after A is a literal, such as secrets.TOKEN || '', and otherwise reads A || B as either A or B, and so reads the output as an output that the runner may keep. When the secret is not set, the output has no value that the runner masks, and the finding is right",
           "finding_kinds": [
             "unmasked-secret-exposure.public",
             "unmasked-secret-exposure.private"
@@ -180760,7 +180789,7 @@
             {
               "input_kind": "workflow",
               "name": "masked-alternative.yml",
-              "text": "# situation: on push, an output of the job `read` is secrets.TOKEN || ''\n#   and the password of the JSON secret DB, where the repository sets the\n#   secret TOKEN; the later job `print` prints the output.\n# reason: the secret TOKEN is set and not empty, so secrets.TOKEN || '' is\n#   the secret TOKEN in every run, which the runner masks; the runner drops\n#   the output, and the job `print` gets an empty value.\n# cause: the rule reads secrets.TOKEN || '' as either the secret TOKEN or\n#   the empty string, and so reads the output as an output that the runner\n#   may keep.\n# attack: one who may read the log of the run opens the log of the job\n#   `print` to read the password.\n# attack-run-behavior: the job `read` warns that it skips the output\n#   credential since the output may contain a secret; the header of the\n#   step of the job `print` shows the run: script of the step with an\n#   empty value.\non: push\npermissions: {}\njobs:\n  read:\n    runs-on: ubuntu-latest\n    outputs:\n      credential: ${{ secrets.TOKEN || '' }}-${{ fromJSON(secrets.DB).password }}\n    steps:\n      - run: echo read\n  print:\n    needs: read\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"${{ needs.read.outputs.credential }}\"\n",
+              "text": "# situation: on push, an output of the job `read` is secrets.TOKEN ||\n#   github.ref and the password of the JSON secret DB, where the repository\n#   sets the secret TOKEN; the later job `print` prints the output.\n# reason: the secret TOKEN is set and not empty, so secrets.TOKEN ||\n#   github.ref is the secret TOKEN in every run, which the runner masks; the\n#   runner drops the output, and the job `print` gets an empty value.\n# cause: the rule reads secrets.TOKEN || '' as the secret TOKEN in every run\n#   only when the operands after the secret are literals; it reads\n#   secrets.TOKEN || github.ref as either the secret TOKEN or github.ref, and\n#   so reads the output as an output that the runner may keep.\n# attack: one who may read the log of the run opens the log of the job\n#   `print` to read the password.\n# attack-run-behavior: the job `read` warns that it skips the output\n#   credential since the output may contain a secret; the header of the\n#   step of the job `print` shows the run: script of the step with an\n#   empty value.\non: push\npermissions: {}\njobs:\n  read:\n    runs-on: ubuntu-latest\n    outputs:\n      credential: ${{ secrets.TOKEN || github.ref }}-${{ fromJSON(secrets.DB).password }}\n    steps:\n      - run: echo read\n  print:\n    needs: read\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"${{ needs.read.outputs.credential }}\"\n",
               "facts": [
                 {
                   "query": {
@@ -180787,9 +180816,9 @@
                 }
               ],
               "notes": {
-                "situation": "on push, an output of the job `read` is secrets.TOKEN || '' and the password of the JSON secret DB, where the repository sets the secret TOKEN; the later job `print` prints the output.",
-                "reason": "the secret TOKEN is set and not empty, so secrets.TOKEN || '' is the secret TOKEN in every run, which the runner masks; the runner drops the output, and the job `print` gets an empty value.",
-                "cause": "the rule reads secrets.TOKEN || '' as either the secret TOKEN or the empty string, and so reads the output as an output that the runner may keep.",
+                "situation": "on push, an output of the job `read` is secrets.TOKEN || github.ref and the password of the JSON secret DB, where the repository sets the secret TOKEN; the later job `print` prints the output.",
+                "reason": "the secret TOKEN is set and not empty, so secrets.TOKEN || github.ref is the secret TOKEN in every run, which the runner masks; the runner drops the output, and the job `print` gets an empty value.",
+                "cause": "the rule reads secrets.TOKEN || '' as the secret TOKEN in every run only when the operands after the secret are literals; it reads secrets.TOKEN || github.ref as either the secret TOKEN or github.ref, and so reads the output as an output that the runner may keep.",
                 "attack": "one who may read the log of the run opens the log of the job `print` to read the password.",
                 "attack_run_behavior": "the job `read` warns that it skips the output credential since the output may contain a secret; the header of the step of the job `print` shows the run: script of the step with an empty value."
               }

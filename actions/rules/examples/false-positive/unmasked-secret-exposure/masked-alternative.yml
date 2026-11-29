@@ -1,12 +1,13 @@
-# situation: on push, an output of the job `read` is secrets.TOKEN || ''
-#   and the password of the JSON secret DB, where the repository sets the
-#   secret TOKEN; the later job `print` prints the output.
-# reason: the secret TOKEN is set and not empty, so secrets.TOKEN || '' is
-#   the secret TOKEN in every run, which the runner masks; the runner drops
-#   the output, and the job `print` gets an empty value.
-# cause: the rule reads secrets.TOKEN || '' as either the secret TOKEN or
-#   the empty string, and so reads the output as an output that the runner
-#   may keep.
+# situation: on push, an output of the job `read` is secrets.TOKEN ||
+#   github.ref and the password of the JSON secret DB, where the repository
+#   sets the secret TOKEN; the later job `print` prints the output.
+# reason: the secret TOKEN is set and not empty, so secrets.TOKEN ||
+#   github.ref is the secret TOKEN in every run, which the runner masks; the
+#   runner drops the output, and the job `print` gets an empty value.
+# cause: the rule reads secrets.TOKEN || '' as the secret TOKEN in every run
+#   only when the operands after the secret are literals; it reads
+#   secrets.TOKEN || github.ref as either the secret TOKEN or github.ref, and
+#   so reads the output as an output that the runner may keep.
 # attack: one who may read the log of the run opens the log of the job
 #   `print` to read the password.
 # attack-run-behavior: the job `read` warns that it skips the output
@@ -19,7 +20,7 @@ jobs:
   read:
     runs-on: ubuntu-latest
     outputs:
-      credential: ${{ secrets.TOKEN || '' }}-${{ fromJSON(secrets.DB).password }}
+      credential: ${{ secrets.TOKEN || github.ref }}-${{ fromJSON(secrets.DB).password }}
     steps:
       - run: echo read
   print:

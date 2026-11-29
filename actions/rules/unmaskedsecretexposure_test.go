@@ -34,6 +34,9 @@ func TestUnmaskedSecretExposure(t *testing.T) {
 		{"and-true-output", output("TOKEN: ${{ secrets.TOKEN }}", "${{ toJSON(true && env) }}-${{ fromJSON(secrets.DB).password }}"), ptr(true), nil},
 		{"env-missing-output", output("push: ${{ secrets.TOKEN }}", "${{ env[github.event_name] }}-${{ fromJSON(secrets.DB).password }}"), ptr(true), []string{"unmasked-secret-exposure.public", "confirmed", "TOKEN,DB"}},
 		{"env-named-output", output("push: ${{ secrets.TOKEN }}", "${{ env['push'] }}-${{ fromJSON(secrets.DB).password }}"), ptr(true), nil},
+		{"or-literal-output", output("N: plain", "${{ secrets.TOKEN || '' }}-${{ fromJSON(secrets.DB).password }}"), ptr(true), nil},
+		{"or-literal-index-output", output("N: plain", "${{ secrets['TOKEN'] || '' }}-${{ fromJSON(secrets.DB).password }}"), ptr(true), nil},
+		{"or-vars-output", output("N: plain", "${{ vars.X || secrets.TOKEN }}-${{ fromJSON(secrets.DB).password }}"), ptr(true), []string{"unmasked-secret-exposure.public", "confirmed", "TOKEN,DB"}},
 		{"whole-output", output("N: plain", "${{ secrets.TOKEN }}-${{ fromJSON(secrets.DB).password }}"), ptr(true), nil},
 	} {
 		rep, _, _ := checkRules(t, []lint.Rule{UnmaskedSecretExposure}, c.files, exposureFacts{public: c.public})
