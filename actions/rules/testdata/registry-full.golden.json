@@ -235758,11 +235758,13 @@
     {
       "id": "private-key-in-secrets",
       "default_run": "named",
-      "problem": "a step passes a secret to private-key of actions/create-github-app-token, so the private key of the GitHub App, which does not expire, is kept in the secrets of the repository or the organization",
-      "expected": "the private key of a GitHub App is kept where a workflow does not read it whole, such as a key management service that signs the JWT of the App",
+      "problem": "a step passes a secret to private-key of actions/create-github-app-token, ssh-key of actions/checkout or ssh-private-key of webfactory/ssh-agent, so a private key that does not expire is kept in the secrets of the repository or the organization",
+      "expected": "a private key is kept where a workflow does not read it whole, such as a key management service that signs the JWT of a GitHub App, or a token that expires is used in place of an SSH key",
       "citations": [
         "https://github.com/actions/create-github-app-token#private-key",
-        "https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/managing-private-keys-for-github-apps"
+        "https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/managing-private-keys-for-github-apps",
+        "https://github.com/actions/checkout/blob/main/action.yml",
+        "https://github.com/webfactory/ssh-agent/blob/master/action.yml"
       ],
       "targets": [
         "workflow"
@@ -236096,71 +236098,38 @@
               }
             }
           ]
-        }
-      ],
-      "undetected_forms": [
-        {
-          "id": "key-file-run",
-          "text": "a run step that writes a secret to a key file and reads the file, such as echo \"$KEY\" > key.pem followed by openssl, ssh -i or a signer of a JWT: the rule reads only the input private-key of actions/create-github-app-token, and does not read what a run does with a secret",
-          "finding_kinds": [
-            "private-key-in-secrets.app-token"
-          ],
-          "disposition": "todo",
-          "needs": [
-            "same-file"
-          ],
-          "examples": [
-            {
-              "input_kind": "workflow",
-              "name": "key-file-run.yml",
-              "text": "# situation: a run step writes the private key of a GitHub App from a secret\n#   to key.pem and signs the JWT of the App with openssl.\n# reason: a todo (the same file): the private key of the App, which does not\n#   expire, sits in the secrets of the repository as in the true positive\n#   app-token (app-token.yml).\n# cause: the rule reads only the input private-key of\n#   actions/create-github-app-token, and does not read what a run does with\n#   a secret.\non: push\njobs:\n  release:\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    permissions: {}\n    steps:\n      - env:\n          KEY: ${{ secrets.APP_PRIVATE_KEY }}\n        run: |\n          echo \"$KEY\" > key.pem\n          printf '%s' \"$HEADER.$PAYLOAD\" | openssl dgst -sha256 -sign key.pem\n",
-              "facts": [
-                {
-                  "query": {
-                    "kind": "repo.action-list"
-                  },
-                  "state": "found",
-                  "value": [
-                    "*",
-                    "!untrusted/*",
-                    "!suspicious/*",
-                    "!tj-actions/changed-files@v39",
-                    "!docker://aquasec/trivy:*",
-                    "!example-org/unlisted-*",
-                    "!docker://example-org/unlisted-*",
-                    "!example-org/partly-listed/hidden@*"
-                  ]
-                }
-              ],
-              "notes": {
-                "situation": "a run step writes the private key of a GitHub App from a secret to key.pem and signs the JWT of the App with openssl.",
-                "reason": "a todo (the same file): the private key of the App, which does not expire, sits in the secrets of the repository as in the true positive app-token (app-token.yml).",
-                "cause": "the rule reads only the input private-key of actions/create-github-app-token, and does not read what a run does with a secret."
-              }
-            }
-          ]
         },
         {
-          "id": "other-action-key",
-          "text": "a secret in the private key input of another action, such as ssh-key of actions/checkout or ssh-private-key of webfactory/ssh-agent: the rule reads only the input private-key of actions/create-github-app-token",
-          "finding_kinds": [
-            "private-key-in-secrets.app-token"
-          ],
-          "disposition": "todo",
-          "needs": [
-            "same-file"
-          ],
-          "examples": [
+          "id": "private-key-in-secrets.ssh-key",
+          "detected": "a step of the job {job} passes a secret to {input} of {action}",
+          "consequence": "the private SSH key lasts until someone removes its public key, and whoever reads the secret can fetch, and with a deploy key that can write, push to every repository that accepts the key",
+          "remedy": "keep the private key outside the repository secrets, use the GITHUB_TOKEN or an installation token of a GitHub App that expires, or keep the secret in an environment with required reviewers",
+          "fact_kinds": [],
+          "true_positives": [
             {
               "input_kind": "workflow",
-              "name": "other-action-key.yml",
-              "text": "# situation: a job passes a secret to ssh-key of actions/checkout and to\n#   ssh-private-key of webfactory/ssh-agent.\n# reason: a todo (the same file): a private key that does not expire sits in\n#   the secrets of the repository as in the true positive app-token\n#   (app-token.yml).\n# cause: the rule reads only the input private-key of\n#   actions/create-github-app-token.\non: push\njobs:\n  release:\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    permissions: {}\n    steps:\n      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4\n        with:\n          ssh-key: ${{ secrets.DEPLOY_KEY }}\n          persist-credentials: false\n      - uses: webfactory/ssh-agent@a6f90b1f127823b31d4d4a8d96047790581349bd # v0.9.1\n        with:\n          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}\n",
+              "name": "ssh-key.release.yml",
+              "text": "# situation: a release job fetches the repository with a deploy key,\n#   registers a private SSH key in the SSH agent, and makes an installation\n#   token of a GitHub App with the private key of the App (#829).\n# reason: each of the three private keys does not expire, and whoever reads\n#   a secret can fetch or push with the SSH key, or make installation tokens\n#   with every permission of the App, until someone revokes the key.\non: push\njobs:\n  release:\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    permissions: {}\n    steps:\n      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4\n        with:\n          ssh-key: ${{ secrets.DEPLOY_KEY }}\n          persist-credentials: false\n      - uses: webfactory/ssh-agent@a6f90b1f127823b31d4d4a8d96047790581349bd # v0.9.1\n        with:\n          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}\n      - uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1.12.0\n        with:\n          app-id: ${{ vars.APP_ID }}\n          private-key: ${{ secrets.APP_PRIVATE_KEY }}\n",
               "facts": [
                 {
                   "query": {
                     "kind": "action.definition",
                     "repo": "actions/checkout",
                     "ref": "11d5960a326750d5838078e36cf38b85af677262"
+                  },
+                  "state": "found",
+                  "value": {
+                    "archive_substituted": false,
+                    "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                    "content": "runs:\n  using: node24\n  main: index.js\n",
+                    "file": "action.yml"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "action.definition",
+                    "repo": "actions/create-github-app-token",
+                    "ref": "d72941d797fd3113feb6b93fd0dec494b13a2547"
                   },
                   "state": "found",
                   "value": {
@@ -236189,6 +236158,15 @@
                     "kind": "action.runs-using",
                     "repo": "actions/checkout",
                     "ref": "11d5960a326750d5838078e36cf38b85af677262"
+                  },
+                  "state": "found",
+                  "value": "node24"
+                },
+                {
+                  "query": {
+                    "kind": "action.runs-using",
+                    "repo": "actions/create-github-app-token",
+                    "ref": "d72941d797fd3113feb6b93fd0dec494b13a2547"
                   },
                   "state": "found",
                   "value": "node24"
@@ -236206,7 +236184,7 @@
                   "query": {
                     "kind": "dependabot.version-updates",
                     "package_ecosystem": "github-actions",
-                    "input_path": "other-action-key.yml"
+                    "input_path": "ssh-key.release.yml"
                   },
                   "state": "found",
                   "value": true
@@ -236222,6 +236200,14 @@
                 {
                   "query": {
                     "kind": "git.commit-ref",
+                    "repo": "actions/create-github-app-token",
+                    "sha": "d72941d797fd3113feb6b93fd0dec494b13a2547"
+                  },
+                  "state": "absent"
+                },
+                {
+                  "query": {
+                    "kind": "git.commit-ref",
                     "repo": "webfactory/ssh-agent",
                     "sha": "a6f90b1f127823b31d4d4a8d96047790581349bd"
                   },
@@ -236231,6 +236217,14 @@
                   "query": {
                     "kind": "package.advisories",
                     "package": "actions/checkout"
+                  },
+                  "state": "found",
+                  "value": []
+                },
+                {
+                  "query": {
+                    "kind": "package.advisories",
+                    "package": "actions/create-github-app-token"
                   },
                   "state": "found",
                   "value": []
@@ -236270,6 +236264,14 @@
                 {
                   "query": {
                     "kind": "repo.archived",
+                    "repo": "actions/create-github-app-token"
+                  },
+                  "state": "found",
+                  "value": false
+                },
+                {
+                  "query": {
+                    "kind": "repo.archived",
                     "repo": "webfactory/ssh-agent"
                   },
                   "state": "found",
@@ -236277,9 +236279,329 @@
                 }
               ],
               "notes": {
-                "situation": "a job passes a secret to ssh-key of actions/checkout and to ssh-private-key of webfactory/ssh-agent.",
-                "reason": "a todo (the same file): a private key that does not expire sits in the secrets of the repository as in the true positive app-token (app-token.yml).",
-                "cause": "the rule reads only the input private-key of actions/create-github-app-token."
+                "situation": "a release job fetches the repository with a deploy key, registers a private SSH key in the SSH agent, and makes an installation token of a GitHub App with the private key of the App (#829).",
+                "reason": "each of the three private keys does not expire, and whoever reads a secret can fetch or push with the SSH key, or make installation tokens with every permission of the App, until someone revokes the key."
+              }
+            }
+          ],
+          "true_negatives": [
+            {
+              "input_kind": "workflow",
+              "name": "ssh-key.yml",
+              "text": "# situation: a job runs actions/checkout-malicious and webfactory/ssh-agent-x,\n#   whose names start with those of actions/checkout and webfactory/ssh-agent,\n#   with a secret in ssh-key and ssh-private-key, and passes a configuration\n#   variable to ssh-key of actions/checkout.\n# reason: the rule compares the whole name of the action, and reads only a\n#   secret in the input: a configuration variable is not a secret.\non: push\njobs:\n  release:\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    permissions: {}\n    steps:\n      - uses: actions/checkout-malicious@11d5960a326750d5838078e36cf38b85af677262 # v4\n        with:\n          ssh-key: ${{ secrets.DEPLOY_KEY }}\n      - uses: webfactory/ssh-agent-x@a6f90b1f127823b31d4d4a8d96047790581349bd # v0.9.1\n        with:\n          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}\n      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4\n        with:\n          ssh-key: ${{ vars.DEPLOY_KEY }}\n          persist-credentials: false\n",
+              "facts": [
+                {
+                  "query": {
+                    "kind": "action.definition",
+                    "repo": "actions/checkout",
+                    "ref": "11d5960a326750d5838078e36cf38b85af677262"
+                  },
+                  "state": "found",
+                  "value": {
+                    "archive_substituted": false,
+                    "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                    "content": "runs:\n  using: node24\n  main: index.js\n",
+                    "file": "action.yml"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "action.definition",
+                    "repo": "actions/checkout-malicious",
+                    "ref": "11d5960a326750d5838078e36cf38b85af677262"
+                  },
+                  "state": "found",
+                  "value": {
+                    "archive_substituted": false,
+                    "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                    "content": "runs:\n  using: node24\n  main: index.js\n",
+                    "file": "action.yml"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "action.definition",
+                    "repo": "webfactory/ssh-agent-x",
+                    "ref": "a6f90b1f127823b31d4d4a8d96047790581349bd"
+                  },
+                  "state": "found",
+                  "value": {
+                    "archive_substituted": false,
+                    "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                    "content": "runs:\n  using: node24\n  main: index.js\n",
+                    "file": "action.yml"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "action.runs-using",
+                    "repo": "actions/checkout",
+                    "ref": "11d5960a326750d5838078e36cf38b85af677262"
+                  },
+                  "state": "found",
+                  "value": "node24"
+                },
+                {
+                  "query": {
+                    "kind": "action.runs-using",
+                    "repo": "actions/checkout-malicious",
+                    "ref": "11d5960a326750d5838078e36cf38b85af677262"
+                  },
+                  "state": "found",
+                  "value": "node24"
+                },
+                {
+                  "query": {
+                    "kind": "action.runs-using",
+                    "repo": "webfactory/ssh-agent-x",
+                    "ref": "a6f90b1f127823b31d4d4a8d96047790581349bd"
+                  },
+                  "state": "found",
+                  "value": "node24"
+                },
+                {
+                  "query": {
+                    "kind": "dependabot.version-updates",
+                    "package_ecosystem": "github-actions",
+                    "input_path": "ssh-key.yml"
+                  },
+                  "state": "found",
+                  "value": true
+                },
+                {
+                  "query": {
+                    "kind": "git.commit-ref",
+                    "repo": "actions/checkout",
+                    "sha": "11d5960a326750d5838078e36cf38b85af677262"
+                  },
+                  "state": "absent"
+                },
+                {
+                  "query": {
+                    "kind": "git.commit-ref",
+                    "repo": "actions/checkout-malicious",
+                    "sha": "11d5960a326750d5838078e36cf38b85af677262"
+                  },
+                  "state": "absent"
+                },
+                {
+                  "query": {
+                    "kind": "git.commit-ref",
+                    "repo": "webfactory/ssh-agent-x",
+                    "sha": "a6f90b1f127823b31d4d4a8d96047790581349bd"
+                  },
+                  "state": "absent"
+                },
+                {
+                  "query": {
+                    "kind": "package.advisories",
+                    "package": "actions/checkout"
+                  },
+                  "state": "found",
+                  "value": []
+                },
+                {
+                  "query": {
+                    "kind": "package.advisories",
+                    "package": "actions/checkout-malicious"
+                  },
+                  "state": "found",
+                  "value": []
+                },
+                {
+                  "query": {
+                    "kind": "package.advisories",
+                    "package": "webfactory/ssh-agent-x"
+                  },
+                  "state": "found",
+                  "value": []
+                },
+                {
+                  "query": {
+                    "kind": "repo.action-list"
+                  },
+                  "state": "found",
+                  "value": [
+                    "*",
+                    "!untrusted/*",
+                    "!suspicious/*",
+                    "!tj-actions/changed-files@v39",
+                    "!docker://aquasec/trivy:*",
+                    "!example-org/unlisted-*",
+                    "!docker://example-org/unlisted-*",
+                    "!example-org/partly-listed/hidden@*"
+                  ]
+                },
+                {
+                  "query": {
+                    "kind": "repo.archived",
+                    "repo": "actions/checkout"
+                  },
+                  "state": "found",
+                  "value": false
+                },
+                {
+                  "query": {
+                    "kind": "repo.archived",
+                    "repo": "actions/checkout-malicious"
+                  },
+                  "state": "found",
+                  "value": false
+                },
+                {
+                  "query": {
+                    "kind": "repo.archived",
+                    "repo": "webfactory/ssh-agent-x"
+                  },
+                  "state": "found",
+                  "value": false
+                }
+              ],
+              "notes": {
+                "situation": "a job runs actions/checkout-malicious and webfactory/ssh-agent-x, whose names start with those of actions/checkout and webfactory/ssh-agent, with a secret in ssh-key and ssh-private-key, and passes a configuration variable to ssh-key of actions/checkout.",
+                "reason": "the rule compares the whole name of the action, and reads only a secret in the input: a configuration variable is not a secret."
+              }
+            }
+          ]
+        }
+      ],
+      "undetected_forms": [
+        {
+          "id": "key-file-run",
+          "text": "a run step that writes a secret to a key file and reads the file, such as echo \"$KEY\" > key.pem followed by openssl, ssh -i or a signer of a JWT: the rule reads only the private key inputs of the actions it knows, and does not read what a run does with a secret",
+          "finding_kinds": [
+            "private-key-in-secrets.app-token",
+            "private-key-in-secrets.ssh-key"
+          ],
+          "disposition": "todo",
+          "needs": [
+            "same-file"
+          ],
+          "examples": [
+            {
+              "input_kind": "workflow",
+              "name": "key-file-run.yml",
+              "text": "# situation: a run step writes the private key of a GitHub App from a secret\n#   to key.pem and signs the JWT of the App with openssl.\n# reason: a todo (the same file): the private key of the App, which does not\n#   expire, sits in the secrets of the repository as in the true positive\n#   app-token (app-token.yml).\n# cause: the rule reads only the input private-key of\n#   actions/create-github-app-token, and does not read what a run does with\n#   a secret.\non: push\njobs:\n  release:\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    permissions: {}\n    steps:\n      - env:\n          KEY: ${{ secrets.APP_PRIVATE_KEY }}\n        run: |\n          echo \"$KEY\" > key.pem\n          printf '%s' \"$HEADER.$PAYLOAD\" | openssl dgst -sha256 -sign key.pem\n",
+              "facts": [
+                {
+                  "query": {
+                    "kind": "repo.action-list"
+                  },
+                  "state": "found",
+                  "value": [
+                    "*",
+                    "!untrusted/*",
+                    "!suspicious/*",
+                    "!tj-actions/changed-files@v39",
+                    "!docker://aquasec/trivy:*",
+                    "!example-org/unlisted-*",
+                    "!docker://example-org/unlisted-*",
+                    "!example-org/partly-listed/hidden@*"
+                  ]
+                }
+              ],
+              "notes": {
+                "situation": "a run step writes the private key of a GitHub App from a secret to key.pem and signs the JWT of the App with openssl.",
+                "reason": "a todo (the same file): the private key of the App, which does not expire, sits in the secrets of the repository as in the true positive app-token (app-token.yml).",
+                "cause": "the rule reads only the input private-key of actions/create-github-app-token, and does not read what a run does with a secret."
+              }
+            }
+          ]
+        },
+        {
+          "id": "other-action-key",
+          "text": "a secret in the private key input of an action other than actions/create-github-app-token, actions/checkout and webfactory/ssh-agent, such as key of shimataro/ssh-key-action: the rule reads only private-key, ssh-key and ssh-private-key of those three actions",
+          "finding_kinds": [
+            "private-key-in-secrets.app-token",
+            "private-key-in-secrets.ssh-key"
+          ],
+          "disposition": "todo",
+          "needs": [
+            "same-file"
+          ],
+          "examples": [
+            {
+              "input_kind": "workflow",
+              "name": "other-action-key.yml",
+              "text": "# situation: a job passes a secret to key of shimataro/ssh-key-action, an\n#   input that the action describes as a private SSH key.\n# reason: a todo (the same file): a private key that does not expire sits in\n#   the secrets of the repository as in the true positive ssh-key.release.yml.\n# cause: the rule reads only private-key of actions/create-github-app-token,\n#   ssh-key of actions/checkout and ssh-private-key of webfactory/ssh-agent.\non: push\njobs:\n  release:\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    permissions: {}\n    steps:\n      - uses: shimataro/ssh-key-action@d4fffb50872869abe2d9a9098a6d9c5aa7d16be4 # v2.7.0\n        with:\n          key: ${{ secrets.SSH_PRIVATE_KEY }}\n          known_hosts: unnecessary\n",
+              "facts": [
+                {
+                  "query": {
+                    "kind": "action.definition",
+                    "repo": "shimataro/ssh-key-action",
+                    "ref": "d4fffb50872869abe2d9a9098a6d9c5aa7d16be4"
+                  },
+                  "state": "found",
+                  "value": {
+                    "archive_substituted": false,
+                    "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                    "content": "runs:\n  using: node24\n  main: index.js\n",
+                    "file": "action.yml"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "action.runs-using",
+                    "repo": "shimataro/ssh-key-action",
+                    "ref": "d4fffb50872869abe2d9a9098a6d9c5aa7d16be4"
+                  },
+                  "state": "found",
+                  "value": "node24"
+                },
+                {
+                  "query": {
+                    "kind": "dependabot.version-updates",
+                    "package_ecosystem": "github-actions",
+                    "input_path": "other-action-key.yml"
+                  },
+                  "state": "found",
+                  "value": true
+                },
+                {
+                  "query": {
+                    "kind": "git.commit-ref",
+                    "repo": "shimataro/ssh-key-action",
+                    "sha": "d4fffb50872869abe2d9a9098a6d9c5aa7d16be4"
+                  },
+                  "state": "absent"
+                },
+                {
+                  "query": {
+                    "kind": "package.advisories",
+                    "package": "shimataro/ssh-key-action"
+                  },
+                  "state": "found",
+                  "value": []
+                },
+                {
+                  "query": {
+                    "kind": "repo.action-list"
+                  },
+                  "state": "found",
+                  "value": [
+                    "*",
+                    "!untrusted/*",
+                    "!suspicious/*",
+                    "!tj-actions/changed-files@v39",
+                    "!docker://aquasec/trivy:*",
+                    "!example-org/unlisted-*",
+                    "!docker://example-org/unlisted-*",
+                    "!example-org/partly-listed/hidden@*"
+                  ]
+                },
+                {
+                  "query": {
+                    "kind": "repo.archived",
+                    "repo": "shimataro/ssh-key-action"
+                  },
+                  "state": "found",
+                  "value": false
+                }
+              ],
+              "notes": {
+                "situation": "a job passes a secret to key of shimataro/ssh-key-action, an input that the action describes as a private SSH key.",
+                "reason": "a todo (the same file): a private key that does not expire sits in the secrets of the repository as in the true positive ssh-key.release.yml.",
+                "cause": "the rule reads only private-key of actions/create-github-app-token, ssh-key of actions/checkout and ssh-private-key of webfactory/ssh-agent."
               }
             }
           ]
@@ -236288,7 +236610,8 @@
           "id": "remote-callee",
           "text": "a job or a step inside a reusable workflow of another repository (uses: owner/repo/.github/workflows/<file>@<ref>) whose content the fact workflow.definition does not give. For every rule: a run that does not ask the fact (a run without --online and without the answer in --facts). For a quality rule, also: a run where the linter asked the fact and got no answer (an answer of unknown: the GitHub API did not give the file), and a call deeper than the 3 levels of reusable workflows that the linter reads, for which the linter does not ask the fact. The rule reads a reusable workflow of another repository only from the answer of workflow.definition. For a rule that is not a quality rule (a rule with a threat), the last two forms are the inconclusive kind remote-callee-unknown, not this form",
           "finding_kinds": [
-            "private-key-in-secrets.app-token"
+            "private-key-in-secrets.app-token",
+            "private-key-in-secrets.ssh-key"
           ],
           "disposition": "todo",
           "needs": [

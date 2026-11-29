@@ -492,7 +492,9 @@
       "name": "PrivateKeyInSecrets",
       "doc": "PrivateKeyInSecrets is what private-key-in-secrets reads.",
       "fields": [
-        "app-key-secret.job"
+        "app-key-secret.job",
+        "app-key-secret.action",
+        "app-key-secret.input"
       ],
       "fixes": []
     },

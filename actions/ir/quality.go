@@ -39,11 +39,22 @@ func (x *IR) allJobTimeouts() []*JobTimeout {
 	return x.jobTimeouts
 }
 
-// allAppKeySecrets are the steps of actions/create-github-app-token, in
-// any case of its owner and name and at any ref, whose private-key reads a
-// secret other than the job's token. A step of another action, a run that
-// writes the key to a file, and a callee of another repository are not
-// read.
+// privateKeyInputs are the inputs that the action.yml of each action
+// describes as a private key: private-key of
+// actions/create-github-app-token, ssh-key of actions/checkout ("SSH key used to fetch the repository") and
+// ssh-private-key of webfactory/ssh-agent ("Private SSH key to register in
+// the SSH agent"). The owner and the name are compared whole, in any case.
+var privateKeyInputs = []struct{ owner, repo, input string }{
+	{"actions", "create-github-app-token", "private-key"},
+	{"actions", "checkout", "ssh-key"},
+	{"webfactory", "ssh-agent", "ssh-private-key"},
+}
+
+// allAppKeySecrets are the steps of an action of privateKeyInputs, in any
+// case of its owner and name and at any ref, whose private key input reads
+// a secret other than the job's token. A step of another action, a run
+// that writes the key to a file, and a callee of another repository are
+// not read.
 func (x *IR) allAppKeySecrets() []*AppKeySecret {
 	x.once(SummaryAppKeySecret, func() {
 		w := x.workflow
@@ -57,17 +68,23 @@ func (x *IR) allAppKeySecrets() []*AppKeySecret {
 			}
 			j := je.Value.Value
 			for _, s := range j.Steps.Value.Items {
-				if s.Uses.Status != workflow.Present || !remoteAction(s.Uses.Value, "actions", "create-github-app-token", "") {
+				if s.Uses.Status != workflow.Present {
 					continue
 				}
-				v, ok := stepInput(s, "private-key")
-				if !ok {
-					continue
+				for _, k := range privateKeyInputs {
+					if !remoteAction(s.Uses.Value, k.owner, k.repo, "") {
+						continue
+					}
+					v, ok := stepInput(s, k.input)
+					if !ok {
+						continue
+					}
+					if r := job.SecretsOf(v); !r.All && len(r.Names) == 0 {
+						continue
+					}
+					out = append(out, &AppKeySecret{key: keyOf(x.paths, x.input, x.tree, s.Base), at: x.handleOf(v.Base), job: j.ID.AsString(),
+						action: k.owner + "/" + k.repo, input: k.input})
 				}
-				if r := job.SecretsOf(v); !r.All && len(r.Names) == 0 {
-					continue
-				}
-				out = append(out, &AppKeySecret{key: keyOf(x.paths, x.input, x.tree, s.Base), at: x.handleOf(v.Base), job: j.ID.AsString()})
 			}
 		}
 		x.appKeySecrets = out

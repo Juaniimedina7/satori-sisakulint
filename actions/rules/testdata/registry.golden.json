@@ -48667,11 +48667,13 @@
     {
       "id": "private-key-in-secrets",
       "default_run": "named",
-      "problem": "a step passes a secret to private-key of actions/create-github-app-token, so the private key of the GitHub App, which does not expire, is kept in the secrets of the repository or the organization",
-      "expected": "the private key of a GitHub App is kept where a workflow does not read it whole, such as a key management service that signs the JWT of the App",
+      "problem": "a step passes a secret to private-key of actions/create-github-app-token, ssh-key of actions/checkout or ssh-private-key of webfactory/ssh-agent, so a private key that does not expire is kept in the secrets of the repository or the organization",
+      "expected": "a private key is kept where a workflow does not read it whole, such as a key management service that signs the JWT of a GitHub App, or a token that expires is used in place of an SSH key",
       "citations": [
         "https://github.com/actions/create-github-app-token#private-key",
-        "https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/managing-private-keys-for-github-apps"
+        "https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/managing-private-keys-for-github-apps",
+        "https://github.com/actions/checkout/blob/main/action.yml",
+        "https://github.com/webfactory/ssh-agent/blob/master/action.yml"
       ],
       "targets": [
         "workflow"
@@ -48702,14 +48704,36 @@
               "text": "# situation: a job runs actions/create-github-app-token-malicious, whose name\n#   starts with that of actions/create-github-app-token, with a secret in its\n#   input private-key.\n# reason: the rule compares the whole name of the action, and this step does\n#   not run actions/create-github-app-token.\non: push\njobs:\n  release:\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    permissions: {}\n    steps:\n      - uses: actions/create-github-app-token-malicious@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1.12.0\n        with:\n          app-id: ${{ vars.APP_ID }}\n          private-key: ${{ secrets.APP_PRIVATE_KEY }}\n"
             }
           ]
+        },
+        {
+          "id": "private-key-in-secrets.ssh-key",
+          "detected": "a step of the job {job} passes a secret to {input} of {action}",
+          "consequence": "the private SSH key lasts until someone removes its public key, and whoever reads the secret can fetch, and with a deploy key that can write, push to every repository that accepts the key",
+          "remedy": "keep the private key outside the repository secrets, use the GITHUB_TOKEN or an installation token of a GitHub App that expires, or keep the secret in an environment with required reviewers",
+          "fact_kinds": [],
+          "true_positives": [
+            {
+              "input_kind": "workflow",
+              "name": "ssh-key.release.yml",
+              "text": "# situation: a release job fetches the repository with a deploy key,\n#   registers a private SSH key in the SSH agent, and makes an installation\n#   token of a GitHub App with the private key of the App (#829).\n# reason: each of the three private keys does not expire, and whoever reads\n#   a secret can fetch or push with the SSH key, or make installation tokens\n#   with every permission of the App, until someone revokes the key.\non: push\njobs:\n  release:\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    permissions: {}\n    steps:\n      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4\n        with:\n          ssh-key: ${{ secrets.DEPLOY_KEY }}\n          persist-credentials: false\n      - uses: webfactory/ssh-agent@a6f90b1f127823b31d4d4a8d96047790581349bd # v0.9.1\n        with:\n          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}\n      - uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1.12.0\n        with:\n          app-id: ${{ vars.APP_ID }}\n          private-key: ${{ secrets.APP_PRIVATE_KEY }}\n"
+            }
+          ],
+          "true_negatives": [
+            {
+              "input_kind": "workflow",
+              "name": "ssh-key.yml",
+              "text": "# situation: a job runs actions/checkout-malicious and webfactory/ssh-agent-x,\n#   whose names start with those of actions/checkout and webfactory/ssh-agent,\n#   with a secret in ssh-key and ssh-private-key, and passes a configuration\n#   variable to ssh-key of actions/checkout.\n# reason: the rule compares the whole name of the action, and reads only a\n#   secret in the input: a configuration variable is not a secret.\non: push\njobs:\n  release:\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    permissions: {}\n    steps:\n      - uses: actions/checkout-malicious@11d5960a326750d5838078e36cf38b85af677262 # v4\n        with:\n          ssh-key: ${{ secrets.DEPLOY_KEY }}\n      - uses: webfactory/ssh-agent-x@a6f90b1f127823b31d4d4a8d96047790581349bd # v0.9.1\n        with:\n          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}\n      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4\n        with:\n          ssh-key: ${{ vars.DEPLOY_KEY }}\n          persist-credentials: false\n"
+            }
+          ]
         }
       ],
       "undetected_forms": [
         {
           "id": "key-file-run",
-          "text": "a run step that writes a secret to a key file and reads the file, such as echo \"$KEY\" > key.pem followed by openssl, ssh -i or a signer of a JWT: the rule reads only the input private-key of actions/create-github-app-token, and does not read what a run does with a secret",
+          "text": "a run step that writes a secret to a key file and reads the file, such as echo \"$KEY\" > key.pem followed by openssl, ssh -i or a signer of a JWT: the rule reads only the private key inputs of the actions it knows, and does not read what a run does with a secret",
           "finding_kinds": [
-            "private-key-in-secrets.app-token"
+            "private-key-in-secrets.app-token",
+            "private-key-in-secrets.ssh-key"
           ],
           "disposition": "todo",
           "needs": [
@@ -48725,9 +48749,10 @@
         },
         {
           "id": "other-action-key",
-          "text": "a secret in the private key input of another action, such as ssh-key of actions/checkout or ssh-private-key of webfactory/ssh-agent: the rule reads only the input private-key of actions/create-github-app-token",
+          "text": "a secret in the private key input of an action other than actions/create-github-app-token, actions/checkout and webfactory/ssh-agent, such as key of shimataro/ssh-key-action: the rule reads only private-key, ssh-key and ssh-private-key of those three actions",
           "finding_kinds": [
-            "private-key-in-secrets.app-token"
+            "private-key-in-secrets.app-token",
+            "private-key-in-secrets.ssh-key"
           ],
           "disposition": "todo",
           "needs": [
@@ -48737,7 +48762,7 @@
             {
               "input_kind": "workflow",
               "name": "other-action-key.yml",
-              "text": "# situation: a job passes a secret to ssh-key of actions/checkout and to\n#   ssh-private-key of webfactory/ssh-agent.\n# reason: a todo (the same file): a private key that does not expire sits in\n#   the secrets of the repository as in the true positive app-token\n#   (app-token.yml).\n# cause: the rule reads only the input private-key of\n#   actions/create-github-app-token.\non: push\njobs:\n  release:\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    permissions: {}\n    steps:\n      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4\n        with:\n          ssh-key: ${{ secrets.DEPLOY_KEY }}\n          persist-credentials: false\n      - uses: webfactory/ssh-agent@a6f90b1f127823b31d4d4a8d96047790581349bd # v0.9.1\n        with:\n          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}\n"
+              "text": "# situation: a job passes a secret to key of shimataro/ssh-key-action, an\n#   input that the action describes as a private SSH key.\n# reason: a todo (the same file): a private key that does not expire sits in\n#   the secrets of the repository as in the true positive ssh-key.release.yml.\n# cause: the rule reads only private-key of actions/create-github-app-token,\n#   ssh-key of actions/checkout and ssh-private-key of webfactory/ssh-agent.\non: push\njobs:\n  release:\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    permissions: {}\n    steps:\n      - uses: shimataro/ssh-key-action@d4fffb50872869abe2d9a9098a6d9c5aa7d16be4 # v2.7.0\n        with:\n          key: ${{ secrets.SSH_PRIVATE_KEY }}\n          known_hosts: unnecessary\n"
             }
           ]
         },
@@ -48745,7 +48770,8 @@
           "id": "remote-callee",
           "text": "a job or a step inside a reusable workflow of another repository (uses: owner/repo/.github/workflows/<file>@<ref>) whose content the fact workflow.definition does not give. For every rule: a run that does not ask the fact (a run without --online and without the answer in --facts). For a quality rule, also: a run where the linter asked the fact and got no answer (an answer of unknown: the GitHub API did not give the file), and a call deeper than the 3 levels of reusable workflows that the linter reads, for which the linter does not ask the fact. The rule reads a reusable workflow of another repository only from the answer of workflow.definition. For a rule that is not a quality rule (a rule with a threat), the last two forms are the inconclusive kind remote-callee-unknown, not this form",
           "finding_kinds": [
-            "private-key-in-secrets.app-token"
+            "private-key-in-secrets.app-token",
+            "private-key-in-secrets.ssh-key"
           ],
           "disposition": "todo",
           "needs": [

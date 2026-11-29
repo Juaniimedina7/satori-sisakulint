@@ -1,0 +1,24 @@
+# situation: a release job fetches the repository with a deploy key,
+#   registers a private SSH key in the SSH agent, and makes an installation
+#   token of a GitHub App with the private key of the App (#829).
+# reason: each of the three private keys does not expire, and whoever reads
+#   a secret can fetch or push with the SSH key, or make installation tokens
+#   with every permission of the App, until someone revokes the key.
+on: push
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ssh-key: ${{ secrets.DEPLOY_KEY }}
+          persist-credentials: false
+      - uses: webfactory/ssh-agent@a6f90b1f127823b31d4d4a8d96047790581349bd # v0.9.1
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+      - uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1.12.0
+        with:
+          app-id: ${{ vars.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}

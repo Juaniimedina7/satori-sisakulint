@@ -1,14 +1,9 @@
 {"schema":"sisakulint/facts/v0","facts":[
-{"query":{"kind":"action.definition","repo":"actions/checkout","ref":"11d5960a326750d5838078e36cf38b85af677262"},"state":"found","value":{"commit":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","file":"action.yml","content":"runs:\n  using: node24\n  main: index.js\n","archive_substituted":false}},
-{"query":{"kind":"action.definition","repo":"webfactory/ssh-agent","ref":"a6f90b1f127823b31d4d4a8d96047790581349bd"},"state":"found","value":{"commit":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","file":"action.yml","content":"runs:\n  using: node24\n  main: index.js\n","archive_substituted":false}},
-{"query":{"kind":"action.runs-using","repo":"actions/checkout","ref":"11d5960a326750d5838078e36cf38b85af677262"},"state":"found","value":"node24"},
-{"query":{"kind":"action.runs-using","repo":"webfactory/ssh-agent","ref":"a6f90b1f127823b31d4d4a8d96047790581349bd"},"state":"found","value":"node24"},
+{"query":{"kind":"action.definition","repo":"shimataro/ssh-key-action","ref":"d4fffb50872869abe2d9a9098a6d9c5aa7d16be4"},"state":"found","value":{"commit":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","file":"action.yml","content":"runs:\n  using: node24\n  main: index.js\n","archive_substituted":false}},
+{"query":{"kind":"action.runs-using","repo":"shimataro/ssh-key-action","ref":"d4fffb50872869abe2d9a9098a6d9c5aa7d16be4"},"state":"found","value":"node24"},
 {"query":{"kind":"dependabot.version-updates","package_ecosystem":"github-actions","input_path":"other-action-key.yml"},"state":"found","value":true},
-{"query":{"kind":"git.commit-ref","repo":"actions/checkout","sha":"11d5960a326750d5838078e36cf38b85af677262"},"state":"absent"},
-{"query":{"kind":"git.commit-ref","repo":"webfactory/ssh-agent","sha":"a6f90b1f127823b31d4d4a8d96047790581349bd"},"state":"absent"},
-{"query":{"kind":"package.advisories","package":"actions/checkout"},"state":"found","value":[]},
-{"query":{"kind":"package.advisories","package":"webfactory/ssh-agent"},"state":"found","value":[]},
+{"query":{"kind":"git.commit-ref","repo":"shimataro/ssh-key-action","sha":"d4fffb50872869abe2d9a9098a6d9c5aa7d16be4"},"state":"absent"},
+{"query":{"kind":"package.advisories","package":"shimataro/ssh-key-action"},"state":"found","value":[]},
 {"query":{"kind":"repo.action-list"},"state":"found","value":["*","!untrusted/*","!suspicious/*","!tj-actions/changed-files@v39","!docker://aquasec/trivy:*","!example-org/unlisted-*","!docker://example-org/unlisted-*","!example-org/partly-listed/hidden@*"]},
-{"query":{"kind":"repo.archived","repo":"actions/checkout"},"state":"found","value":false},
-{"query":{"kind":"repo.archived","repo":"webfactory/ssh-agent"},"state":"found","value":false}
+{"query":{"kind":"repo.archived","repo":"shimataro/ssh-key-action"},"state":"found","value":false}
 ]}

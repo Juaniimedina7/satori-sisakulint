@@ -8585,6 +8585,98 @@
       "related": []
     },
     {
+      "rule": "impostor-commit",
+      "severity": "high",
+      "certainty": "conditional",
+      "kind_id": "impostor-commit.fork-commit",
+      "detected": "webfactory/ssh-agent@a6f90b1f127823b31d4d4a8d96047790581349bd is pinned to a commit that no branch and no tag of webfactory/ssh-agent has",
+      "consequence": "the step runs the code of a commit that exists only in a fork repository, and any GitHub user can create a fork repository and push commits to the fork repository; when no repository has the commit, the job fails in the step Set up job, and no step of the job runs",
+      "remedy": "pin a commit of a branch or a tag of the repository",
+      "fingerprint": "0da8fbf6dc99ce133131208df0c6ab3512cc2a705c6c1e8a24db435c416982d0",
+      "args": {
+        "kind_id": "impostor-commit.fork-commit",
+        "uses": "webfactory/ssh-agent@a6f90b1f127823b31d4d4a8d96047790581349bd",
+        "repo": "webfactory/ssh-agent",
+        "sha": "a6f90b1f127823b31d4d4a8d96047790581349bd"
+      },
+      "path": [
+        {
+          "role": "finding",
+          "input": ".github/workflows/quality.yml",
+          "line": 72,
+          "column": 36,
+          "key_path": "jobs.app-token.steps[1].uses",
+          "job": "app-token",
+          "step": "#2",
+          "source": "      - uses: webfactory/ssh-agent@a6f90b1f127823b31d4d4a8d96047790581349bd # v0.9.1",
+          "snippet": [
+            {
+              "line": 72,
+              "text": "      - uses: webfactory/ssh-agent@a6f90b1f127823b31d4d4a8d96047790581349bd # v0.9.1",
+              "at": true
+            },
+            {
+              "line": 73,
+              "text": "        with:"
+            },
+            {
+              "line": 74,
+              "text": "          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}"
+            }
+          ]
+        }
+      ],
+      "related": [],
+      "condition": {
+        "id": 0,
+        "op": "leaf",
+        "text": "{\"query\":{\"kind\":\"git.commit-ref\",\"repo\":\"webfactory/ssh-agent\",\"sha\":\"a6f90b1f127823b31d4d4a8d96047790581349bd\"},\"absent\":true}",
+        "truth": "unknown"
+      }
+    },
+    {
+      "rule": "known-vulnerable-actions",
+      "severity": "critical",
+      "certainty": "inconclusive",
+      "kind_id": "known-vulnerable-actions.advisories-unknown",
+      "kind_text": "the advisories of the package are not known: no file of facts answers, and --online was not given or failed",
+      "detected": "the advisories of webfactory/ssh-agent are not known (not in the file of facts)",
+      "consequence": "a uses of another repository runs a version that an advisory of the GitHub Advisory Database says is vulnerable",
+      "remedy": "the rule known-vulnerable-actions examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
+      "fingerprint": "afeb7c3eb94da54282ad9d01f505c484821868e992efda12e57c450defa78fb3",
+      "args": {
+        "kind_id": "known-vulnerable-actions.advisories-unknown"
+      },
+      "path": [
+        {
+          "role": "finding",
+          "input": ".github/workflows/quality.yml",
+          "line": 72,
+          "column": 36,
+          "key_path": "jobs.app-token.steps[1].uses",
+          "job": "app-token",
+          "step": "#2",
+          "source": "      - uses: webfactory/ssh-agent@a6f90b1f127823b31d4d4a8d96047790581349bd # v0.9.1",
+          "snippet": [
+            {
+              "line": 72,
+              "text": "      - uses: webfactory/ssh-agent@a6f90b1f127823b31d4d4a8d96047790581349bd # v0.9.1",
+              "at": true
+            },
+            {
+              "line": 73,
+              "text": "        with:"
+            },
+            {
+              "line": 74,
+              "text": "          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}"
+            }
+          ]
+        }
+      ],
+      "related": []
+    },
+    {
       "rule": "dangerous-triggers",
       "severity": "high",
       "certainty": "confirmed",
@@ -13553,6 +13645,32 @@
               "text": "          private-key: ${{ secrets.APP_PRIVATE_KEY }}"
             }
           ]
+        },
+        {
+          "role": "related",
+          "input": ".github/workflows/quality.yml",
+          "line": 72,
+          "column": 36,
+          "key_path": "jobs.app-token.steps[1].uses",
+          "job": "app-token",
+          "step": "#2",
+          "note": "another uses that is not updated",
+          "source": "      - uses: webfactory/ssh-agent@a6f90b1f127823b31d4d4a8d96047790581349bd # v0.9.1",
+          "snippet": [
+            {
+              "line": 72,
+              "text": "      - uses: webfactory/ssh-agent@a6f90b1f127823b31d4d4a8d96047790581349bd # v0.9.1",
+              "at": true
+            },
+            {
+              "line": 73,
+              "text": "        with:"
+            },
+            {
+              "line": 74,
+              "text": "          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}"
+            }
+          ]
         }
       ],
       "condition": {
@@ -14889,6 +15007,121 @@
       }
     },
     {
+      "rule": "archived-uses",
+      "certainty": "conditional",
+      "kind_id": "archived-uses.archived-repository",
+      "detected": "webfactory/ssh-agent@a6f90b1f127823b31d4d4a8d96047790581349bd names webfactory/ssh-agent, a repository that is archived",
+      "consequence": "an archived repository is read-only and is no longer maintained: when an error or a vulnerability is found in the action or the reusable workflow, the repository gets no fixed version, and the runner still runs the version that the uses names (the rule known-vulnerable-actions of this linter reports an advisory of the GitHub Advisory Database about the action)",
+      "remedy": "replace the action or the reusable workflow with one that is maintained, or fork the repository, maintain the fork, and point the uses to the fork",
+      "fingerprint": "ce041d7f2d205b1c0c57fcbf1629a725a3e828138c154a049fc43a24b0255385",
+      "args": {
+        "kind_id": "archived-uses.archived-repository",
+        "uses": "webfactory/ssh-agent@a6f90b1f127823b31d4d4a8d96047790581349bd",
+        "repo": "webfactory/ssh-agent"
+      },
+      "path": [
+        {
+          "role": "finding",
+          "input": ".github/workflows/quality.yml",
+          "line": 72,
+          "column": 36,
+          "key_path": "jobs.app-token.steps[1].uses",
+          "job": "app-token",
+          "step": "#2",
+          "source": "      - uses: webfactory/ssh-agent@a6f90b1f127823b31d4d4a8d96047790581349bd # v0.9.1",
+          "snippet": [
+            {
+              "line": 72,
+              "text": "      - uses: webfactory/ssh-agent@a6f90b1f127823b31d4d4a8d96047790581349bd # v0.9.1",
+              "at": true
+            },
+            {
+              "line": 73,
+              "text": "        with:"
+            },
+            {
+              "line": 74,
+              "text": "          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}"
+            }
+          ]
+        }
+      ],
+      "related": [],
+      "condition": {
+        "id": 0,
+        "op": "leaf",
+        "text": "{\"query\":{\"kind\":\"repo.archived\",\"repo\":\"webfactory/ssh-agent\"},\"eq\":true}",
+        "truth": "unknown"
+      }
+    },
+    {
+      "rule": "deprecated-node-runtime",
+      "certainty": "conditional",
+      "kind_id": "deprecated-node-runtime.used-action",
+      "detected": "the action webfactory/ssh-agent@a6f90b1f127823b31d4d4a8d96047790581349bd declares runs.using: node12, node16 or node20, an older Node.js version than node24",
+      "consequence": "GitHub-hosted runners run the action on Node.js 24 (seen on 2026-10-20), not on the Node.js version that the action declares, and add a warning to every run of every job that uses the action; code of the action that depends on the declared Node.js version may behave differently on Node.js 24",
+      "remedy": "use a version of the action whose runs.using is node24, ask the maintainer of the action for such a version, or replace the action with one that is maintained",
+      "fingerprint": "c71560a67adb345c124ef5b29475c8b7e9ceb472c37d04f60a269d478e92bd27",
+      "args": {
+        "kind_id": "deprecated-node-runtime.used-action",
+        "uses": "webfactory/ssh-agent@a6f90b1f127823b31d4d4a8d96047790581349bd",
+        "runs_using": "node12, node16 or node20"
+      },
+      "path": [
+        {
+          "role": "finding",
+          "input": ".github/workflows/quality.yml",
+          "line": 72,
+          "column": 36,
+          "key_path": "jobs.app-token.steps[1].uses",
+          "job": "app-token",
+          "step": "#2",
+          "source": "      - uses: webfactory/ssh-agent@a6f90b1f127823b31d4d4a8d96047790581349bd # v0.9.1",
+          "snippet": [
+            {
+              "line": 72,
+              "text": "      - uses: webfactory/ssh-agent@a6f90b1f127823b31d4d4a8d96047790581349bd # v0.9.1",
+              "at": true
+            },
+            {
+              "line": 73,
+              "text": "        with:"
+            },
+            {
+              "line": 74,
+              "text": "          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}"
+            }
+          ]
+        }
+      ],
+      "related": [],
+      "condition": {
+        "id": 0,
+        "op": "any",
+        "parts": [
+          {
+            "id": 1,
+            "op": "leaf",
+            "text": "{\"query\":{\"kind\":\"action.runs-using\",\"repo\":\"webfactory/ssh-agent\",\"ref\":\"a6f90b1f127823b31d4d4a8d96047790581349bd\"},\"eq\":\"node12\"}",
+            "truth": "unknown"
+          },
+          {
+            "id": 2,
+            "op": "leaf",
+            "text": "{\"query\":{\"kind\":\"action.runs-using\",\"repo\":\"webfactory/ssh-agent\",\"ref\":\"a6f90b1f127823b31d4d4a8d96047790581349bd\"},\"eq\":\"node16\"}",
+            "truth": "unknown"
+          },
+          {
+            "id": 3,
+            "op": "leaf",
+            "text": "{\"query\":{\"kind\":\"action.runs-using\",\"repo\":\"webfactory/ssh-agent\",\"ref\":\"a6f90b1f127823b31d4d4a8d96047790581349bd\"},\"eq\":\"node20\"}",
+            "truth": "unknown"
+          }
+        ],
+        "truth": "unknown"
+      }
+    },
+    {
       "rule": "allowed-actions",
       "certainty": "confirmed",
       "kind_id": "allowed-actions.unpinned-action",
@@ -16086,7 +16319,10 @@
         "      - uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1.12.0",
         "        with:",
         "          app-id: ${{ vars.APP_ID }}",
-        "          private-key: ${{ secrets.APP_PRIVATE_KEY }}"
+        "          private-key: ${{ secrets.APP_PRIVATE_KEY }}",
+        "      - uses: webfactory/ssh-agent@a6f90b1f127823b31d4d4a8d96047790581349bd # v0.9.1",
+        "        with:",
+        "          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}"
       ]
     },
     {

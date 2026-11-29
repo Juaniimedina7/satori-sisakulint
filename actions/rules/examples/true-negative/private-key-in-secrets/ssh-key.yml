@@ -1,0 +1,23 @@
+# situation: a job runs actions/checkout-malicious and webfactory/ssh-agent-x,
+#   whose names start with those of actions/checkout and webfactory/ssh-agent,
+#   with a secret in ssh-key and ssh-private-key, and passes a configuration
+#   variable to ssh-key of actions/checkout.
+# reason: the rule compares the whole name of the action, and reads only a
+#   secret in the input: a configuration variable is not a secret.
+on: push
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: actions/checkout-malicious@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ssh-key: ${{ secrets.DEPLOY_KEY }}
+      - uses: webfactory/ssh-agent-x@a6f90b1f127823b31d4d4a8d96047790581349bd # v0.9.1
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ssh-key: ${{ vars.DEPLOY_KEY }}
+          persist-credentials: false

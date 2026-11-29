@@ -20,7 +20,7 @@ var snake = regexp.MustCompile(`^[a-z][a-z0-9]*(_[a-z0-9]+)*$`)
 func IsSnake(s string) bool { return snake.MatchString(s) }
 
 // initialisms are the parts Go writes in capitals.
-var initialisms = map[string]string{"ai": "AI", "api": "API", "pr": "PR", "id": "ID", "sha": "SHA", "url": "URL", "github": "GitHub", "ghsa": "GHSA", "json": "JSON"}
+var initialisms = map[string]string{"ai": "AI", "api": "API", "pr": "PR", "id": "ID", "sha": "SHA", "url": "URL", "github": "GitHub", "ghsa": "GHSA", "json": "JSON", "ssh": "SSH"}
 
 // GoName is the Go name of s, whose parts are joined by ., - or _:
 // fork-pr-author is ForkPRAuthor, test.repo-flag is TestRepoFlag, sha is

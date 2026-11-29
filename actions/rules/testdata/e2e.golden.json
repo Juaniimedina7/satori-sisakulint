@@ -9406,6 +9406,43 @@
       "fingerprint": "f5975883a6b677760890a785ba27a86b2a43f386506b65fcdcb1d4cbbbe14fba"
     },
     {
+      "rule": "commit-sha",
+      "severity": "high",
+      "certainty": "confirmed",
+      "location": {
+        "file": {
+          "input": ".github/workflows/quality.yml"
+        },
+        "start": 1427,
+        "end": 1433,
+        "line": 51,
+        "column": 36,
+        "exact": true,
+        "via": []
+      },
+      "args": {
+        "kind_id": "commit-sha.unpinned",
+        "uses": "webfactory/ssh-agent@v0.9.1",
+        "repo": "webfactory/ssh-agent",
+        "ref": "v0.9.1"
+      },
+      "detected": "webfactory/ssh-agent@v0.9.1 is not pinned to a full commit SHA",
+      "consequence": "whoever can move the ref decides what runs here",
+      "remedy": "pin the uses to a full commit SHA",
+      "related": [],
+      "evidence": [],
+      "call_paths": [],
+      "no_fix": {
+        "reason": "manual",
+        "queries": [],
+        "note": "v0.9.1 is not in the repository webfactory/ssh-agent as a tag, a branch or a full commit SHA"
+      },
+      "key_path": "jobs.app-token.steps[1].uses",
+      "span_text": "v0.9.1",
+      "span_lines": "- uses: webfactory/ssh-agent@v0.9.1",
+      "fingerprint": "071229536221b0ea0f2d7962e8d849f8f6c669cc51e151284878d2c5877703ff"
+    },
+    {
       "rule": "dangerous-triggers",
       "severity": "high",
       "certainty": "confirmed",
@@ -17845,6 +17882,20 @@
             "via": []
           },
           "note": "another uses that is not updated"
+        },
+        {
+          "location": {
+            "file": {
+              "input": ".github/workflows/quality.yml"
+            },
+            "start": 1427,
+            "end": 1433,
+            "line": 51,
+            "column": 36,
+            "exact": true,
+            "via": []
+          },
+          "note": "another uses that is not updated"
         }
       ],
       "evidence": [],
@@ -18994,6 +19045,161 @@
       "related": [],
       "evidence": [],
       "fingerprint": "909aba26d68ab733c8355190445b526b48ef102b46b0883ef1c7be344bcbbdae"
+    },
+    {
+      "rule": "allowed-actions",
+      "certainty": "confirmed",
+      "location": {
+        "file": {
+          "input": ".github/workflows/quality.yml"
+        },
+        "start": 1427,
+        "end": 1433,
+        "line": 51,
+        "column": 36,
+        "exact": true,
+        "via": []
+      },
+      "args": {
+        "kind_id": "allowed-actions.unpinned-action",
+        "uses": "webfactory/ssh-agent@v0.9.1"
+      },
+      "detected": "webfactory/ssh-agent@v0.9.1 names an action by a tag or a branch, not by a full commit SHA, and the setting of allowed actions of GitHub (repo.allowed-actions) requires a full commit SHA for each action (sha_pinning_required). This kind does not apply to a uses of a reusable workflow or of a Docker image, which may name a tag under the setting",
+      "consequence": "GitHub fails the job of the uses in the step \"Set up job\", before any step of the job runs, and the job shows the error in its log; the jobs whose needs does not name the failed job still run",
+      "remedy": "name the action by the full commit SHA of the commit that the tag or the branch names, such as owner/repo@ followed by the 40 hexadecimal digits of the SHA",
+      "related": [],
+      "evidence": [],
+      "condition": {
+        "query": {
+          "kind": "repo.allowed-actions"
+        },
+        "eq": {
+          "allowed_actions": "selected",
+          "github_owned_allowed": true,
+          "patterns_allowed": [
+            "*",
+            "!lycheeverse/*",
+            "!inner/*"
+          ],
+          "sha_pinning_required": true,
+          "verified_allowed": false
+        }
+      },
+      "fingerprint": "a0fc19d4f22ccc0766117b9df751e4a566d3dd8e3e7cd476feeaec3f2f5ea4f1"
+    },
+    {
+      "rule": "archived-uses",
+      "certainty": "conditional",
+      "location": {
+        "file": {
+          "input": ".github/workflows/quality.yml"
+        },
+        "start": 1427,
+        "end": 1433,
+        "line": 51,
+        "column": 36,
+        "exact": true,
+        "via": []
+      },
+      "args": {
+        "kind_id": "archived-uses.archived-repository",
+        "uses": "webfactory/ssh-agent@v0.9.1",
+        "repo": "webfactory/ssh-agent"
+      },
+      "detected": "webfactory/ssh-agent@v0.9.1 names webfactory/ssh-agent, a repository that is archived",
+      "consequence": "an archived repository is read-only and is no longer maintained: when an error or a vulnerability is found in the action or the reusable workflow, the repository gets no fixed version, and the runner still runs the version that the uses names (the rule known-vulnerable-actions of this linter reports an advisory of the GitHub Advisory Database about the action)",
+      "remedy": "replace the action or the reusable workflow with one that is maintained, or fork the repository, maintain the fork, and point the uses to the fork",
+      "related": [],
+      "evidence": [],
+      "condition": {
+        "query": {
+          "kind": "repo.archived",
+          "repo": "webfactory/ssh-agent"
+        },
+        "eq": true
+      },
+      "fingerprint": "ce041d7f2d205b1c0c57fcbf1629a725a3e828138c154a049fc43a24b0255385"
+    },
+    {
+      "rule": "deprecated-node-runtime",
+      "certainty": "conditional",
+      "location": {
+        "file": {
+          "input": ".github/workflows/quality.yml"
+        },
+        "start": 1427,
+        "end": 1433,
+        "line": 51,
+        "column": 36,
+        "exact": true,
+        "via": []
+      },
+      "args": {
+        "kind_id": "deprecated-node-runtime.used-action",
+        "uses": "webfactory/ssh-agent@v0.9.1",
+        "runs_using": "node12, node16 or node20"
+      },
+      "detected": "the action webfactory/ssh-agent@v0.9.1 declares runs.using: node12, node16 or node20, an older Node.js version than node24",
+      "consequence": "GitHub-hosted runners run the action on Node.js 24 (seen on 2026-10-20), not on the Node.js version that the action declares, and add a warning to every run of every job that uses the action; code of the action that depends on the declared Node.js version may behave differently on Node.js 24",
+      "remedy": "use a version of the action whose runs.using is node24, ask the maintainer of the action for such a version, or replace the action with one that is maintained",
+      "related": [],
+      "evidence": [],
+      "condition": {
+        "any": [
+          {
+            "query": {
+              "kind": "action.runs-using",
+              "repo": "webfactory/ssh-agent",
+              "ref": "v0.9.1"
+            },
+            "eq": "node12"
+          },
+          {
+            "query": {
+              "kind": "action.runs-using",
+              "repo": "webfactory/ssh-agent",
+              "ref": "v0.9.1"
+            },
+            "eq": "node16"
+          },
+          {
+            "query": {
+              "kind": "action.runs-using",
+              "repo": "webfactory/ssh-agent",
+              "ref": "v0.9.1"
+            },
+            "eq": "node20"
+          }
+        ]
+      },
+      "fingerprint": "c71560a67adb345c124ef5b29475c8b7e9ceb472c37d04f60a269d478e92bd27"
+    },
+    {
+      "rule": "private-key-in-secrets",
+      "certainty": "confirmed",
+      "location": {
+        "file": {
+          "input": ".github/workflows/quality.yml"
+        },
+        "start": 1475,
+        "end": 1505,
+        "line": 53,
+        "column": 28,
+        "exact": true,
+        "via": []
+      },
+      "args": {
+        "kind_id": "private-key-in-secrets.ssh-key",
+        "job": "app-token",
+        "action": "webfactory/ssh-agent",
+        "input": "ssh-private-key"
+      },
+      "detected": "a step of the job app-token passes a secret to ssh-private-key of webfactory/ssh-agent",
+      "consequence": "the private SSH key lasts until someone removes its public key, and whoever reads the secret can fetch, and with a deploy key that can write, push to every repository that accepts the key",
+      "remedy": "keep the private key outside the repository secrets, use the GITHUB_TOKEN or an installation token of a GitHub App that expires, or keep the secret in an environment with required reviewers",
+      "related": [],
+      "evidence": [],
+      "fingerprint": "dbf0032bde95c00af4d86aac5cab427e5d8a3af3e3ed2025d68407cf02eeae13"
     },
     {
       "rule": "missing-timeout-minutes",
@@ -20360,6 +20566,15 @@
     },
     {
       "query": {
+        "kind": "action.definition",
+        "repo": "webfactory/ssh-agent",
+        "ref": "v0.9.1"
+      },
+      "state": "absent",
+      "source": "github"
+    },
+    {
+      "query": {
         "kind": "action.runs-using",
         "repo": "actions/cache",
         "path": "save",
@@ -20635,6 +20850,16 @@
         "kind": "action.runs-using",
         "repo": "tj-actions/branch-names",
         "ref": "ab304d8562e2f137165e1d930e6d22d431189074"
+      },
+      "state": "unknown",
+      "reason": "github: no reader of the metadata of an action was given",
+      "source": "github"
+    },
+    {
+      "query": {
+        "kind": "action.runs-using",
+        "repo": "webfactory/ssh-agent",
+        "ref": "v0.9.1"
       },
       "state": "unknown",
       "reason": "github: no reader of the metadata of an action was given",
@@ -21363,6 +21588,15 @@
     },
     {
       "query": {
+        "kind": "git.ref-commit",
+        "repo": "webfactory/ssh-agent",
+        "ref": "v0.9.1"
+      },
+      "state": "absent",
+      "source": "github"
+    },
+    {
+      "query": {
         "kind": "package.advisories",
         "package": "actions/cache"
       },
@@ -21776,6 +22010,15 @@
     },
     {
       "query": {
+        "kind": "package.advisories",
+        "package": "webfactory/ssh-agent"
+      },
+      "state": "found",
+      "value": [],
+      "source": "github"
+    },
+    {
+      "query": {
         "kind": "renovate.manager-enabled",
         "manager": "github-actions",
         "input_path": ".github/actions/build/action.yml"
@@ -22140,6 +22383,15 @@
       "query": {
         "kind": "repo.archived",
         "repo": "tj-actions/branch-names"
+      },
+      "state": "unknown",
+      "reason": "github: HTTP 422",
+      "source": "github"
+    },
+    {
+      "query": {
+        "kind": "repo.archived",
+        "repo": "webfactory/ssh-agent"
       },
       "state": "unknown",
       "reason": "github: HTTP 422",

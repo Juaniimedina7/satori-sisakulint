@@ -511,6 +511,7 @@
         {"$ref": "#/$defs/permissions.unwritten"},
         {"$ref": "#/$defs/permissions.write-all"},
         {"$ref": "#/$defs/private-key-in-secrets.app-token"},
+        {"$ref": "#/$defs/private-key-in-secrets.ssh-key"},
         {"$ref": "#/$defs/request-forgery.action-input"},
         {"$ref": "#/$defs/request-forgery.credential-host"},
         {"$ref": "#/$defs/request-forgery.runner-network"},
@@ -1563,6 +1564,21 @@
       "x-detected": "a step of the job {job} passes a secret to private-key of actions/create-github-app-token",
       "x-consequence": "the private key of the GitHub App lasts until someone revokes it, and whoever reads the secret can make installation tokens with every permission of the App",
       "x-remedy": "keep the private key outside the repository secrets, for example in a key management service that signs the JWT of the App, or keep the secret in an environment with required reviewers"
+    },
+    "private-key-in-secrets.ssh-key": {
+      "description": "A step of actions/checkout whose ssh-key, or of webfactory/ssh-agent whose ssh-private-key, reads a secret.",
+      "type": "object",
+      "properties": {
+        "kind_id": {"const": "private-key-in-secrets.ssh-key"},
+        "job": {"description": "The ID of the job of the step.", "type": "string", "minLength": 1},
+        "action": {"description": "The action, as owner/repo.", "type": "string", "minLength": 1},
+        "input": {"description": "The input of the action that takes the private SSH key.", "type": "string", "minLength": 1}
+      },
+      "required": ["kind_id", "job", "action", "input"],
+      "additionalProperties": false,
+      "x-detected": "a step of the job {job} passes a secret to {input} of {action}",
+      "x-consequence": "the private SSH key lasts until someone removes its public key, and whoever reads the secret can fetch, and with a deploy key that can write, push to every repository that accepts the key",
+      "x-remedy": "keep the private key outside the repository secrets, use the GITHUB_TOKEN or an installation token of a GitHub App that expires, or keep the secret in an environment with required reviewers"
     },
     "request-forgery.action-input": {
       "description": "A value an attacker controls is in an input of an action that sends a credential where the input says: args of SonarSource's scanner actions, route or url of octokit/request-action.",

@@ -932,12 +932,14 @@
       "name": "AppKeySecret",
       "list": "AppKeySecrets",
       "slug": "app-key-secret",
-      "doc": "AppKeySecret is a step of actions/create-github-app-token whose private-key reads a secret other than the job's token (job.SecretsOf): secrets.NAME, secrets['NAME'], or the whole secrets context.",
+      "doc": "AppKeySecret is a step of an action of privateKeyInputs whose private key input reads a secret other than the job's token (job.SecretsOf): secrets.NAME, secrets['NAME'], or the whole secrets context.",
       "handles": [
-        {"name": "at", "doc": "the value of private-key"}
+        {"name": "at", "doc": "the value of the private key input"}
       ],
       "fields": [
-        {"name": "job", "type": "string", "doc": "the ID of the job of the step", "display": true}
+        {"name": "job", "type": "string", "doc": "the ID of the job of the step", "display": true},
+        {"name": "action", "type": "string", "doc": "the action of the step, as owner/repo in the case of privateKeyInputs", "display": true},
+        {"name": "input", "type": "string", "doc": "the private key input of the action", "display": true}
       ],
       "fixes": []
     },

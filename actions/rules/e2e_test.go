@@ -117,6 +117,9 @@ jobs:
         with:
           app-id: ${{ vars.APP_ID }}
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
+      - uses: webfactory/ssh-agent@v0.9.1
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
 `)},
 	".github/actions/old-node/action.yml": {Data: []byte(`name: old-node
 description: an action that declares node20
