@@ -4,6 +4,8 @@ import (
 	"path"
 	"slices"
 	"strings"
+
+	"github.com/gh-intel/sisakulint/actions/prcode"
 )
 
 // pattern is a line of an upload's path: its parts from the workspace,
@@ -177,4 +179,40 @@ func (g globLines) takes(file []string, hidden bool) bool {
 		}
 	}
 	return in
+}
+
+// runnerWorkRoots are the directories under which the runners of GitHub
+// put the workspace and RUNNER_TEMP: the work directory of Linux and
+// macOS (home of runner) and the mounts of a job container.
+var runnerWorkRoots = [][]string{{"home", "runner", "work"}, {"Users", "runner", "work"}, {"__w"}, {"github"}}
+
+// outsideRunnerDirs is whether line is a literal absolute or ~ path, with
+// no ${{ }}, glob or .., that neither is nor holds the workspace or
+// RUNNER_TEMP, nor lies under the directory that holds them.
+func outsideRunnerDirs(line string) bool {
+	l := strings.TrimSpace(line)
+	if strings.ContainsAny(l, "*?[{\\!"+prcode.ExprMark+prcode.RunnerTempMark[:1]) {
+		return false
+	}
+	var segs []string
+	switch {
+	case strings.HasPrefix(l, "~/"):
+		segs = append([]string{"home", "runner"}, strings.Split(strings.TrimSuffix(l[2:], "/"), "/")...)
+	case strings.HasPrefix(l, "/"):
+		segs = strings.Split(strings.TrimSuffix(l[1:], "/"), "/")
+	default:
+		return false
+	}
+	for _, s := range segs {
+		if s == ".." || s == "." || s == "" || s == "~" {
+			return false
+		}
+	}
+	for _, root := range runnerWorkRoots {
+		n := min(len(root), len(segs))
+		if slices.Equal(root[:n], segs[:n]) {
+			return false // it is, holds or lies under a directory of the workspace or RUNNER_TEMP
+		}
+	}
+	return true
 }

@@ -100,6 +100,13 @@ func TestArtifactGapsOwnCredential(t *testing.T) {
 		{"auth input, no credential", auth("{create_credentials_file: '${{ vars.C }}'}") + upHidden, nil, nil},
 		{"auth whole with", auth("'${{ fromJSON(vars.A) }}'") + upHidden, nil, []string{"credential-input-unknown"}},
 		{"hidden expr after checkout", coV4 + upPath("{path: ., include-hidden-files: '${{ vars.H }}'}"), []string{"upload-input-unknown"}, nil},
+		{"literal path under home", coV4 + upPath("{path: '~/.cargo/bin/cross'}"), nil, nil},
+		{"literal absolute path", coV4 + upPath("{path: /tmp/out/report.txt}"), nil, nil},
+		{"literal home", coV4 + upPath("{path: '~/'}"), []string{"upload-input-unknown"}, nil},
+		{"literal work dir", coV4 + upPath("{path: /home/runner/work}"), []string{"upload-input-unknown"}, nil},
+		{"literal under work dir", coV4 + upPath("{path: '~/work/r/r/x'}"), []string{"upload-input-unknown"}, nil},
+		{"literal root", coV4 + upPath("{path: /}"), []string{"upload-input-unknown"}, nil},
+		{"literal glob", coV4 + upPath("{path: '/home/*/x'}"), []string{"upload-input-unknown"}, nil},
 		{"path expr after both", coV4 + auth("{credentials_json: x}") + upPath("{path: '${{ vars.X }}', include-hidden-files: true}"), []string{"upload-input-unknown"}, []string{"upload-input-unknown"}},
 	} {
 		for _, r := range []struct {

@@ -313,6 +313,8 @@ func uploadOf(s workflow.Step) (upload, bool) {
 				u.exprs = append(u.exprs, exprLine{pattern: p, glob: parseLines([]string{p}), gap: g})
 			}
 			continue
+		case !ok && outsideRunnerDirs(l):
+			continue // a literal file or directory that neither is nor holds the workspace or RUNNER_TEMP: it takes no credential
 		case !ok || strings.Contains(l, "\\"):
 			u.gaps = append(u.gaps, inputGap{gap: g})
 			continue

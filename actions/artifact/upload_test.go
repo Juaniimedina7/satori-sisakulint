@@ -111,7 +111,10 @@ func TestGapFiles(t *testing.T) {
 		{"hidden expr, path not of it", job(co + "      - uses: actions/upload-artifact@v4\n        with: {path: dist, include-hidden-files: '${{ inputs.h }}'}\n"), nil},
 		{"hidden expr, auth", job(auth + "      - uses: actions/upload-artifact@v4\n        with: {path: ., include-hidden-files: '${{ inputs.h }}'}\n"), nil},
 		{"with expr, both", job(co + auth + "      - uses: actions/upload-artifact@v4\n        with: '${{ fromJSON(inputs.w) }}'\n"), [][]analysis.CredentialFile{{git, other}}},
-		{"absolute path, checkout", job(co + upPath("/tmp/x")), [][]analysis.CredentialFile{{git}}},
+		{"absolute path, checkout", job(co + upPath("/tmp/x")), nil},
+		{"home path, checkout", job(co + upPath("~/.cargo/bin/cross")), nil},
+		{"work dir, checkout", job(co + upPath("/home/runner/work")), [][]analysis.CredentialFile{{git}}},
+		{"home, checkout", job(co + upPath("~/")), [][]analysis.CredentialFile{{git}}},
 	} {
 		us, _ := Analyze(parse(t, c.src), nil)
 		if len(us) != 1 {
