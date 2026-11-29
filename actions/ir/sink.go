@@ -97,7 +97,7 @@ func (x *IR) commandArgumentOf(s taint.Sink, a taint.CommandArgument, text strin
 	// a repository's name holds neither blanks nor quotes, and splits into
 	// no words
 	repoName := !inconclusive && len(a.Ref.LeadingDash) > 0 && slices.Equal(a.Ref.DashRepoName, a.Ref.LeadingDash)
-	split := !repoName && (!a.Quoted && blanks || a.RefIndex >= 0) // the words after the first are at the place of options
+	split := !repoName && (!a.Quoted && blanks || a.RefIndex >= 0 && !a.Prefixed) // the words after the first are at the place of options
 	o := CommandArgument{Command: a.Command, Known: a.Entry != nil, Word: a.Word, Path: expr.PathString(a.Path),
 		LeadingDash: a.Ref.LeadingDash, DashUndecided: a.Ref.DashUndecided, Head: a.Head, Blanks: blanks, Quoted: a.Quoted, At: at,
 		Ref:       x.exprRefOf(a.Ref, text[a.Span.Start:a.Span.End], at),
@@ -117,7 +117,7 @@ func (x *IR) commandArgumentOf(s taint.Sink, a taint.CommandArgument, text strin
 			// value is, the attacker writes only
 			// letters, digits, ., - and _
 			can = []shell.AttackSpelling{shell.AttackSpellingNameCharacters}
-		case a.RefIndex >= 0:
+		case a.RefIndex >= 0 && !a.Prefixed:
 			can = []shell.AttackSpelling{shell.AttackSpellingWithBlanks, shell.AttackSpellingWithoutBlanks, shell.AttackSpellingTwoWords}
 		}
 		o.Spelled, o.Remote, o.Unverified, o.Runs = judgeOptions(a.Entry.Options, can, a.Remote)

@@ -50,6 +50,12 @@ func TestArgumentInjection(t *testing.T) {
 		{"outside quotes, tar", prt, `tar -xf a.tar f $T`, []string{"option tar --to-command= " + title}},
 		{"make, a branch's name through env", prt, `make all "$H"`, []string{"unverified-option"}},
 		{"make, a title in ${{ }} outside quotes", prt, `make all ${{ github.event.pull_request.title }}`, []string{"option make --eval= " + title}},
+		// a literal that does not start with - starts the quoted word: the
+		// value starts no word unless it closes the quotes (code-injection)
+		{"make, a title in ${{ }} after a literal in single quotes", prt, `make all 'x/${{ github.event.pull_request.title }}'`, nil},
+		{"make, a title in ${{ }} after a literal in double quotes", prt, `make all "x/${{ github.event.pull_request.title }}"`, nil},
+		{"make, a title in ${{ }} after a literal starting with - in quotes", prt, `make all "-x${{ github.event.pull_request.title }}"`, []string{"option make --eval= " + title}},
+		{"make, a title in ${{ }} after a literal outside quotes", prt, `make all x/${{ github.event.pull_request.title }}`, []string{"option make --eval= " + title}},
 		{"make, a title", prt, `make all "$T"`, []string{"option make --eval= " + title}},
 		{"sed -i", prt, `sed -i "$T" s.txt`, []string{"option sed --expression=,-e " + title}},
 		// the repository git names

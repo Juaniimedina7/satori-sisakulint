@@ -23,6 +23,11 @@ type CommandArgument struct {
 	Var      shell.VarName   // the variable, for one
 	Head     bool            // the value is at the head of the word: nothing before it in the word, nor in each env value it went through, nor in the expression
 	Quoted   bool            // the word is inside quotes, so that blanks do not split it
+	// Prefixed: a ${{ }} inside quotes after a literal that starts the word
+	// and does not start with -: the word starts with the literal, and a
+	// blank of the value does not start a word unless the value closes the
+	// quotes, which is code-injection's finding
+	Prefixed bool
 	// Remote is the RemoteKind of the repository the command names, for
 	// a command with an option whose program runs on the remote side (git
 	// fetch, clone, pull, ls-remote); RemoteKindUnknown when the command
@@ -89,7 +94,22 @@ func (c scope) arguments(s *Sink) {
 func splits(a CommandArgument) bool {
 	repoName := len(a.Ref.LeadingDash) > 0 && slices.Equal(a.Ref.DashRepoName, a.Ref.LeadingDash)
 	blanks := len(a.Ref.Lines) > 0 || a.Ref.Verdict == analysis.Inconclusive
-	return !repoName && (a.RefIndex >= 0 || !a.Quoted && blanks)
+	return !repoName && (a.RefIndex >= 0 && !a.Prefixed || !a.Quoted && blanks)
+}
+
+// fixedPrefix is whether the literal part p, the first of its word, has
+// text before the ${{ }} at start that does not start with - and holds no
+// other ${{ }} of holes.
+func fixedPrefix(text string, p shell.Part, start int, holes []hole) bool {
+	if p.Quote == shell.QuoteNone || start <= p.Span.Start || overlaps(shell.Span{Start: p.Span.Start, End: start}, holes) {
+		return false
+	}
+	pre := text[p.Span.Start:start]
+	if p.Quote == shell.QuoteANSI {
+		pre = strings.TrimPrefix(pre, "$")
+	}
+	pre = strings.TrimLeft(pre, `'"`)
+	return pre != "" && pre[0] != '-'
 }
 
 // remoteOf is the RemoteKind of the repository that the command of roles
@@ -159,7 +179,7 @@ func (c scope) argumentsIn(s *Sink, text string, holes []hole, w shell.Word, i i
 						}
 						head := starts && h.span.Start == p.Span.Start && headOf(s.Value.Parts[h.part].Tree, expr.PathString(r.Path)) && (len(r.Env) == 0 || chainHead(r))
 						out = append(out, CommandArgument{Word: i, Span: expr.Span{Start: h.span.Start, End: h.span.End}, Ref: r, Path: r.Source, RefIndex: ri,
-							Head: head, Quoted: quoted})
+							Head: head, Quoted: quoted, Prefixed: starts && fixedPrefix(text, p, h.span.Start, holes)})
 					}
 				}
 			case shell.PartParam, shell.PartParamOp:
