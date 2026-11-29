@@ -2,7 +2,9 @@ package labeler
 
 import (
 	"errors"
+	"math"
 	"slices"
+	"strconv"
 	"testing"
 
 	"github.com/gh-intel/sisakulint/actions/analysis"
@@ -207,5 +209,35 @@ func TestParseConfigEdges(t *testing.T) {
 				t.Errorf("got %v, want %v", got, c.want)
 			}
 		})
+	}
+}
+
+func TestNonNegativeLargeLimit(t *testing.T) {
+	const k = "max-files-changed"
+	read := func(text string) (int, error) {
+		t.Helper()
+		v, err := readValue([]byte(k + ": " + text + "\n"))
+		if err != nil {
+			t.Fatalf("readValue: %v", err)
+		}
+		lv, ok := v.lookup(k)
+		if !ok {
+			t.Fatalf("no %s", k)
+		}
+		return nonNegative(lv, k)
+	}
+	if n, err := read("10000000000000000000"); err != nil || n != math.MaxInt {
+		t.Errorf("10000000000000000000: got %d, %v, want %d", n, err, math.MaxInt)
+	}
+	if strconv.IntSize == 64 {
+		if n, err := read("4294967296"); err != nil || n != 4294967296 {
+			t.Errorf("4294967296: got %d, %v", n, err)
+		}
+	}
+	for _, text := range []string{"1.5", "-1"} {
+		want := "invalid value for 'max-files-changed': must be a non-negative integer"
+		if _, err := read(text); err == nil || err.Error() != want {
+			t.Errorf("%s: err = %v, want %q", text, err, want)
+		}
 	}
 }
