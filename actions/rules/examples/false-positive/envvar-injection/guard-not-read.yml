@@ -1,0 +1,22 @@
+# situation: the step exits unless the title of an issue is digits only,
+#   tested with case, and then writes the title to $GITHUB_ENV.
+# reason: the arm *[!0-9]* matches a title with a line break, so such a
+#   title makes the script exit before the write (exit 0 here; exit 1 the same).
+# cause: the rule reads a guard only as [[ $V =~ ^...$ ]] with exit at the
+#   top of the script, not a case, a test of the exit status, or a regular
+#   expression held in a variable.
+# attack-value: github.event.issue.title = "1\nPWNED=1"
+# attack-run-behavior: the case runs exit 0, the step writes nothing to
+#   $GITHUB_ENV, and the runner sets no environment variable PWNED.
+on:
+  issues:
+    types: [opened]
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          T: ${{ github.event.issue.title }}
+        run: |
+          case "$T" in ''|*[!0-9]*) exit 0 ;; esac
+          echo "NUMBER=$T" >> "$GITHUB_ENV"

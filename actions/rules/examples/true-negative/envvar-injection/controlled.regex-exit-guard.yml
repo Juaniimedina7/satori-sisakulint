@@ -1,0 +1,30 @@
+# situation: on issues, the step s exits unless the title of the issue
+#   matches ^[1-9][0-9]*$ with [[ =~ ]], and then writes the line
+#   NUMBER=pr.<the title> to $GITHUB_ENV.
+# reason: bash's =~ matches ^ and $ only at the ends of the whole value
+#   (regcomp without REG_NEWLINE), and [1-9][0-9]* matches no line break,
+#   so a title with a line break fails the test and the script exits (with status 0 or not) before
+#   the write; after the test the title is digits only.
+# attack-value: github.event.issue.title = "1\nPWNED=1"
+# attack-run-behavior: [[ "$T" =~ ^[1-9][0-9]*$ ]] is false (bash 5), the
+#   step runs exit 0 and writes nothing to $GITHUB_ENV, and the runner sets no
+#   environment variable PWNED.
+on:
+  issues:
+    types: [opened]
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - id: s
+        env:
+          T: ${{ github.event.issue.title }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$T" =~ ^[1-9][0-9]*$ ]]; then
+            echo "Invalid number: $T" >&2
+            exit 0
+          fi
+          echo "NUMBER=pr.$T" >> "$GITHUB_ENV"
+          [[ $T =~ ^([0-9]+|x[a-f0-9]{2})$ ]] || { echo bad >&2; exit 0; }
+          echo "NUMBER2=$T" >> "$GITHUB_ENV"

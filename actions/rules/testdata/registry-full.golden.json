@@ -128610,6 +128610,45 @@
             },
             {
               "input_kind": "workflow",
+              "name": "controlled.regex-exit-guard.yml",
+              "text": "# situation: on issues, the step s exits unless the title of the issue\n#   matches ^[1-9][0-9]*$ with [[ =~ ]], and then writes the line\n#   NUMBER=pr.<the title> to $GITHUB_ENV.\n# reason: bash's =~ matches ^ and $ only at the ends of the whole value\n#   (regcomp without REG_NEWLINE), and [1-9][0-9]* matches no line break,\n#   so a title with a line break fails the test and the script exits (with status 0 or not) before\n#   the write; after the test the title is digits only.\n# attack-value: github.event.issue.title = \"1\\nPWNED=1\"\n# attack-run-behavior: [[ \"$T\" =~ ^[1-9][0-9]*$ ]] is false (bash 5), the\n#   step runs exit 0 and writes nothing to $GITHUB_ENV, and the runner sets no\n#   environment variable PWNED.\non:\n  issues:\n    types: [opened]\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - id: s\n        env:\n          T: ${{ github.event.issue.title }}\n        run: |\n          set -euo pipefail\n          if ! [[ \"$T\" =~ ^[1-9][0-9]*$ ]]; then\n            echo \"Invalid number: $T\" >&2\n            exit 0\n          fi\n          echo \"NUMBER=pr.$T\" >> \"$GITHUB_ENV\"\n          [[ $T =~ ^([0-9]+|x[a-f0-9]{2})$ ]] || { echo bad >&2; exit 0; }\n          echo \"NUMBER2=$T\" >> \"$GITHUB_ENV\"\n",
+              "facts": [
+                {
+                  "query": {
+                    "kind": "repo.action-list"
+                  },
+                  "state": "found",
+                  "value": [
+                    "*",
+                    "!untrusted/*",
+                    "!suspicious/*",
+                    "!tj-actions/changed-files@v39",
+                    "!docker://aquasec/trivy:*",
+                    "!example-org/unlisted-*",
+                    "!docker://example-org/unlisted-*",
+                    "!example-org/partly-listed/hidden@*"
+                  ]
+                },
+                {
+                  "query": {
+                    "kind": "repo.default-token-write"
+                  },
+                  "state": "found",
+                  "value": true
+                }
+              ],
+              "notes": {
+                "situation": "on issues, the step s exits unless the title of the issue matches ^[1-9][0-9]*$ with [[ =~ ]], and then writes the line NUMBER=pr.<the title> to $GITHUB_ENV.",
+                "reason": "bash's =~ matches ^ and $ only at the ends of the whole value (regcomp without REG_NEWLINE), and [1-9][0-9]* matches no line break, so a title with a line break fails the test and the script exits (with status 0 or not) before the write; after the test the title is digits only.",
+                "attack_value": {
+                  "carrier": "github.event.issue.title",
+                  "value": "1\nPWNED=1"
+                },
+                "attack_run_behavior": "[[ \"$T\" =~ ^[1-9][0-9]*$ ]] is false (bash 5), the step runs exit 0 and writes nothing to $GITHUB_ENV, and the runner sets no environment variable PWNED."
+              }
+            },
+            {
+              "input_kind": "workflow",
               "name": "controlled.space-cut-expansion.yml",
               "text": "# situation: on issues, the step writes the line HOST=<the first word of the\n#   title of the issue> to an environment file, with a parameter expansion\n#   that removes everything from the first white-space character of the\n#   title to the end.\n# reason: the parameter expansion ${TITLE%%[[:space:]]*} removes everything\n#   from the first white-space character of the title (the class\n#   [[:space:]], which includes the line break) to the end, so the line that\n#   the step writes has no line break; the runner splits the environment\n#   file at line breaks, so the title sets only HOST.\n# attack-value: github.event.issue.title = \"x\\nPWNED=1\"\n# attack-run-behavior: the step writes the one line HOST=x to the\n#   environment file, and the runner sets HOST to x, and does not set a\n#   variable PWNED.\non:\n  issues:\n    types: [opened]\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - env:\n          TITLE: ${{ github.event.issue.title }}\n        run: echo \"HOST=${TITLE%%[[:space:]]*}\" >> \"$GITHUB_ENV\"\n",
               "facts": [
@@ -132934,6 +132973,59 @@
                   "value": "x\nPWNED=1"
                 },
                 "attack_run_behavior": "D is a UUID uuidgen makes in the run, so the lines appended to $GITHUB_ENV are v<<D, x, PWNED=1 and D; the runner reads them as one value up to the line D and sets v to x, a line break and PWNED=1, and no variable PWNED."
+              }
+            }
+          ]
+        },
+        {
+          "id": "guard-not-read",
+          "text": "a value the script tests before the write and exits on a value with a line break, in a form other than [[ $V =~ ^...$ ]] with exit at the top of the script (if ! [[ ]]; then ...; exit; fi, or [[ ]] || exit) whose regular expression is written out and matches no line break: a case (case \"$T\" in *[!0-9]*) exit 1;; esac), a regular expression held in a variable ([[ $T =~ $re ]]), a test inside a function or a branch, or a script that may set the variable again after the test (eval, source, a function, a trap): the rule reads the value as the attacker's",
+          "finding_kinds": [
+            "envvar-injection.controlled"
+          ],
+          "disposition": "todo",
+          "needs": [
+            "same-file"
+          ],
+          "examples": [
+            {
+              "input_kind": "workflow",
+              "name": "guard-not-read.yml",
+              "text": "# situation: the step exits unless the title of an issue is digits only,\n#   tested with case, and then writes the title to $GITHUB_ENV.\n# reason: the arm *[!0-9]* matches a title with a line break, so such a\n#   title makes the script exit before the write (exit 0 here; exit 1 the same).\n# cause: the rule reads a guard only as [[ $V =~ ^...$ ]] with exit at the\n#   top of the script, not a case, a test of the exit status, or a regular\n#   expression held in a variable.\n# attack-value: github.event.issue.title = \"1\\nPWNED=1\"\n# attack-run-behavior: the case runs exit 0, the step writes nothing to\n#   $GITHUB_ENV, and the runner sets no environment variable PWNED.\non:\n  issues:\n    types: [opened]\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - env:\n          T: ${{ github.event.issue.title }}\n        run: |\n          case \"$T\" in ''|*[!0-9]*) exit 0 ;; esac\n          echo \"NUMBER=$T\" >> \"$GITHUB_ENV\"\n",
+              "facts": [
+                {
+                  "query": {
+                    "kind": "repo.action-list"
+                  },
+                  "state": "found",
+                  "value": [
+                    "*",
+                    "!untrusted/*",
+                    "!suspicious/*",
+                    "!tj-actions/changed-files@v39",
+                    "!docker://aquasec/trivy:*",
+                    "!example-org/unlisted-*",
+                    "!docker://example-org/unlisted-*",
+                    "!example-org/partly-listed/hidden@*"
+                  ]
+                },
+                {
+                  "query": {
+                    "kind": "repo.default-token-write"
+                  },
+                  "state": "found",
+                  "value": true
+                }
+              ],
+              "notes": {
+                "situation": "the step exits unless the title of an issue is digits only, tested with case, and then writes the title to $GITHUB_ENV.",
+                "reason": "the arm *[!0-9]* matches a title with a line break, so such a title makes the script exit before the write (exit 0 here; exit 1 the same).",
+                "cause": "the rule reads a guard only as [[ $V =~ ^...$ ]] with exit at the top of the script, not a case, a test of the exit status, or a regular expression held in a variable.",
+                "attack_value": {
+                  "carrier": "github.event.issue.title",
+                  "value": "1\nPWNED=1"
+                },
+                "attack_run_behavior": "the case runs exit 0, the step writes nothing to $GITHUB_ENV, and the runner sets no environment variable PWNED."
               }
             }
           ]
@@ -143819,6 +143911,45 @@
             },
             {
               "input_kind": "workflow",
+              "name": "controlled.regex-exit-guard.yml",
+              "text": "# situation: on issues, the step s exits unless the title of the issue\n#   matches ^[1-9][0-9]*$ with [[ =~ ]], and then writes the line\n#   number=pr.<the title> to $GITHUB_OUTPUT.\n# reason: bash's =~ matches ^ and $ only at the ends of the whole value\n#   (regcomp without REG_NEWLINE), and [1-9][0-9]* matches no line break,\n#   so a title with a line break fails the test and the script exits (with status 0 or not) before\n#   the write; after the test the title is digits only.\n# attack-value: github.event.issue.title = \"1\\nPWNED=1\"\n# attack-run-behavior: [[ \"$T\" =~ ^[1-9][0-9]*$ ]] is false (bash 5), the\n#   step runs exit 0 and writes nothing to $GITHUB_OUTPUT, and the runner sets no\n#   output PWNED.\non:\n  issues:\n    types: [opened]\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - id: s\n        env:\n          T: ${{ github.event.issue.title }}\n        run: |\n          set -euo pipefail\n          if ! [[ \"$T\" =~ ^[1-9][0-9]*$ ]]; then\n            echo \"Invalid number: $T\" >&2\n            exit 0\n          fi\n          echo \"number=pr.$T\" >> \"$GITHUB_OUTPUT\"\n          [[ $T =~ ^([0-9]+|x[a-f0-9]{2})$ ]] || { echo bad >&2; exit 0; }\n          echo \"number2=$T\" >> \"$GITHUB_OUTPUT\"\n",
+              "facts": [
+                {
+                  "query": {
+                    "kind": "repo.action-list"
+                  },
+                  "state": "found",
+                  "value": [
+                    "*",
+                    "!untrusted/*",
+                    "!suspicious/*",
+                    "!tj-actions/changed-files@v39",
+                    "!docker://aquasec/trivy:*",
+                    "!example-org/unlisted-*",
+                    "!docker://example-org/unlisted-*",
+                    "!example-org/partly-listed/hidden@*"
+                  ]
+                },
+                {
+                  "query": {
+                    "kind": "repo.default-token-write"
+                  },
+                  "state": "found",
+                  "value": true
+                }
+              ],
+              "notes": {
+                "situation": "on issues, the step s exits unless the title of the issue matches ^[1-9][0-9]*$ with [[ =~ ]], and then writes the line number=pr.<the title> to $GITHUB_OUTPUT.",
+                "reason": "bash's =~ matches ^ and $ only at the ends of the whole value (regcomp without REG_NEWLINE), and [1-9][0-9]* matches no line break, so a title with a line break fails the test and the script exits (with status 0 or not) before the write; after the test the title is digits only.",
+                "attack_value": {
+                  "carrier": "github.event.issue.title",
+                  "value": "1\nPWNED=1"
+                },
+                "attack_run_behavior": "[[ \"$T\" =~ ^[1-9][0-9]*$ ]] is false (bash 5), the step runs exit 0 and writes nothing to $GITHUB_OUTPUT, and the runner sets no output PWNED."
+              }
+            },
+            {
+              "input_kind": "workflow",
               "name": "controlled.space-cut-expansion.yml",
               "text": "# situation: on issues, the step s writes the line host=<the first word of\n#   the title of the issue> to an environment file, with a parameter\n#   expansion that removes everything from the first white-space character\n#   of the title to the end; the next step reads the output host.\n# reason: the parameter expansion ${TITLE%%[[:space:]]*} removes everything\n#   from the first white-space character of the title (the class\n#   [[:space:]], which includes the line break) to the end, so the line that\n#   the step writes has no line break; the runner splits the environment\n#   file at line breaks, so the title sets only the output host.\n# attack-value: github.event.issue.title = \"x\\nPWNED=1\"\n# attack-run-behavior: the step writes the one line host=x to\n#   $GITHUB_OUTPUT, and the runner sets the output host to x, and does not\n#   set an output PWNED.\non:\n  issues:\n    types: [opened]\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - id: s\n        env:\n          TITLE: ${{ github.event.issue.title }}\n        run: echo \"host=${TITLE%%[[:space:]]*}\" >> \"$GITHUB_OUTPUT\"\n      - env:\n          HOST: ${{ steps.s.outputs.host }}\n        run: ping -c 1 \"$HOST\"\n",
               "facts": [
@@ -147852,6 +147983,59 @@
                   "value": "x\n00000000-0000-0000-0000-000000000000\nPWNED=1"
                 },
                 "attack_run_behavior": "the step writes v<<$D, the three lines of the body and $D, where $D is the UUID uuidgen made in the run; the line 00000000-0000-0000-0000-000000000000 is not $D, so the runner reads all three lines as the value of v, closes it at $D, and sets no PWNED."
+              }
+            }
+          ]
+        },
+        {
+          "id": "guard-not-read",
+          "text": "a value the script tests before the write and exits on a value with a line break, in a form other than [[ $V =~ ^...$ ]] with exit at the top of the script (if ! [[ ]]; then ...; exit; fi, or [[ ]] || exit) whose regular expression is written out and matches no line break: a case (case \"$T\" in *[!0-9]*) exit 1;; esac), a regular expression held in a variable ([[ $T =~ $re ]]), a test inside a function or a branch, or a script that may set the variable again after the test (eval, source, a function, a trap): the rule reads the value as the attacker's",
+          "finding_kinds": [
+            "output-clobbering.controlled"
+          ],
+          "disposition": "todo",
+          "needs": [
+            "same-file"
+          ],
+          "examples": [
+            {
+              "input_kind": "workflow",
+              "name": "guard-not-read.yml",
+              "text": "# situation: the step exits unless the title of an issue is digits only,\n#   tested with case, and then writes the title to $GITHUB_OUTPUT.\n# reason: the arm *[!0-9]* matches a title with a line break, so such a\n#   title makes the script exit before the write (exit 0 here; exit 1 the same).\n# cause: the rule reads a guard only as [[ $V =~ ^...$ ]] with exit at the\n#   top of the script, not a case, a test of the exit status, or a regular\n#   expression held in a variable.\n# attack-value: github.event.issue.title = \"1\\nPWNED=1\"\n# attack-run-behavior: the case runs exit 0, the step writes nothing to\n#   $GITHUB_OUTPUT, and the runner sets no output PWNED.\non:\n  issues:\n    types: [opened]\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - env:\n          T: ${{ github.event.issue.title }}\n        run: |\n          case \"$T\" in ''|*[!0-9]*) exit 0 ;; esac\n          echo \"number=$T\" >> \"$GITHUB_OUTPUT\"\n",
+              "facts": [
+                {
+                  "query": {
+                    "kind": "repo.action-list"
+                  },
+                  "state": "found",
+                  "value": [
+                    "*",
+                    "!untrusted/*",
+                    "!suspicious/*",
+                    "!tj-actions/changed-files@v39",
+                    "!docker://aquasec/trivy:*",
+                    "!example-org/unlisted-*",
+                    "!docker://example-org/unlisted-*",
+                    "!example-org/partly-listed/hidden@*"
+                  ]
+                },
+                {
+                  "query": {
+                    "kind": "repo.default-token-write"
+                  },
+                  "state": "found",
+                  "value": true
+                }
+              ],
+              "notes": {
+                "situation": "the step exits unless the title of an issue is digits only, tested with case, and then writes the title to $GITHUB_OUTPUT.",
+                "reason": "the arm *[!0-9]* matches a title with a line break, so such a title makes the script exit before the write (exit 0 here; exit 1 the same).",
+                "cause": "the rule reads a guard only as [[ $V =~ ^...$ ]] with exit at the top of the script, not a case, a test of the exit status, or a regular expression held in a variable.",
+                "attack_value": {
+                  "carrier": "github.event.issue.title",
+                  "value": "1\nPWNED=1"
+                },
+                "attack_run_behavior": "the case runs exit 0, the step writes nothing to $GITHUB_OUTPUT, and the runner sets no output PWNED."
               }
             }
           ]

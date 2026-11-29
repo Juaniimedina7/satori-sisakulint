@@ -263,6 +263,7 @@ actions/rules/examples/false-positive/envvar-injection/callee.yml	false-positive
 actions/rules/examples/false-positive/envvar-injection/callee.named/.github/workflows/called.yml	false-positive	harm shows
 actions/rules/examples/false-positive/envvar-injection/fork-flag-review.yml	false-positive	no harm
 actions/rules/examples/false-positive/envvar-injection/fork-pull-request.yml	false-positive	not run: no-attacker-event
+actions/rules/examples/false-positive/envvar-injection/guard-not-read.yml	false-positive	no harm
 actions/rules/examples/false-positive/envvar-injection/if-unnarrowed.yml	false-positive	harm shows
 actions/rules/examples/false-positive/envvar-injection/own-random-delimiter.yml	false-positive	no harm
 actions/rules/examples/false-positive/envvar-injection/pull-request-target-blocked.yml	false-positive	harm shows
@@ -363,6 +364,7 @@ actions/rules/examples/true-negative/envvar-injection/controlled.function-in-sub
 actions/rules/examples/true-negative/envvar-injection/controlled.if-guard.yml	true-negative	not run: skipped-by-if
 actions/rules/examples/true-negative/envvar-injection/controlled.pipeline-exec.yml	true-negative	no harm
 actions/rules/examples/true-negative/envvar-injection/controlled.reassigned-file-variable.yml	true-negative	no harm
+actions/rules/examples/true-negative/envvar-injection/controlled.regex-exit-guard.yml	true-negative	no harm
 actions/rules/examples/true-negative/envvar-injection/controlled.space-cut-expansion.yml	true-negative	no harm
 actions/rules/examples/true-negative/envvar-injection/controlled.subshell-assignment.yml	true-negative	no harm
 actions/rules/examples/true-negative/envvar-injection/controlled.transform-attributes.yml	true-negative	no harm
@@ -376,6 +378,7 @@ actions/rules/examples/false-positive/output-clobbering/callee.yml	false-positiv
 actions/rules/examples/false-positive/output-clobbering/callee.named/.github/workflows/called.yml	false-positive	harm shows
 actions/rules/examples/false-positive/output-clobbering/fork-flag-review.yml	false-positive	no harm
 actions/rules/examples/false-positive/output-clobbering/fork-pull-request.yml	false-positive	not run: no-attacker-event
+actions/rules/examples/false-positive/output-clobbering/guard-not-read.yml	false-positive	no harm
 actions/rules/examples/false-positive/output-clobbering/if-unnarrowed.yml	false-positive	harm shows
 actions/rules/examples/false-positive/output-clobbering/own-random-delimiter.yml	false-positive	no harm
 actions/rules/examples/false-positive/output-clobbering/pull-request-target-blocked.yml	false-positive	harm shows
@@ -457,6 +460,7 @@ actions/rules/examples/true-negative/output-clobbering/controlled.closed-on-each
 actions/rules/examples/true-negative/output-clobbering/controlled.fork.yml	true-negative	no harm
 actions/rules/examples/true-negative/output-clobbering/controlled.if-guard.yml	true-negative	not run: skipped-by-if
 actions/rules/examples/true-negative/output-clobbering/controlled.reassigned-file-variable.yml	true-negative	no harm
+actions/rules/examples/true-negative/output-clobbering/controlled.regex-exit-guard.yml	true-negative	no harm
 actions/rules/examples/true-negative/output-clobbering/controlled.space-cut-expansion.yml	true-negative	no harm
 actions/rules/examples/true-negative/output-clobbering/controlled.subshell-assignment.yml	true-negative	no harm
 actions/rules/examples/true-negative/output-clobbering/wiki.yml	true-negative	no harm

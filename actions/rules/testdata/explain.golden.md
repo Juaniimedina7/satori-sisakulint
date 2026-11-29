@@ -41273,6 +41273,39 @@
                 out=/dev/null
                 echo "V=$V" >> "$out"
       ```
+    - controlled.regex-exit-guard.yml (workflow, true-negative)
+      ```yaml
+      # situation: on issues, the step s exits unless the title of the issue
+      #   matches ^[1-9][0-9]*$ with [[ =~ ]], and then writes the line
+      #   NUMBER=pr.<the title> to $GITHUB_ENV.
+      # reason: bash's =~ matches ^ and $ only at the ends of the whole value
+      #   (regcomp without REG_NEWLINE), and [1-9][0-9]* matches no line break,
+      #   so a title with a line break fails the test and the script exits (with status 0 or not) before
+      #   the write; after the test the title is digits only.
+      # attack-value: github.event.issue.title = "1\nPWNED=1"
+      # attack-run-behavior: [[ "$T" =~ ^[1-9][0-9]*$ ]] is false (bash 5), the
+      #   step runs exit 0 and writes nothing to $GITHUB_ENV, and the runner sets no
+      #   environment variable PWNED.
+      on:
+        issues:
+          types: [opened]
+      jobs:
+        a:
+          runs-on: ubuntu-latest
+          steps:
+            - id: s
+              env:
+                T: ${{ github.event.issue.title }}
+              run: |
+                set -euo pipefail
+                if ! [[ "$T" =~ ^[1-9][0-9]*$ ]]; then
+                  echo "Invalid number: $T" >&2
+                  exit 0
+                fi
+                echo "NUMBER=pr.$T" >> "$GITHUB_ENV"
+                [[ $T =~ ^([0-9]+|x[a-f0-9]{2})$ ]] || { echo bad >&2; exit 0; }
+                echo "NUMBER2=$T" >> "$GITHUB_ENV"
+      ```
     - controlled.space-cut-expansion.yml (workflow, true-negative)
       ```yaml
       # situation: on issues, the step writes the line HOST=<the first word of the
@@ -43332,6 +43365,34 @@
               echo "v<<$D" >> "$GITHUB_ENV"
               echo "$V" >> "$GITHUB_ENV"
               echo "$D" >> "$GITHUB_ENV"
+    ```
+- guard-not-read: a value the script tests before the write and exits on a value with a line break, in a form other than &#91;&#91; \$V =\~ ^...\$ ]] with exit at the top of the script (if ! &#91;&#91; ]]; then ...; exit; fi, or &#91;&#91; ]] || exit) whose regular expression is written out and matches no line break: a case (case "\$T" in \*&#91;!0-9]\*) exit 1;; esac), a regular expression held in a variable (&#91;&#91; \$T =\~ \$re ]]), a test inside a function or a branch, or a script that may set the variable again after the test (eval, source, a function, a trap): the rule reads the value as the attacker's
+  - finding kinds: envvar-injection.controlled
+  - disposition: todo (needs: same-file)
+  - example: guard-not-read.yml (workflow, false-positive)
+    ```yaml
+    # situation: the step exits unless the title of an issue is digits only,
+    #   tested with case, and then writes the title to $GITHUB_ENV.
+    # reason: the arm *[!0-9]* matches a title with a line break, so such a
+    #   title makes the script exit before the write (exit 0 here; exit 1 the same).
+    # cause: the rule reads a guard only as [[ $V =~ ^...$ ]] with exit at the
+    #   top of the script, not a case, a test of the exit status, or a regular
+    #   expression held in a variable.
+    # attack-value: github.event.issue.title = "1\nPWNED=1"
+    # attack-run-behavior: the case runs exit 0, the step writes nothing to
+    #   $GITHUB_ENV, and the runner sets no environment variable PWNED.
+    on:
+      issues:
+        types: [opened]
+    jobs:
+      a:
+        runs-on: ubuntu-latest
+        steps:
+          - env:
+              T: ${{ github.event.issue.title }}
+            run: |
+              case "$T" in ''|*[!0-9]*) exit 0 ;; esac
+              echo "NUMBER=$T" >> "$GITHUB_ENV"
     ```
 - branch-not-run: an assignment in a branch of if, after && or ||, in the body of a loop, or in the body of a function called there, that bash does not run (if false; then s=\$KEY; fi): the rule does not read the value of a condition, so the rule reads the assignment as one that may run, and reads the variable as one that may hold the value of the assignment
   - finding kinds: envvar-injection.controlled
@@ -46779,6 +46840,39 @@
                 out=/dev/null
                 echo "v=$V" >> "$out"
       ```
+    - controlled.regex-exit-guard.yml (workflow, true-negative)
+      ```yaml
+      # situation: on issues, the step s exits unless the title of the issue
+      #   matches ^[1-9][0-9]*$ with [[ =~ ]], and then writes the line
+      #   number=pr.<the title> to $GITHUB_OUTPUT.
+      # reason: bash's =~ matches ^ and $ only at the ends of the whole value
+      #   (regcomp without REG_NEWLINE), and [1-9][0-9]* matches no line break,
+      #   so a title with a line break fails the test and the script exits (with status 0 or not) before
+      #   the write; after the test the title is digits only.
+      # attack-value: github.event.issue.title = "1\nPWNED=1"
+      # attack-run-behavior: [[ "$T" =~ ^[1-9][0-9]*$ ]] is false (bash 5), the
+      #   step runs exit 0 and writes nothing to $GITHUB_OUTPUT, and the runner sets no
+      #   output PWNED.
+      on:
+        issues:
+          types: [opened]
+      jobs:
+        a:
+          runs-on: ubuntu-latest
+          steps:
+            - id: s
+              env:
+                T: ${{ github.event.issue.title }}
+              run: |
+                set -euo pipefail
+                if ! [[ "$T" =~ ^[1-9][0-9]*$ ]]; then
+                  echo "Invalid number: $T" >&2
+                  exit 0
+                fi
+                echo "number=pr.$T" >> "$GITHUB_OUTPUT"
+                [[ $T =~ ^([0-9]+|x[a-f0-9]{2})$ ]] || { echo bad >&2; exit 0; }
+                echo "number2=$T" >> "$GITHUB_OUTPUT"
+      ```
     - controlled.space-cut-expansion.yml (workflow, true-negative)
       ```yaml
       # situation: on issues, the step s writes the line host=<the first word of
@@ -48738,6 +48832,34 @@
               echo "v<<$D" >> "$GITHUB_OUTPUT"
               echo "$V" >> "$GITHUB_OUTPUT"
               echo "$D" >> "$GITHUB_OUTPUT"
+    ```
+- guard-not-read: a value the script tests before the write and exits on a value with a line break, in a form other than &#91;&#91; \$V =\~ ^...\$ ]] with exit at the top of the script (if ! &#91;&#91; ]]; then ...; exit; fi, or &#91;&#91; ]] || exit) whose regular expression is written out and matches no line break: a case (case "\$T" in \*&#91;!0-9]\*) exit 1;; esac), a regular expression held in a variable (&#91;&#91; \$T =\~ \$re ]]), a test inside a function or a branch, or a script that may set the variable again after the test (eval, source, a function, a trap): the rule reads the value as the attacker's
+  - finding kinds: output-clobbering.controlled
+  - disposition: todo (needs: same-file)
+  - example: guard-not-read.yml (workflow, false-positive)
+    ```yaml
+    # situation: the step exits unless the title of an issue is digits only,
+    #   tested with case, and then writes the title to $GITHUB_OUTPUT.
+    # reason: the arm *[!0-9]* matches a title with a line break, so such a
+    #   title makes the script exit before the write (exit 0 here; exit 1 the same).
+    # cause: the rule reads a guard only as [[ $V =~ ^...$ ]] with exit at the
+    #   top of the script, not a case, a test of the exit status, or a regular
+    #   expression held in a variable.
+    # attack-value: github.event.issue.title = "1\nPWNED=1"
+    # attack-run-behavior: the case runs exit 0, the step writes nothing to
+    #   $GITHUB_OUTPUT, and the runner sets no output PWNED.
+    on:
+      issues:
+        types: [opened]
+    jobs:
+      a:
+        runs-on: ubuntu-latest
+        steps:
+          - env:
+              T: ${{ github.event.issue.title }}
+            run: |
+              case "$T" in ''|*[!0-9]*) exit 0 ;; esac
+              echo "number=$T" >> "$GITHUB_OUTPUT"
     ```
 - branch-not-run: an assignment in a branch of if, after && or ||, in the body of a loop, or in the body of a function called there, that bash does not run (if false; then s=\$KEY; fi): the rule does not read the value of a condition, so the rule reads the assignment as one that may run, and reads the variable as one that may hold the value of the assignment
   - finding kinds: output-clobbering.controlled

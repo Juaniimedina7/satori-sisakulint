@@ -433,6 +433,7 @@ func fileCommandFalsePositives(controlled lint.FindingKindID) []lint.FalsePositi
 	return []lint.FalsePositiveForm{
 		{ID: lint.MustFalsePositiveFormID("tr-in-substitution"), Text: "a ${{ }} written in a $( ) whose tr takes out the line breaks: the whole substitution is read as the attacker's value", FindingKinds: []lint.FindingKindID{controlled}, Disposition: lint.Todo(lint.NeedSameFile)},
 		{ID: lint.MustFalsePositiveFormID("own-random-delimiter"), Text: "a heredoc delimiter the author made random, such as D=$(uuidgen): the rule reads only its own fix's form as random", FindingKinds: []lint.FindingKindID{controlled}, Disposition: lint.Todo(lint.NeedSameFile)},
+		{ID: lint.MustFalsePositiveFormID("guard-not-read"), Text: "a value the script tests before the write and exits on a value with a line break, in a form other than [[ $V =~ ^...$ ]] with exit at the top of the script (if ! [[ ]]; then ...; exit; fi, or [[ ]] || exit) whose regular expression is written out and matches no line break: a case (case \"$T\" in *[!0-9]*) exit 1;; esac), a regular expression held in a variable ([[ $T =~ $re ]]), a test inside a function or a branch, or a script that may set the variable again after the test (eval, source, a function, a trap): the rule reads the value as the attacker's", FindingKinds: []lint.FindingKindID{controlled}, Disposition: lint.Todo(lint.NeedSameFile)},
 		branchNotRun(controlled),
 	}
 }
