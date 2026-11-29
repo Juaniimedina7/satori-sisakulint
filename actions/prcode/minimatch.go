@@ -1,6 +1,7 @@
 package prcode
 
 import (
+	"math"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -647,14 +648,15 @@ func isPadded(s string) bool {
 
 // braceNumeric is numeric of brace-expansion for a part of a sequence:
 // the integer of s, or the code of its first character. ok is false for an
-// integer beyond 2^53, which JavaScript reads as a float.
+// integer beyond 2^53, which JavaScript reads as a float, and for an
+// integer beyond the range of int (a 32-bit build).
 func braceNumeric(s string) (int, bool) {
 	if isInteger(s) {
-		n, err := strconv.Atoi(s)
-		if err != nil || n > 1<<53 || n < -(1<<53) {
+		n, err := strconv.ParseInt(s, 10, 64)
+		if err != nil || n > 1<<53 || n < -(1<<53) || n > math.MaxInt || n < math.MinInt {
 			return 0, false
 		}
-		return n, true
+		return int(n), true
 	}
 	for _, r := range s {
 		return int(r), true
