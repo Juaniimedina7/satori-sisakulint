@@ -128,6 +128,7 @@ type ruleConditionals struct {
 // and inputs not among those read.
 type decider struct {
 	facts   []facts.Query
+	unasked []facts.Kind
 	inputs  []facts.InputPath
 	results []lint.Finding
 }
@@ -136,6 +137,9 @@ func (d decider) what() string {
 	var parts []string
 	for _, q := range d.facts {
 		parts = append(parts, queryText(q))
+	}
+	for _, k := range d.unasked {
+		parts = append(parts, k.String()+" (no fact can name the place)")
 	}
 	for _, n := range d.inputs {
 		parts = append(parts, "input "+clean(n.String())+" not read")
@@ -151,6 +155,9 @@ func (d decider) key() string {
 	var b strings.Builder
 	for _, q := range d.facts {
 		fmt.Fprintf(&b, "%q ", queryKey(q))
+	}
+	for _, k := range d.unasked {
+		fmt.Fprintf(&b, "unasked %q ", k)
 	}
 	for _, n := range d.inputs {
 		fmt.Fprintf(&b, "input %q ", n)
@@ -314,6 +321,7 @@ func decide(results []lint.Finding, known map[string]facts.RawAnswer, lookup fun
 					why = append(why, clean(raw.Reason))
 				}
 			}
+			d.unasked = r.Condition.Unasked()
 			for _, n := range r.Condition.Inputs() {
 				if lookup(n) == lint.LookupUnknown {
 					d.inputs = append(d.inputs, n)

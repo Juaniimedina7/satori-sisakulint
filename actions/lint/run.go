@@ -673,9 +673,9 @@ func (p pass) finish(ctx context.Context, paths *ir.Paths, budget *fixBudget, f 
 			fail("the condition cannot be written: %v", err)
 			return Finding{}, false
 		}
-		for _, q := range f.Condition.Queries() {
-			if !slices.Contains(k.FactKinds, q.Kind()) {
-				fail("the condition asks about %s, which the kind %s does not declare in Facts", q.Kind(), k.ID)
+		for _, q := range f.Condition.Kinds() {
+			if !slices.Contains(k.FactKinds, q) {
+				fail("the condition asks about %s, which the kind %s does not declare in Facts", q, k.ID)
 				return Finding{}, false
 			}
 		}

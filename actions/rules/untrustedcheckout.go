@@ -88,9 +88,9 @@ func (untrustedCheckout) Check(_ context.Context, c *lint.RuleContext, v ir.Untr
 		} else {
 			// the fact names a step of the input: a step of a remote called
 			// workflow, or of an input whose name no fact can hold, has none
-			// to ask, and the finding holds as if checkout.executed were true
+			// to ask, and the fact stays unknown
 			// (https://github.com/gh-intel/sisakulint/issues/738)
-			var executed *lint.Condition
+			executed := new(lint.FactUnasked(facts.KindCheckoutExecuted))
 			if q, ok := executedQuery(c, s.StepPath()); ok && !c.RemoteCalled() {
 				executed = factCond(q, true)
 			}

@@ -124,9 +124,9 @@ func (artifactPoisoning) Check(_ context.Context, c *lint.RuleContext, v ir.Arti
 		} else {
 			// the fact names a step of the input: a step of a remote called
 			// workflow, or of an input whose name no fact can hold, has none
-			// to ask, and the finding holds as if download.executed were true
+			// to ask, and the fact stays unknown
 			// (https://github.com/gh-intel/sisakulint/issues/738)
-			var executed *lint.Condition
+			executed := new(lint.FactUnasked(facts.KindDownloadExecuted))
 			if file, ok := c.Name().FactArgument(); ok && !c.RemoteCalled() {
 				executed = factCond(facts.DownloadExecuted{InputPath: file, Step: s.StepPath()}, true)
 			}

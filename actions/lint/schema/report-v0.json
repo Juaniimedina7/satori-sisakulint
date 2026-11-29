@@ -147,13 +147,14 @@
       "additionalProperties": false
     },
     "condition": {
-      "description": "When the finding holds, in Kleene's logic: all holds when every part holds, any when some part does; a fact leaf is unknown when the fact is. A leaf with eq holds when the fact is found with that value (compared as JSON values), with absent when the fact is absent, with present when the input is in the set.",
+      "description": "When the finding holds, in Kleene's logic: all holds when every part holds, any when some part does; a fact leaf is unknown when the fact is. A leaf with eq holds when the fact is found with that value (compared as JSON values), with absent when the fact is absent, with present when the input is in the set. A leaf with unasked is a fact of the kind that the finding needs of which no query can be made (a step of a remote called workflow, or an input whose name has a backslash): no source answers it, so it is always unknown.",
       "oneOf": [
         {"type": "object", "properties": {"all": {"type": "array", "items": {"$ref": "#/$defs/condition"}}}, "required": ["all"], "additionalProperties": false},
         {"type": "object", "properties": {"any": {"type": "array", "items": {"$ref": "#/$defs/condition"}}}, "required": ["any"], "additionalProperties": false},
         {"type": "object", "properties": {"query": {"$ref": "facts-v0.json#/$defs/query"}, "eq": {}}, "required": ["query", "eq"], "additionalProperties": false},
         {"type": "object", "properties": {"query": {"$ref": "facts-v0.json#/$defs/query"}, "absent": {"const": true}}, "required": ["query", "absent"], "additionalProperties": false},
-        {"type": "object", "properties": {"input": {"type": "string", "minLength": 1}, "present": {"const": true}}, "required": ["input", "present"], "additionalProperties": false}
+        {"type": "object", "properties": {"input": {"type": "string", "minLength": 1}, "present": {"const": true}}, "required": ["input", "present"], "additionalProperties": false},
+        {"type": "object", "properties": {"kind": {"type": "string", "minLength": 1}, "unasked": {"const": true}}, "required": ["kind", "unasked"], "additionalProperties": false}
       ]
     },
     "fix": {

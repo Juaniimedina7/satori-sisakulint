@@ -245,3 +245,44 @@ func TestCondInputs(t *testing.T) {
 		t.Errorf("a fact leaf has inputs %v", got)
 	}
 }
+
+// TestFactUnasked: a fact of which no query can be made is unknown,
+// whatever the answers, has no query, keeps its kind, and goes through JSON
+// (https://github.com/gh-intel/sisakulint/issues/738).
+func TestFactUnasked(t *testing.T) {
+	u := FactUnasked(facts.KindTestFlag)
+	if got := Eval(u, answers, noInputs); got != expr.TruthUnknown {
+		t.Errorf("Eval = %v, want unknown", got)
+	}
+	if got := Eval(All(u, leaf(t, expr.TruthFalse)), answers, noInputs); got != expr.TruthFalse {
+		t.Errorf("Eval of all with false = %v, want false", got)
+	}
+	x, _ := FactEq(qTrue, true)
+	c := All(x, u)
+	if qs := c.Queries(); len(qs) != 1 || qs[0] != qTrue {
+		t.Errorf("Queries = %v", qs)
+	}
+	if ks := c.Kinds(); len(ks) != 1 || ks[0] != facts.KindTestFlag {
+		t.Errorf("Kinds = %v", ks)
+	}
+	b, err := json.Marshal(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"all":[{"query":{"kind":"test.flag","name":"t"},"eq":true},{"kind":"test.flag","unasked":true}]}`
+	if string(b) != want {
+		t.Errorf("Marshal =\n%s\nwant\n%s", b, want)
+	}
+	var back Condition
+	if err := json.Unmarshal(b, &back); err != nil {
+		t.Fatal(err)
+	}
+	if b2, _ := json.Marshal(back); string(b2) != want {
+		t.Errorf("round trip =\n%s", b2)
+	}
+	for _, src := range []string{`{"kind":"test.nope","unasked":true}`, `{"kind":"test.flag","unasked":false}`, `{"kind":"test.flag"}`} {
+		if err := json.Unmarshal([]byte(src), &back); err == nil {
+			t.Errorf("Unmarshal(%s): no error", src)
+		}
+	}
+}

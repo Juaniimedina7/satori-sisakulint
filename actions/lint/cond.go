@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/gh-intel/sisakulint/actions/expr"
 	"github.com/gh-intel/sisakulint/actions/facts"
@@ -13,16 +14,18 @@ import (
 )
 
 // Condition is when a finding holds: a tree of all (and), any (or) and leaves
-// that are a fact equal to a value, a fact absent, or an input present.
+// that are a fact equal to a value, a fact absent, an input present, or a
+// fact of a kind that no query can name.
 // There is no not; "holds when it is not there" is an absent leaf. The
 // meaning is the table of Kleene's logic (true, false and unknown); Eval
 // is its reference.
 type Condition struct {
-	kind  condKind
-	subs  []Condition
-	fact  facts.Query
-	eq    json.RawMessage // canonical
-	input facts.InputPath
+	kind     condKind
+	subs     []Condition
+	fact     facts.Query
+	eq       json.RawMessage // canonical
+	input    facts.InputPath
+	factKind facts.Kind // of condUnasked
 }
 
 type condKind uint8
@@ -33,6 +36,7 @@ const (
 	condEq
 	condAbsent
 	condInput
+	condUnasked
 )
 
 // All holds when every c holds; with none, it holds.
@@ -103,6 +107,52 @@ func FactAbsent(q facts.Query) Condition { return Condition{kind: condAbsent, fa
 
 // InputPresent holds when the input named name is in the set of inputs.
 func InputPresent(name facts.InputPath) Condition { return Condition{kind: condInput, input: name} }
+
+// FactUnasked is unknown: a fact of the kind k that the finding needs, of
+// which no query can be made, as of a step of a remote called workflow or
+// of an input whose name has a backslash. No source answers it, so the
+// finding is conditional, as one whose fact no source answers
+// (https://github.com/gh-intel/sisakulint/issues/738).
+func FactUnasked(k facts.Kind) Condition { return Condition{kind: condUnasked, factKind: k} }
+
+// Kinds are the kinds of the facts of the leaves, asked or not, each once,
+// in the order of their names.
+func (c Condition) Kinds() []facts.Kind {
+	var out []facts.Kind
+	var walk func(Condition)
+	walk = func(c Condition) {
+		switch {
+		case c.fact != nil:
+			out = append(out, c.fact.Kind())
+		case c.kind == condUnasked:
+			out = append(out, c.factKind)
+		}
+		for _, s := range c.subs {
+			walk(s)
+		}
+	}
+	walk(c)
+	slices.SortFunc(out, func(a, b facts.Kind) int { return strings.Compare(a.String(), b.String()) })
+	return slices.Compact(out)
+}
+
+// Unasked are the kinds of the leaves of FactUnasked, each once, in the
+// order of their names.
+func (c Condition) Unasked() []facts.Kind {
+	var out []facts.Kind
+	var walk func(Condition)
+	walk = func(c Condition) {
+		if c.kind == condUnasked {
+			out = append(out, c.factKind)
+		}
+		for _, s := range c.subs {
+			walk(s)
+		}
+	}
+	walk(c)
+	slices.SortFunc(out, func(a, b facts.Kind) int { return strings.Compare(a.String(), b.String()) })
+	return slices.Compact(out)
+}
 
 // Eval is the truth of c, given the answers about facts and the states of
 // inputs.
@@ -235,6 +285,8 @@ func (c Condition) MarshalJSON() ([]byte, error) {
 			b.WriteString(`,"absent":true`)
 		}
 		b.WriteByte('}')
+	case condUnasked:
+		b.WriteString(`{"kind":"` + c.factKind.String() + `","unasked":true}`)
 	case condInput:
 		n, err := json.Marshal(c.input)
 		if err != nil {
@@ -298,6 +350,16 @@ func (c *Condition) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		*c = Condition{kind: condAbsent, fact: q}
+	case has("kind", "unasked") && isTrue(m["unasked"]):
+		var s string
+		if err := json.Unmarshal(m["kind"], &s); err != nil {
+			return err
+		}
+		k, err := facts.ParseKind(s)
+		if err != nil {
+			return err
+		}
+		*c = Condition{kind: condUnasked, factKind: k}
 	case has("input", "present") && isTrue(m["present"]):
 		var s string
 		if err := json.Unmarshal(m["input"], &s); err != nil {
@@ -309,7 +371,7 @@ func (c *Condition) UnmarshalJSON(data []byte) error {
 		}
 		*c = Condition{kind: condInput, input: n}
 	default:
-		return fmt.Errorf("a condition must be one of all, any, query with eq, query with absent true, input with present true")
+		return fmt.Errorf("a condition must be one of all, any, query with eq, query with absent true, input with present true, kind with unasked true")
 	}
 	return nil
 }
