@@ -110,6 +110,7 @@
           "note": "uses"
         }
       ],
+      "call_paths": [],
       "fix": {
         "kind_id": "same",
         "title": "mark it",
@@ -169,6 +170,7 @@
         }
       ],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "any": [
           {
@@ -274,6 +276,7 @@
           "note": "uses"
         }
       ],
+      "call_paths": [],
       "fix": {
         "kind_id": "same",
         "title": "mark it",

@@ -397,6 +397,38 @@
       "remedy": "the rule known-vulnerable-actions examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [
+        [
+          {
+            "location": {
+              "file": {
+                "input": ".github/workflows/ci.yml"
+              },
+              "start": 415,
+              "end": 444,
+              "line": 14,
+              "column": 9,
+              "exact": true,
+              "via": []
+            },
+            "note": "the step that runs .github/actions/build/action.yml"
+          },
+          {
+            "location": {
+              "file": {
+                "input": ".github/actions/build/action.yml"
+              },
+              "start": 78,
+              "end": 93,
+              "line": 6,
+              "column": 13,
+              "exact": true,
+              "via": []
+            },
+            "note": "the place of the finding"
+          }
+        ]
+      ],
       "key_path": "runs.steps[0].uses",
       "span_text": "inner/action@v2",
       "span_lines": "- uses: inner/action@v2",
@@ -425,6 +457,38 @@
       "remedy": "the rule unpinned-images examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [
+        [
+          {
+            "location": {
+              "file": {
+                "input": ".github/workflows/ci.yml"
+              },
+              "start": 415,
+              "end": 444,
+              "line": 14,
+              "column": 9,
+              "exact": true,
+              "via": []
+            },
+            "note": "the step that runs .github/actions/build/action.yml"
+          },
+          {
+            "location": {
+              "file": {
+                "input": ".github/actions/build/action.yml"
+              },
+              "start": 78,
+              "end": 93,
+              "line": 6,
+              "column": 13,
+              "exact": true,
+              "via": []
+            },
+            "note": "the place of the finding"
+          }
+        ]
+      ],
       "key_path": "runs.steps[0].uses",
       "span_text": "inner/action@v2",
       "span_lines": "- uses: inner/action@v2",
@@ -456,6 +520,38 @@
       "remedy": "pin the uses to a full commit SHA",
       "related": [],
       "evidence": [],
+      "call_paths": [
+        [
+          {
+            "location": {
+              "file": {
+                "input": ".github/workflows/ci.yml"
+              },
+              "start": 415,
+              "end": 444,
+              "line": 14,
+              "column": 9,
+              "exact": true,
+              "via": []
+            },
+            "note": "the step that runs .github/actions/build/action.yml"
+          },
+          {
+            "location": {
+              "file": {
+                "input": ".github/actions/build/action.yml"
+              },
+              "start": 91,
+              "end": 93,
+              "line": 6,
+              "column": 26,
+              "exact": true,
+              "via": []
+            },
+            "note": "the place of the finding"
+          }
+        ]
+      ],
       "fix": {
         "kind_id": "pin-sha",
         "title": "pin inner/action@v2 to ee770a9615648ecfcf3ca4bf8b549375d3be713e",
@@ -507,6 +603,7 @@
       "remedy": "write permissions on the job with only the scopes it needs, or have a person approve it with an environment that has required reviewers",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.default-token-write"
@@ -541,6 +638,7 @@
       "remedy": "write permissions on the workflow or the job with only the scopes it needs, permissions: {} when it needs none",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.default-token-write"
@@ -577,6 +675,7 @@
       "remedy": "fix the target in the permission (no *), use tools whose target the action fixes (claude-code-action's use_commit_signing), or give the step a token that writes only what the task needs",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.claude.steps[0].uses",
       "span_text": "anthropics/claude-code-action@v1",
       "span_lines": "- uses: anthropics/claude-code-action@v1",
@@ -608,6 +707,7 @@
       "remedy": "pin the uses to a full commit SHA",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "no_fix": {
         "reason": "manual",
         "queries": [],
@@ -644,6 +744,7 @@
       "remedy": "list the users who may start the agent, not '*' nor a value that is the run's actor, or leave the input out so that only those who can write start it",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.claude.steps[0].with.allowed_non_write_users",
       "span_text": "\"*\"",
       "span_lines": "allowed_non_write_users: \"*\"",
@@ -674,6 +775,7 @@
       "remedy": "list the bots you trust in allowed_bots, not '*' nor a value that is the run's actor, or leave it out",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.public"
@@ -711,6 +813,7 @@
       "remedy": "keep the sandbox (codex: workspace-write or read-only) and the checks of permissions (claude: allowedTools for what the task needs)",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.claude.steps[0].with.claude_args",
       "span_text": "--dangerously-skip-permissions",
       "span_lines": "claude_args: --dangerously-skip-permissions",
@@ -743,6 +846,7 @@
       "remedy": "write permissions on the job with only the scopes it needs, or have a person approve it with an environment that has required reviewers",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.default-token-write"
@@ -777,6 +881,7 @@
       "remedy": "write permissions on the workflow or the job with only the scopes it needs, permissions: {} when it needs none",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.default-token-write"
@@ -814,6 +919,7 @@
       "remedy": "pin the uses to a full commit SHA",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "no_fix": {
         "reason": "manual",
         "queries": [],
@@ -850,6 +956,7 @@
       "remedy": "use safety-strategy drop-sudo or unprivileged-user",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.codex.steps[0].with.safety-strategy",
       "span_text": "unsafe",
       "span_lines": "safety-strategy: unsafe",
@@ -882,6 +989,7 @@
       "remedy": "write permissions on the job with only the scopes it needs, or have a person approve it with an environment that has required reviewers",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.default-token-write"
@@ -916,6 +1024,7 @@
       "remedy": "write permissions on the workflow or the job with only the scopes it needs, permissions: {} when it needs none",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.default-token-write"
@@ -952,6 +1061,7 @@
       "remedy": "allow fetching only from fixed domains (WebFetch(domain:…)), or not at all",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.gemini.steps[0].uses",
       "span_text": "google-github-actions/run-gemini-cli@v0",
       "span_lines": "- uses: google-github-actions/run-gemini-cli@v0",
@@ -982,6 +1092,7 @@
       "remedy": "allow only the commands the task needs, with their arguments fixed, and, when the agent has a tool that edits files, do not allow a shell, an interpreter or a build; or run the agent only on events whose payload holds only what those who can write wrote",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.gemini.steps[0].uses",
       "span_text": "google-github-actions/run-gemini-cli@v0",
       "span_lines": "- uses: google-github-actions/run-gemini-cli@v0",
@@ -1011,6 +1122,7 @@
       "remedy": "limit who starts the agent: run the agent only on events whose payload has nothing an attacker wrote, with a fixed prompt (workflow_dispatch, whose payload the one who dispatches the workflow writes only in the inputs, with a prompt that reads no input), on a label that a maintainer adds, check the actor in the job's if, or use claude-code-action, which checks the actor of the run. The check of the actor does not check the author of the text that the agent reads: the issue that a maintainer labels may still have text that the attacker wrote, so do not put such text in the prompt; ai-action-prompt-injection reports such text",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.gemini.steps[0].uses",
       "span_text": "google-github-actions/run-gemini-cli@v0",
       "span_lines": "- uses: google-github-actions/run-gemini-cli@v0",
@@ -1042,6 +1154,7 @@
       "remedy": "pin the uses to a full commit SHA",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "no_fix": {
         "reason": "manual",
         "queries": [],
@@ -1078,6 +1191,7 @@
       "remedy": "keep what an attacker writes out of the agent: run it only on events whose payload holds only what those who can write wrote, and allow it only the tools the task needs",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.gemini.steps[0].env.ISSUE_TITLE",
       "span_text": "github.event.issue.title",
       "span_lines": "ISSUE_TITLE: ${{ github.event.issue.title }}",
@@ -1109,6 +1223,7 @@
       "remedy": "keep what an attacker writes out of the agent: run it only on events whose payload holds only what those who can write wrote, give it the number of the issue and not its text, and allow it only the tools the task needs; moving the value into env does not help, as the agent reads it there",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.gemini.steps[0].with.prompt",
       "span_text": "github.event.issue.body",
       "span_lines": "prompt: \"Label: ${{ github.event.issue.body }}\"",
@@ -1141,6 +1256,7 @@
       "remedy": "write permissions on the job with only the scopes it needs, or have a person approve it with an environment that has required reviewers",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.default-token-write"
@@ -1175,6 +1291,7 @@
       "remedy": "write permissions on the workflow or the job with only the scopes it needs, permissions: {} when it needs none",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.default-token-write"
@@ -1212,6 +1329,7 @@
       "remedy": "pin the uses to a full commit SHA",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "no_fix": {
         "reason": "manual",
         "queries": [],
@@ -1248,6 +1366,7 @@
       "remedy": "keep what an attacker writes out of the agent: run it only on events whose payload holds only what those who can write wrote, and allow it only the tools the task needs",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.public"
@@ -1284,6 +1403,7 @@
       "remedy": "list the bots you trust in allowed_bots, not '*' nor a value that is the run's actor, or leave it out",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.public"
@@ -1321,6 +1441,7 @@
       "remedy": "keep what an attacker writes out of the agent: run it only on events whose payload holds only what those who can write wrote, give it the number of the issue and not its text, and allow it only the tools the task needs; moving the value into env does not help, as the agent reads it there",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.public"
@@ -1358,6 +1479,7 @@
       "remedy": "write permissions on the job with only the scopes it needs, or have a person approve it with an environment that has required reviewers",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.default-token-write"
@@ -1392,6 +1514,7 @@
       "remedy": "write permissions on the workflow or the job with only the scopes it needs, permissions: {} when it needs none",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.default-token-write"
@@ -1429,6 +1552,7 @@
       "remedy": "pin the uses to a full commit SHA",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "no_fix": {
         "reason": "manual",
         "queries": [],
@@ -1464,6 +1588,7 @@
       "remedy": "list the bots you trust in allowed_bots, not '*' nor a value that is the run's actor, or leave it out",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.public"
@@ -1498,6 +1623,7 @@
       "remedy": "the rule ai-action-unsafe-sandbox examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.tools.steps[0].with.claude_args",
       "span_text": "--allowedTools \"Bash,WebFetch,Bash(gh issue edit:*)\" --append-system-prompt \"${{ github.event.issue.title }}\"",
       "span_lines": "claude_args: --allowedTools \"Bash,WebFetch,Bash(gh issue edit:*)\" --append-system-prompt \"${{ github.event.issue.title }}\"",
@@ -1528,6 +1654,7 @@
       "remedy": "allow only the commands the task needs, with their arguments fixed, and, when the agent has a tool that edits files, do not allow a shell, an interpreter or a build; or run the agent only on events whose payload holds only what those who can write wrote",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.public"
@@ -1564,6 +1691,7 @@
       "remedy": "allow fetching only from fixed domains (WebFetch(domain:…)), or not at all",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.public"
@@ -1600,6 +1728,7 @@
       "remedy": "fix the target in the permission (no *), use tools whose target the action fixes (claude-code-action's use_commit_signing), or give the step a token that writes only what the task needs",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.public"
@@ -1637,6 +1766,7 @@
       "remedy": "keep what an attacker writes out of the setting inputs: give it to the agent as text, through the prompt or env, behind the action's check of the actor",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.public"
@@ -1677,6 +1807,7 @@
       "remedy": "move the secrets to a job that the attacker's events do not run, or have a person approve it with an environment that has required reviewers",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.later",
       "span_text": "if: github.event_name == 'issues'\nruns-on: [self-hosted, linux]\nsteps:\n  - uses: anthropics/claude-code-action@v1\n    with:\n      allowed_bots: \"*\"\n      prompt: \"Fix #${{ github.event.issue.number }}\"\n      claude_args: --allowedTools Bash\n  - run: npm publish\n    env:\n      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}",
       "span_lines": "if: github.event_name == 'issues'\nruns-on: [self-hosted, linux]\nsteps:\n  - uses: anthropics/claude-code-action@v1\n    with:\n      allowed_bots: \"*\"\n      prompt: \"Fix #${{ github.event.issue.number }}\"\n      claude_args: --allowedTools Bash\n  - run: npm publish\n    env:\n      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}",
@@ -1708,6 +1839,7 @@
       "remedy": "write permissions on the job with only the scopes it needs, or have a person approve it with an environment that has required reviewers",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.default-token-write"
@@ -1742,6 +1874,7 @@
       "remedy": "write permissions on the workflow or the job with only the scopes it needs, permissions: {} when it needs none",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.default-token-write"
@@ -1777,6 +1910,7 @@
       "remedy": "turn off Run workflows from fork pull requests, which the rule reads as the fact repo.fork-pr-run-workflows (with the fact false, the rule reports nothing), or run the jobs on GitHub-hosted runners: with a label of a GitHub-hosted runner in runs-on, the rule reports nothing. On self-hosted runners that no pull request from a fork reaches, declare a label of runs-on that only those runners have trusted with the fact repo.runner-label-trusted (true for the label, in a file of facts, --fact, or fact in --config): the rule then reports nothing for the job. An ephemeral runner removes the files and the processes that a job leaves on the machine of the runner before the next job, and the code of a pull request still reaches the network of the runner while the job runs.",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "all": [
           {
@@ -1839,6 +1973,7 @@
       "remedy": "run the jobs of a public repository on GitHub-hosted runners: with a label of a GitHub-hosted runner in runs-on, the rule reports nothing. An owner of the organization can instead put the self-hosted runners in a runner group that does not allow public repositories: no job of the repository reaches those runners; declare a label of runs-on that only those runners have trusted with the fact repo.runner-label-trusted (true for the label, in a file of facts, --fact, or fact in --config), and the rule reports nothing for the job (otherwise the false positive form group-access). An ephemeral runner removes the files and the processes that a job leaves on the machine of the runner before the next job, and the code of a pull request still reaches the network of the runner while the job runs.",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "all": [
           {
@@ -1900,6 +2035,7 @@
         }
       ],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.public"
@@ -1937,6 +2073,7 @@
       "remedy": "pin the uses to a full commit SHA",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "no_fix": {
         "reason": "manual",
         "queries": [],
@@ -1972,6 +2109,7 @@
       "remedy": "list the bots you trust in allowed_bots, not '*' nor a value that is the run's actor, or leave it out",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.public"
@@ -2008,6 +2146,7 @@
       "remedy": "allow only the commands the task needs, with their arguments fixed, and, when the agent has a tool that edits files, do not allow a shell, an interpreter or a build; or run the agent only on events whose payload holds only what those who can write wrote",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.public"
@@ -2045,6 +2184,7 @@
       "remedy": "write permissions on the job with only the scopes it needs, or have a person approve it with an environment that has required reviewers",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.default-token-write"
@@ -2079,6 +2219,7 @@
       "remedy": "write permissions on the workflow or the job with only the scopes it needs, permissions: {} when it needs none",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.default-token-write"
@@ -2129,6 +2270,7 @@
         }
       ],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.public"
@@ -2166,6 +2308,7 @@
       "remedy": "pin the uses to a full commit SHA",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "no_fix": {
         "reason": "manual",
         "queries": [],
@@ -2201,6 +2344,7 @@
       "remedy": "list the bots you trust in allowed_bots, not '*' nor a value that is the run's actor, or leave it out",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.public"
@@ -2238,6 +2382,7 @@
       "remedy": "write permissions on the job with only the scopes it needs, or have a person approve it with an environment that has required reviewers",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.default-token-write"
@@ -2272,6 +2417,7 @@
       "remedy": "write permissions on the workflow or the job with only the scopes it needs, permissions: {} when it needs none",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.default-token-write"
@@ -2309,6 +2455,7 @@
       "remedy": "pin the uses to a full commit SHA",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "no_fix": {
         "reason": "manual",
         "queries": [],
@@ -2344,6 +2491,7 @@
       "remedy": "list the bots you trust in allowed_bots, not '*' nor a value that is the run's actor, or leave it out",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.public"
@@ -2380,6 +2528,7 @@
       "remedy": "start the agent in a mode that runs only what its permissions allow (--permission-mode dontAsk, which denies each tool call that the allowed tools do not allow, with the tools the task needs), or run it only on events whose payload holds only what those who can write wrote",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.public"
@@ -2419,6 +2568,7 @@
       "remedy": "pass it through env and read the variable",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "any": [
           {
@@ -2507,6 +2657,7 @@
           "note": "$HEAD_REF gets its value here"
         }
       ],
+      "call_paths": [],
       "key_path": "jobs.unpack.steps[0].run",
       "span_text": "$HEAD_REF",
       "span_lines": "tar -xf archive.tar notes.txt \"$HEAD_REF\"",
@@ -2555,6 +2706,7 @@
           "note": "$NAME gets its value here"
         }
       ],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.wiki-open"
@@ -2589,6 +2741,7 @@
       "remedy": "write permissions on the workflow or the job with only the scopes it needs, permissions: {} when it needs none",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.default-token-write"
@@ -2640,6 +2793,7 @@
           "note": "puts .git/config with the credential in an artifact"
         }
       ],
+      "call_paths": [],
       "condition": {
         "all": [
           {
@@ -2705,6 +2859,7 @@
       "remedy": "pin the uses to a full commit SHA",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "no_fix": {
         "reason": "manual",
         "queries": [],
@@ -2755,6 +2910,7 @@
           "note": "puts .git/config with the credential in an artifact"
         }
       ],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "git.commit-contains",
@@ -2810,6 +2966,7 @@
       "remedy": "pin the uses to a full commit SHA",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "no_fix": {
         "reason": "manual",
         "queries": [],
@@ -2846,6 +3003,7 @@
       "remedy": "pin the uses to a full commit SHA",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "no_fix": {
         "reason": "manual",
         "queries": [],
@@ -2882,6 +3040,7 @@
       "remedy": "pin the uses to a full commit SHA",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "no_fix": {
         "reason": "manual",
         "queries": [],
@@ -2932,6 +3091,7 @@
           "note": "leaves the credential in a file of the workspace"
         }
       ],
+      "call_paths": [],
       "key_path": "jobs.pat.steps[3].with.path",
       "span_text": ".",
       "span_lines": "with: {path: ., include-hidden-files: true}",
@@ -2977,6 +3137,7 @@
           "note": "leaves the credential in a file of the workspace"
         }
       ],
+      "call_paths": [],
       "key_path": "jobs.pat.steps[3].with.path",
       "span_text": ".",
       "span_lines": "with: {path: ., include-hidden-files: true}",
@@ -3010,6 +3171,7 @@
       "remedy": "compare the author of the pull request, github.event.pull_request.user.login, which Dependabot's push does not change",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.pull-request-target-allowed",
@@ -3066,6 +3228,7 @@
       "remedy": "compare whole values: contains(fromJSON('[...]'), the reference)",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.pull-request-target-allowed",
@@ -3122,6 +3285,7 @@
       "remedy": "compare the whole value: the reference == 'the string'",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.pull-request-target-allowed",
@@ -3176,6 +3340,7 @@
       "remedy": "make the cache-mode read or none, and save the cache from a workflow the attacker does not trigger, such as one on push",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "all": [
           {
@@ -3240,6 +3405,7 @@
       "remedy": "write permissions on the job with only the scopes it needs, or have a person approve it with an environment that has required reviewers",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "all": [
           {
@@ -3296,6 +3462,7 @@
       "remedy": "write permissions on the workflow or the job with only the scopes it needs, permissions: {} when it needs none",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.default-token-write"
@@ -3335,6 +3502,7 @@
       "remedy": "check out the base's code, or say in a file of facts that the checkout is only read as data",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "all": [
           {
@@ -3469,6 +3637,7 @@
       "remedy": "pin the uses to a full commit SHA",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "no_fix": {
         "reason": "manual",
         "queries": [],
@@ -3524,6 +3693,7 @@
           "note": "checks out the pull request's code"
         }
       ],
+      "call_paths": [],
       "condition": {
         "all": [
           {
@@ -3637,6 +3807,7 @@
       "remedy": "make the key of values the attacker does not write, or make the cache-mode read or none",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "all": [
           {
@@ -3686,6 +3857,7 @@
       "remedy": "pin the uses to a full commit SHA",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "no_fix": {
         "reason": "manual",
         "queries": [],
@@ -3724,6 +3896,7 @@
       "remedy": "make the path of values the attacker does not write, or make the cache-mode read or none",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "all": [
           {
@@ -3786,6 +3959,38 @@
         }
       ],
       "evidence": [],
+      "call_paths": [
+        [
+          {
+            "location": {
+              "file": {
+                "input": ".github/workflows/least-privilege.yml"
+              },
+              "start": 273,
+              "end": 350,
+              "line": 13,
+              "column": 5,
+              "exact": true,
+              "via": []
+            },
+            "note": "the job that calls .github/workflows/called.yml"
+          },
+          {
+            "location": {
+              "file": {
+                "input": ".github/workflows/called.yml"
+              },
+              "start": 141,
+              "end": 163,
+              "line": 9,
+              "column": 16,
+              "exact": true,
+              "via": []
+            },
+            "note": "the place of the finding"
+          }
+        ]
+      ],
       "key_path": "jobs.called.steps[0].env.ALL",
       "span_text": "${{ toJSON(secrets) }}",
       "span_lines": "ALL: ${{ toJSON(secrets) }}",
@@ -3814,6 +4019,7 @@
       "remedy": "the rule known-vulnerable-actions examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.build.steps[0].uses",
       "span_text": "actions/checkout@v4",
       "span_lines": "- uses: actions/checkout@v4",
@@ -3842,6 +4048,7 @@
       "remedy": "the rule unpinned-images examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.build.steps[0].uses",
       "span_text": "actions/checkout@v4",
       "span_lines": "- uses: actions/checkout@v4",
@@ -3873,6 +4080,7 @@
       "remedy": "pin the uses to a full commit SHA",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "fix": {
         "kind_id": "pin-sha",
         "title": "pin actions/checkout@v4 to 11bd71901bbe5b1630ceea73d27597364c9af683",
@@ -3923,6 +4131,7 @@
       "remedy": "pin a commit of a branch or a tag of the repository",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "git.commit-ref",
@@ -3962,6 +4171,7 @@
       "remedy": "pin a commit of a branch or a tag of the repository",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "git.commit-ref",
@@ -4001,6 +4211,7 @@
       "remedy": "pin the uses to a full commit SHA",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "no_fix": {
         "reason": "manual",
         "queries": [],
@@ -4034,6 +4245,7 @@
       "remedy": "the rule known-vulnerable-actions examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.build.steps[5].uses",
       "span_text": "down/repo@v1",
       "span_lines": "- uses: down/repo@v1",
@@ -4062,6 +4274,7 @@
       "remedy": "the rule unpinned-images examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.build.steps[5].uses",
       "span_text": "down/repo@v1",
       "span_lines": "- uses: down/repo@v1",
@@ -4093,6 +4306,7 @@
       "remedy": "pin the uses to a full commit SHA",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "no_fix": {
         "reason": "fact",
         "queries": [
@@ -4132,6 +4346,7 @@
       "remedy": "the rule known-vulnerable-actions examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.build.steps[6].uses",
       "span_text": "./.github/actions/build",
       "span_lines": "- uses: ./.github/actions/build",
@@ -4160,6 +4375,7 @@
       "remedy": "the rule unpinned-images examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.build.steps[6].uses",
       "span_text": "./.github/actions/build",
       "span_lines": "- uses: ./.github/actions/build",
@@ -4189,6 +4405,7 @@
       "remedy": "when the repository trusts the publisher of the image, add a pattern that matches the uses to repo.action-list; otherwise, replace the uses with a uses that repo.action-list allows",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.action-list"
@@ -4231,6 +4448,7 @@
       "remedy": "pin the image by its digest, as name@sha256:…",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.build.steps[7].uses",
       "span_text": "docker://alpine:3",
       "span_lines": "- uses: docker://alpine:3",
@@ -4259,6 +4477,7 @@
       "remedy": "the rule action-list examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.call.uses",
       "span_text": "owner/repo/.github/workflows/release.yml@main",
       "span_lines": "uses: owner/repo/.github/workflows/release.yml@main",
@@ -4287,6 +4506,7 @@
       "remedy": "the rule ai-action-excessive-tools examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.call.uses",
       "span_text": "owner/repo/.github/workflows/release.yml@main",
       "span_lines": "uses: owner/repo/.github/workflows/release.yml@main",
@@ -4315,6 +4535,7 @@
       "remedy": "the rule ai-action-execution-order examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.call.uses",
       "span_text": "owner/repo/.github/workflows/release.yml@main",
       "span_lines": "uses: owner/repo/.github/workflows/release.yml@main",
@@ -4343,6 +4564,7 @@
       "remedy": "the rule ai-action-prompt-injection examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.call.uses",
       "span_text": "owner/repo/.github/workflows/release.yml@main",
       "span_lines": "uses: owner/repo/.github/workflows/release.yml@main",
@@ -4371,6 +4593,7 @@
       "remedy": "the rule ai-action-unrestricted-trigger examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.call.uses",
       "span_text": "owner/repo/.github/workflows/release.yml@main",
       "span_lines": "uses: owner/repo/.github/workflows/release.yml@main",
@@ -4399,6 +4622,7 @@
       "remedy": "the rule ai-action-unsafe-sandbox examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.call.uses",
       "span_text": "owner/repo/.github/workflows/release.yml@main",
       "span_lines": "uses: owner/repo/.github/workflows/release.yml@main",
@@ -4427,6 +4651,7 @@
       "remedy": "the rule argument-injection examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.call.uses",
       "span_text": "owner/repo/.github/workflows/release.yml@main",
       "span_lines": "uses: owner/repo/.github/workflows/release.yml@main",
@@ -4455,6 +4680,7 @@
       "remedy": "the rule artifact-poisoning examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.call.uses",
       "span_text": "owner/repo/.github/workflows/release.yml@main",
       "span_lines": "uses: owner/repo/.github/workflows/release.yml@main",
@@ -4483,6 +4709,7 @@
       "remedy": "the rule artipacked examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.call.uses",
       "span_text": "owner/repo/.github/workflows/release.yml@main",
       "span_lines": "uses: owner/repo/.github/workflows/release.yml@main",
@@ -4511,6 +4738,7 @@
       "remedy": "the rule bot-conditions examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.call.uses",
       "span_text": "owner/repo/.github/workflows/release.yml@main",
       "span_lines": "uses: owner/repo/.github/workflows/release.yml@main",
@@ -4539,6 +4767,7 @@
       "remedy": "the rule cache-poisoning examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.call.uses",
       "span_text": "owner/repo/.github/workflows/release.yml@main",
       "span_lines": "uses: owner/repo/.github/workflows/release.yml@main",
@@ -4567,6 +4796,7 @@
       "remedy": "the rule code-injection examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.call.uses",
       "span_text": "owner/repo/.github/workflows/release.yml@main",
       "span_lines": "uses: owner/repo/.github/workflows/release.yml@main",
@@ -4595,6 +4825,7 @@
       "remedy": "the rule commit-sha examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.call.uses",
       "span_text": "owner/repo/.github/workflows/release.yml@main",
       "span_lines": "uses: owner/repo/.github/workflows/release.yml@main",
@@ -4623,6 +4854,7 @@
       "remedy": "the rule credentials examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.call.uses",
       "span_text": "owner/repo/.github/workflows/release.yml@main",
       "span_lines": "uses: owner/repo/.github/workflows/release.yml@main",
@@ -4651,6 +4883,7 @@
       "remedy": "the rule dangerous-triggers examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.call.uses",
       "span_text": "owner/repo/.github/workflows/release.yml@main",
       "span_lines": "uses: owner/repo/.github/workflows/release.yml@main",
@@ -4679,6 +4912,7 @@
       "remedy": "the rule envpath-injection examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.call.uses",
       "span_text": "owner/repo/.github/workflows/release.yml@main",
       "span_lines": "uses: owner/repo/.github/workflows/release.yml@main",
@@ -4707,6 +4941,7 @@
       "remedy": "the rule envvar-injection examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.call.uses",
       "span_text": "owner/repo/.github/workflows/release.yml@main",
       "span_lines": "uses: owner/repo/.github/workflows/release.yml@main",
@@ -4735,6 +4970,7 @@
       "remedy": "the rule impostor-commit examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.call.uses",
       "span_text": "owner/repo/.github/workflows/release.yml@main",
       "span_lines": "uses: owner/repo/.github/workflows/release.yml@main",
@@ -4763,6 +4999,7 @@
       "remedy": "the rule known-vulnerable-actions examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.call.uses",
       "span_text": "owner/repo/.github/workflows/release.yml@main",
       "span_lines": "uses: owner/repo/.github/workflows/release.yml@main",
@@ -4791,6 +5028,7 @@
       "remedy": "the rule output-clobbering examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.call.uses",
       "span_text": "owner/repo/.github/workflows/release.yml@main",
       "span_lines": "uses: owner/repo/.github/workflows/release.yml@main",
@@ -4819,6 +5057,7 @@
       "remedy": "the rule permissions examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.call.uses",
       "span_text": "owner/repo/.github/workflows/release.yml@main",
       "span_lines": "uses: owner/repo/.github/workflows/release.yml@main",
@@ -4847,6 +5086,7 @@
       "remedy": "the rule request-forgery examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.call.uses",
       "span_text": "owner/repo/.github/workflows/release.yml@main",
       "span_lines": "uses: owner/repo/.github/workflows/release.yml@main",
@@ -4875,6 +5115,7 @@
       "remedy": "the rule secret-exfiltration examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.call.uses",
       "span_text": "owner/repo/.github/workflows/release.yml@main",
       "span_lines": "uses: owner/repo/.github/workflows/release.yml@main",
@@ -4903,6 +5144,7 @@
       "remedy": "the rule secret-exposure examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.call.uses",
       "span_text": "owner/repo/.github/workflows/release.yml@main",
       "span_lines": "uses: owner/repo/.github/workflows/release.yml@main",
@@ -4931,6 +5173,7 @@
       "remedy": "the rule secret-in-log examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.call.uses",
       "span_text": "owner/repo/.github/workflows/release.yml@main",
       "span_lines": "uses: owner/repo/.github/workflows/release.yml@main",
@@ -4959,6 +5202,7 @@
       "remedy": "the rule secrets-in-artifacts examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.call.uses",
       "span_text": "owner/repo/.github/workflows/release.yml@main",
       "span_lines": "uses: owner/repo/.github/workflows/release.yml@main",
@@ -4987,6 +5231,7 @@
       "remedy": "the rule secrets-inherit examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.call.uses",
       "span_text": "owner/repo/.github/workflows/release.yml@main",
       "span_lines": "uses: owner/repo/.github/workflows/release.yml@main",
@@ -5015,6 +5260,7 @@
       "remedy": "the rule self-hosted-runner examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.call.uses",
       "span_text": "owner/repo/.github/workflows/release.yml@main",
       "span_lines": "uses: owner/repo/.github/workflows/release.yml@main",
@@ -5043,6 +5289,7 @@
       "remedy": "the rule set-output-injection examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.call.uses",
       "span_text": "owner/repo/.github/workflows/release.yml@main",
       "span_lines": "uses: owner/repo/.github/workflows/release.yml@main",
@@ -5071,6 +5318,7 @@
       "remedy": "the rule unmasked-secret-exposure examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.call.uses",
       "span_text": "owner/repo/.github/workflows/release.yml@main",
       "span_lines": "uses: owner/repo/.github/workflows/release.yml@main",
@@ -5099,6 +5347,7 @@
       "remedy": "the rule unpinned-images examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.call.uses",
       "span_text": "owner/repo/.github/workflows/release.yml@main",
       "span_lines": "uses: owner/repo/.github/workflows/release.yml@main",
@@ -5127,6 +5376,7 @@
       "remedy": "the rule unsecure-commands examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.call.uses",
       "span_text": "owner/repo/.github/workflows/release.yml@main",
       "span_lines": "uses: owner/repo/.github/workflows/release.yml@main",
@@ -5155,6 +5405,7 @@
       "remedy": "the rule unsound-contains examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.call.uses",
       "span_text": "owner/repo/.github/workflows/release.yml@main",
       "span_lines": "uses: owner/repo/.github/workflows/release.yml@main",
@@ -5183,6 +5434,7 @@
       "remedy": "the rule untrusted-checkout examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.call.uses",
       "span_text": "owner/repo/.github/workflows/release.yml@main",
       "span_lines": "uses: owner/repo/.github/workflows/release.yml@main",
@@ -5211,6 +5463,7 @@
       "remedy": "the rule untrusted-checkout-toctou examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.call.uses",
       "span_text": "owner/repo/.github/workflows/release.yml@main",
       "span_lines": "uses: owner/repo/.github/workflows/release.yml@main",
@@ -5242,6 +5495,7 @@
       "remedy": "pin the uses to a full commit SHA",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "fix": {
         "kind_id": "pin-sha",
         "title": "pin owner/repo@main to 019216bb322ee2a2b2259739ceacae26020c46bb",
@@ -5292,6 +5546,7 @@
       "remedy": "write permissions on the job with only the scopes it needs, or have a person approve it with an environment that has required reviewers",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "all": [
           {
@@ -5337,6 +5592,7 @@
       "remedy": "write permissions on the workflow or the job with only the scopes it needs, permissions: {} when it needs none",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.default-token-write"
@@ -5374,6 +5630,7 @@
       "remedy": "pin a commit of a branch or a tag of the repository",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "git.commit-ref",
@@ -5410,6 +5667,7 @@
       "remedy": "the rule known-vulnerable-actions examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.run.steps[0].uses",
       "span_text": "0123456789abcdef0123456789abcdef01234567",
       "span_lines": "- uses: actions/download-artifact@0123456789abcdef0123456789abcdef01234567",
@@ -5461,6 +5719,7 @@
           "note": "runs what the download puts (https://github.com/npm/cli/blob/0c3b82a9a612c3f9399d35c28c86708b1f8ea7d4/docs/lib/content/using-npm/scripts.md)"
         }
       ],
+      "call_paths": [],
       "condition": {
         "all": [
           {
@@ -5523,6 +5782,7 @@
       "remedy": "write permissions on the job with only the scopes it needs, or have a person approve it with an environment that has required reviewers",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.default-token-write"
@@ -5557,6 +5817,7 @@
       "remedy": "write permissions on the workflow or the job with only the scopes it needs, permissions: {} when it needs none",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.default-token-write"
@@ -5594,6 +5855,7 @@
       "remedy": "pin the uses to a full commit SHA",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "no_fix": {
         "reason": "manual",
         "queries": [],
@@ -5650,6 +5912,7 @@
           "note": "runs what the download puts (https://github.com/npm/cli/blob/0c3b82a9a612c3f9399d35c28c86708b1f8ea7d4/docs/lib/content/using-npm/scripts.md)"
         }
       ],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.default-token-write"
@@ -5702,6 +5965,7 @@
       "remedy": "write permissions on the job with only the scopes it needs, or have a person approve it with an environment that has required reviewers",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "all": [
           {
@@ -5747,6 +6011,7 @@
       "remedy": "write permissions on the workflow or the job with only the scopes it needs, permissions: {} when it needs none",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.default-token-write"
@@ -5784,6 +6049,7 @@
       "remedy": "pin the uses to a full commit SHA",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "no_fix": {
         "reason": "manual",
         "queries": [],
@@ -5822,6 +6088,7 @@
       "remedy": "download to ${{ runner.temp }}/artifacts, or say in a file of facts that the files are only read as data",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "all": [
           {
@@ -5893,6 +6160,7 @@
       "remedy": "write permissions on the job with only the scopes it needs, or have a person approve it with an environment that has required reviewers",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "all": [
           {
@@ -5938,6 +6206,7 @@
       "remedy": "write permissions on the workflow or the job with only the scopes it needs, permissions: {} when it needs none",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.default-token-write"
@@ -5975,6 +6244,7 @@
       "remedy": "pin a commit of a branch or a tag of the repository",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "git.commit-ref",
@@ -6011,6 +6281,7 @@
       "remedy": "the rule known-vulnerable-actions examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.data.steps[0].uses",
       "span_text": "0123456789abcdef0123456789abcdef01234567",
       "span_lines": "- uses: actions/download-artifact@0123456789abcdef0123456789abcdef01234567",
@@ -6044,6 +6315,7 @@
       "remedy": "download to ${{ runner.temp }}/artifacts, or say in a file of facts that the files are only read as data",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "all": [
           {
@@ -6132,6 +6404,7 @@
           "note": "$TITLE gets its value here"
         }
       ],
+      "call_paths": [],
       "key_path": "jobs.e.steps[0].run",
       "span_text": "$TITLE",
       "span_lines": "run: eval \"echo $TITLE $PAGE\"",
@@ -6178,6 +6451,7 @@
           "note": "$PAGE gets its value here"
         }
       ],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.wiki-open"
@@ -6218,6 +6492,7 @@
       "remedy": "move the secrets to a job that the attacker's events do not run, or have a person approve it with an environment that has required reviewers",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.environment-protected",
@@ -6256,6 +6531,7 @@
       "remedy": "write permissions on the job with only the scopes it needs, or have a person approve it with an environment that has required reviewers",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "all": [
           {
@@ -6301,6 +6577,7 @@
       "remedy": "write permissions on the workflow or the job with only the scopes it needs, permissions: {} when it needs none",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.default-token-write"
@@ -6336,6 +6613,7 @@
       "remedy": "run the jobs of a public repository on GitHub-hosted runners: with a label of a GitHub-hosted runner in runs-on, the rule reports nothing. An owner of the organization can instead put the self-hosted runners in a runner group that does not allow public repositories: no job of the repository reaches those runners; declare a label of runs-on that only those runners have trusted with the fact repo.runner-label-trusted (true for the label, in a file of facts, --fact, or fact in --config), and the rule reports nothing for the job (otherwise the false positive form group-access). An ephemeral runner removes the files and the processes that a job leaves on the machine of the runner before the next job, and the code of a pull request still reaches the network of the runner while the job runs.",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "all": [
           {
@@ -6382,6 +6660,7 @@
       "remedy": "turn off Run workflows from fork pull requests, which the rule reads as the fact repo.fork-pr-run-workflows (with the fact false, the rule reports nothing), or run the jobs on GitHub-hosted runners: with a label of a GitHub-hosted runner in runs-on, the rule reports nothing. On self-hosted runners that no pull request from a fork reaches, declare a label of runs-on that only those runners have trusted with the fact repo.runner-label-trusted (true for the label, in a file of facts, --fact, or fact in --config): the rule then reports nothing for the job. An ephemeral runner removes the files and the processes that a job leaves on the machine of the runner before the next job, and the code of a pull request still reaches the network of the runner while the job runs.",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "all": [
           {
@@ -6461,6 +6740,7 @@
         }
       ],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "all": [
           {
@@ -6513,6 +6793,7 @@
       "remedy": "move the secrets to a job that the attacker's events do not run, or have a person approve it with an environment that has required reviewers",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.notify",
       "span_text": "if: github.event.pull_request.head.repo.fork\nruns-on: ubuntu-latest\nenv:\n  DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}\nsteps:\n  - run: |\n      curl -fsS -H \"Authorization: Bearer $DEPLOY_TOKEN\" https://deploy.example.com/review",
       "span_lines": "if: github.event.pull_request.head.repo.fork\nruns-on: ubuntu-latest\nenv:\n  DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}\nsteps:\n  - run: |\n      curl -fsS -H \"Authorization: Bearer $DEPLOY_TOKEN\" https://deploy.example.com/review",
@@ -6559,6 +6840,7 @@
         }
       ],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "all": [
           {
@@ -6605,6 +6887,7 @@
       "remedy": "write permissions on the workflow or the job with only the scopes it needs, permissions: {} when it needs none",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.default-token-write"
@@ -6642,6 +6925,7 @@
       "remedy": "pin the image by its digest, as name@sha256:…",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.build.container.image",
       "span_text": "ghcr.io/o/build:1",
       "span_lines": "image: ghcr.io/o/build:1",
@@ -6671,6 +6955,7 @@
       "remedy": "revoke the password, and pass a new one from a secret of the repository",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.public"
@@ -6706,6 +6991,7 @@
       "remedy": "revoke the password, and pass a new one from a secret of the repository",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.public"
@@ -6742,6 +7028,7 @@
       "remedy": "when the repository trusts the publisher of the image, add a pattern that matches docker:// and the image to repo.action-list; otherwise, replace the image with one that repo.action-list allows",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.action-list"
@@ -6784,6 +7071,7 @@
       "remedy": "pin the image by its digest, as name@sha256:…",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.build.services.redis",
       "span_text": "redis",
       "span_lines": "redis: redis",
@@ -6814,6 +7102,7 @@
       "remedy": "revoke the password, and pass a new one from a secret of the repository, ${{ secrets.NAME }}",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.build.services.db.credentials.password",
       "span_text": "${{ vars.REGISTRY_PASSWORD }}",
       "span_lines": "password: ${{ vars.REGISTRY_PASSWORD }}",
@@ -6843,6 +7132,7 @@
       "remedy": "when the repository trusts the publisher of the image, add a pattern that matches the uses to repo.action-list; otherwise, replace the uses with a uses that repo.action-list allows",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.action-list"
@@ -6885,6 +7175,7 @@
       "remedy": "pin the image by its digest, as name@sha256:…",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.build.steps[0].uses",
       "span_text": "docker://alpine:3",
       "span_lines": "- uses: docker://alpine:3",
@@ -6930,6 +7221,7 @@
         }
       ],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.pull-request-target-allowed",
@@ -6968,6 +7260,7 @@
       "remedy": "pin a commit of a branch or a tag of the repository",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "git.commit-ref",
@@ -7004,6 +7297,7 @@
       "remedy": "write permissions on the workflow or the job with only the scopes it needs, permissions: {} when it needs none",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.default-token-write"
@@ -7044,6 +7338,7 @@
       "remedy": "check out the commit the approval saw: github.event.pull_request.head.sha",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "all": [
           {
@@ -7154,6 +7449,7 @@
       "remedy": "write permissions on the workflow or the job with only the scopes it needs, permissions: {} when it needs none",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.default-token-write"
@@ -7194,6 +7490,7 @@
       "remedy": "check out the commit the approval saw: github.event.pull_request.head.sha",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "all": [
           {
@@ -7312,6 +7609,7 @@
       "remedy": "move the secrets to a job that the attacker's events do not run, or have a person approve it with an environment that has required reviewers",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.pull-request-target-allowed",
@@ -7350,6 +7648,7 @@
       "remedy": "pin a commit of a branch or a tag of the repository",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "git.commit-ref",
@@ -7387,6 +7686,7 @@
       "remedy": "write permissions on the job with only the scopes it needs",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.release",
       "span_text": "runs-on: ubuntu-latest\npermissions: write-all\nsteps:\n  - run: make release",
       "span_lines": "runs-on: ubuntu-latest\npermissions: write-all\nsteps:\n  - run: make release",
@@ -7416,6 +7716,7 @@
       "remedy": "declare in on.workflow_call.secrets of the called workflow the secrets it reads, and pass those one by one under secrets:",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.remote.secrets",
       "span_text": "inherit",
       "span_lines": "secrets: inherit",
@@ -7460,6 +7761,7 @@
         }
       ],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.local.secrets",
       "span_text": "inherit",
       "span_lines": "secrets: inherit",
@@ -7491,6 +7793,7 @@
       "remedy": "write permissions on the job with only the scopes it needs, or have a person approve it with an environment that has required reviewers",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.default-token-write"
@@ -7525,6 +7828,7 @@
       "remedy": "write permissions on the workflow or the job with only the scopes it needs, permissions: {} when it needs none",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.default-token-write"
@@ -7578,6 +7882,7 @@
           "note": "$BODY gets its value here"
         }
       ],
+      "call_paths": [],
       "fix": {
         "kind_id": "env-var-review",
         "title": "move the expressions of the step an attacker controls into its env, take the line breaks out of what it writes to $GITHUB_ENV or $GITHUB_OUTPUT (3 edits)",
@@ -7639,6 +7944,7 @@
       "remedy": "pass it through env and read the variable",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "fix": {
         "kind_id": "env-var-review",
         "title": "move the expressions of the step an attacker controls into its env, take the line breaks out of what it writes to $GITHUB_ENV or $GITHUB_OUTPUT (3 edits)",
@@ -7699,6 +8005,7 @@
       "remedy": "keep the value after the = and take its line breaks out, or write it as name<<DELIM with a random delimiter",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "fix": {
         "kind_id": "env-var-review",
         "title": "move the expressions of the step an attacker controls into its env, take the line breaks out of what it writes to $GITHUB_ENV or $GITHUB_OUTPUT (3 edits)",
@@ -7755,6 +8062,7 @@
       "remedy": "the rule output-clobbering examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.o.steps[0].run",
       "span_text": "jq -r . <<< \"$BODY\" >> \"$GITHUB_OUTPUT\"",
       "span_lines": "jq -r . <<< \"$BODY\" >> \"$GITHUB_OUTPUT\"",
@@ -7802,6 +8110,7 @@
           "note": "$BODY gets its value here"
         }
       ],
+      "call_paths": [],
       "key_path": "jobs.o.steps[0].run",
       "span_text": "$BODY",
       "span_lines": "echo \"$BODY/bin\" >> \"$GITHUB_PATH\"",
@@ -7846,6 +8155,7 @@
           "note": "$PAGE gets its value here"
         }
       ],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.wiki-open"
@@ -7917,6 +8227,7 @@
           "note": "$PAGE gets its value here"
         }
       ],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.wiki-open"
@@ -7988,6 +8299,7 @@
           "note": "$PAGE gets its value here"
         }
       ],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.wiki-open"
@@ -8025,6 +8337,7 @@
       "remedy": "write permissions on the job with only the scopes it needs, or have a person approve it with an environment that has required reviewers",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "all": [
           {
@@ -8081,6 +8394,7 @@
       "remedy": "write permissions on the workflow or the job with only the scopes it needs, permissions: {} when it needs none",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.default-token-write"
@@ -8138,6 +8452,7 @@
           "note": "runs what the checkout brings (https://github.com/npm/cli/blob/0c3b82a9a612c3f9399d35c28c86708b1f8ea7d4/docs/lib/content/using-npm/scripts.md)"
         }
       ],
+      "call_paths": [],
       "condition": {
         "all": [
           {
@@ -8264,6 +8579,7 @@
       "remedy": "write permissions on the job with only the scopes it needs, or have a person approve it with an environment that has required reviewers",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "all": [
           {
@@ -8320,6 +8636,7 @@
       "remedy": "write permissions on the workflow or the job with only the scopes it needs, permissions: {} when it needs none",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.default-token-write"
@@ -8359,6 +8676,7 @@
       "remedy": "check out the base's code, or say in a file of facts that the checkout is only read as data",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "all": [
           {
@@ -8493,6 +8811,7 @@
       "remedy": "pin the uses to a full commit SHA",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "no_fix": {
         "reason": "manual",
         "queries": [],
@@ -8529,6 +8848,7 @@
       "remedy": "write permissions on the job with only the scopes it needs, or have a person approve it with an environment that has required reviewers",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "all": [
           {
@@ -8585,6 +8905,7 @@
       "remedy": "write permissions on the workflow or the job with only the scopes it needs, permissions: {} when it needs none",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.default-token-write"
@@ -8642,6 +8963,7 @@
           "note": "runs what the checkout brings (https://github.com/npm/cli/blob/0c3b82a9a612c3f9399d35c28c86708b1f8ea7d4/docs/lib/content/using-npm/scripts.md)"
         }
       ],
+      "call_paths": [],
       "condition": {
         "all": [
           {
@@ -8771,6 +9093,7 @@
       "remedy": "check out the commit the approval saw: github.event.pull_request.head.sha",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "all": [
           {
@@ -8892,6 +9215,7 @@
       "remedy": "pin the uses to a full commit SHA",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "no_fix": {
         "reason": "manual",
         "queries": [],
@@ -8928,6 +9252,7 @@
       "remedy": "pin the uses to a full commit SHA",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "no_fix": {
         "reason": "manual",
         "queries": [],
@@ -8964,6 +9289,7 @@
       "remedy": "pin the uses to a full commit SHA",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "no_fix": {
         "reason": "manual",
         "queries": [],
@@ -9000,6 +9326,7 @@
       "remedy": "pin the uses to a full commit SHA",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "no_fix": {
         "reason": "manual",
         "queries": [],
@@ -9035,6 +9362,7 @@
       "remedy": "write a uses of the action that runs, as owner/repo/path@ref without .., and pin that uses to a full commit SHA",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.paths.steps[1].uses",
       "span_text": "../v4",
       "span_lines": "- uses: actions/setup-node/../v4@v5",
@@ -9069,6 +9397,7 @@
       "remedy": "move the secrets to a job that the attacker's events do not run, or have a person approve it with an environment that has required reviewers",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.status",
       "span_text": "runs-on: ubuntu-latest\nenv:\n  DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}\nsteps:\n  - env:\n      BODY: ${{ github.event.comment.body }}\n      PAGE: ${{ github.event.pages[0].title }}\n    run: |\n      curl -fsS -H \"Authorization: Bearer $DEPLOY_TOKEN\" \"https://$BODY/status\"\n      curl -fsS -H \"Authorization: Bearer $DEPLOY_TOKEN\" \"https://$PAGE/status\"\n      curl -fsS -H \"Authorization: Bearer $DEPLOY_TOKEN\" https://deploy.example.com/status\n  - uses: octokit/request-action@dad4362715b7fb2ddedf9772c8670824af564f0d\n    env:\n      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n    with:\n      route: ${{ github.event.comment.body }}\n      url: ${{ github.event.pages[0].title }}",
       "span_lines": "runs-on: ubuntu-latest\nenv:\n  DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}\nsteps:\n  - env:\n      BODY: ${{ github.event.comment.body }}\n      PAGE: ${{ github.event.pages[0].title }}\n    run: |\n      curl -fsS -H \"Authorization: Bearer $DEPLOY_TOKEN\" \"https://$BODY/status\"\n      curl -fsS -H \"Authorization: Bearer $DEPLOY_TOKEN\" \"https://$PAGE/status\"\n      curl -fsS -H \"Authorization: Bearer $DEPLOY_TOKEN\" https://deploy.example.com/status\n  - uses: octokit/request-action@dad4362715b7fb2ddedf9772c8670824af564f0d\n    env:\n      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n    with:\n      route: ${{ github.event.comment.body }}\n      url: ${{ github.event.pages[0].title }}",
@@ -9135,6 +9464,7 @@
           "note": "$BODY gets its value here"
         }
       ],
+      "call_paths": [],
       "key_path": "jobs.status.steps[0].run",
       "span_text": "$BODY",
       "span_lines": "curl -fsS -H \"Authorization: Bearer $DEPLOY_TOKEN\" \"https://$BODY/status\"",
@@ -9201,6 +9531,7 @@
           "note": "$PAGE gets its value here"
         }
       ],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.wiki-open"
@@ -9253,6 +9584,7 @@
         }
       ],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "request.destination-trusted",
@@ -9292,6 +9624,7 @@
       "remedy": "pin a commit of a branch or a tag of the repository",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "git.commit-ref",
@@ -9337,6 +9670,7 @@
       "remedy": "keep a value an attacker controls out of the input: in args of SonarSource's scanner, pass only values written literally in the workflow file; in route or url of octokit/request-action, write the host in the workflow and put the attacker's value only in the path after the host, or in a parameter of the request",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.status.steps[1].with.route",
       "span_text": "github.event.comment.body",
       "span_lines": "route: ${{ github.event.comment.body }}",
@@ -9374,6 +9708,7 @@
       "remedy": "keep a value an attacker controls out of the input: in args of SonarSource's scanner, pass only values written literally in the workflow file; in route or url of octokit/request-action, write the host in the workflow and put the attacker's value only in the path after the host, or in a parameter of the request",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.wiki-open"
@@ -9409,6 +9744,7 @@
       "remedy": "run the jobs of a public repository on GitHub-hosted runners: with a label of a GitHub-hosted runner in runs-on, the rule reports nothing. An owner of the organization can instead put the self-hosted runners in a runner group that does not allow public repositories: no job of the repository reaches those runners; declare a label of runs-on that only those runners have trusted with the fact repo.runner-label-trusted (true for the label, in a file of facts, --fact, or fact in --config), and the rule reports nothing for the job (otherwise the false positive form group-access). An ephemeral runner removes the files and the processes that a job leaves on the machine of the runner before the next job, and the code of a pull request still reaches the network of the runner while the job runs.",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "all": [
           {
@@ -9455,6 +9791,7 @@
       "remedy": "turn off Run workflows from fork pull requests, which the rule reads as the fact repo.fork-pr-run-workflows (with the fact false, the rule reports nothing), or run the jobs on GitHub-hosted runners: with a label of a GitHub-hosted runner in runs-on, the rule reports nothing. On self-hosted runners that no pull request from a fork reaches, declare a label of runs-on that only those runners have trusted with the fact repo.runner-label-trusted (true for the label, in a file of facts, --fact, or fact in --config): the rule then reports nothing for the job. An ephemeral runner removes the files and the processes that a job leaves on the machine of the runner before the next job, and the code of a pull request still reaches the network of the runner while the job runs.",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "all": [
           {
@@ -9540,6 +9877,7 @@
           "note": "$BODY gets its value here"
         }
       ],
+      "call_paths": [],
       "key_path": "jobs.probe.steps[0].run",
       "span_text": "$BODY",
       "span_lines": "curl -fsS \"http://$BODY/healthz\"",
@@ -9592,6 +9930,7 @@
           "note": "$PAGE gets its value here"
         }
       ],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.wiki-open"
@@ -9626,6 +9965,7 @@
       "remedy": "write permissions on the workflow or the job with only the scopes it needs, permissions: {} when it needs none",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.default-token-write"
@@ -9661,6 +10001,7 @@
       "remedy": "name each secret the job needs, secrets.NAME, and pick one by an if for each value of the matrix rather than by a secrets[...] whose name is computed",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.deploy.steps[0].env.ALL",
       "span_text": "${{ toJSON(secrets) }}",
       "span_lines": "ALL: ${{ toJSON(secrets) }}",
@@ -9692,6 +10033,7 @@
       "remedy": "store each value in a secret of its own, secrets.NAME; delete the logs that have it and rotate it",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.public"
@@ -9729,6 +10071,7 @@
       "remedy": "store each value in a secret of its own, secrets.NAME; delete the logs that have it and rotate it",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.public"
@@ -9781,6 +10124,7 @@
           "note": "the command that prints DEPLOY_TOKEN made into another value"
         }
       ],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.public"
@@ -9833,6 +10177,7 @@
           "note": "the command that prints DEPLOY_TOKEN made into another value"
         }
       ],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.public"
@@ -9870,6 +10215,7 @@
       "remedy": "write permissions on the job with only the scopes it needs, or have a person approve it with an environment that has required reviewers",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.default-token-write"
@@ -9904,6 +10250,7 @@
       "remedy": "write permissions on the workflow or the job with only the scopes it needs, permissions: {} when it needs none",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.default-token-write"
@@ -9943,6 +10290,7 @@
       "remedy": "pass it through env and read the variable",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "fix": {
         "kind_id": "env-var",
         "title": "move the expressions of the step an attacker controls into its env (2 edits)",
@@ -9996,6 +10344,7 @@
       "remedy": "do not print the value to the log; if the value must be printed, print the value only between ::stop-commands::TOKEN and ::TOKEN::, where TOKEN is a value the step chooses at random for each run (the rule does not read stop-commands and keeps reporting the step: a known false positive, stopped-commands)",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.triage.steps[label].run",
       "span_text": "github.event.issue.title",
       "span_lines": "run: echo \"title=${{ github.event.issue.title }}\"",
@@ -10029,6 +10378,7 @@
       "remedy": "pass it through env and read the variable",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "no_fix": {
         "reason": "manual",
         "queries": [],
@@ -10062,6 +10412,7 @@
       "remedy": "the rule code-injection examined the place and could not decide whether the place has the problem that the rule looks for. A person decides: look at the place and at where the value at the place comes from. When the place does not have the problem, an entry for the place in a file of acceptances (--accept; the form of the file is schema/acceptances-v0.json) makes the place no longer add 8 to the exit code",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "key_path": "jobs.triage.steps[1].run",
       "span_text": "steps.label.outputs.name",
       "span_lines": "- run: echo '${{ github.event.issue.body }}' \"${{ steps.label.outputs.name }}\"",
@@ -10093,6 +10444,7 @@
       "remedy": "write permissions on the job with only the scopes it needs, or have a person approve it with an environment that has required reviewers",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.default-token-write"
@@ -10127,6 +10479,7 @@
       "remedy": "write permissions on the workflow or the job with only the scopes it needs, permissions: {} when it needs none",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.default-token-write"
@@ -10181,6 +10534,7 @@
           "note": "$TITLE gets its value here"
         }
       ],
+      "call_paths": [],
       "key_path": "jobs.notify.steps[0].run",
       "span_text": "$TITLE",
       "span_lines": "- run: echo \"$TITLE\"",
@@ -10211,6 +10565,7 @@
       "remedy": "pass it through env and read the variable",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.wiki-open"
@@ -10283,6 +10638,7 @@
           "note": "$NAME gets its value here"
         }
       ],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.wiki-open"
@@ -10322,6 +10678,7 @@
       "remedy": "upgrade to a version the advisory says is fixed, or stop using the action",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "fix": {
         "kind_id": "upgrade-version",
         "title": "upgrade actions/download-artifact to v4.1.3 (87c55149d96e628cc2ef7e6fc2aab372015aec85)",
@@ -10376,6 +10733,7 @@
       "remedy": "upgrade to a version the advisory says is fixed, or stop using the action",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "fix": {
         "kind_id": "upgrade-version",
         "title": "upgrade tj-actions/branch-names to v7.0.7 (6c999acf206f5561e19f46301bb310e9e70d8815)",
@@ -10426,6 +10784,7 @@
       "remedy": "when the repository trusts the maintainer of the action or the reusable workflow, add a pattern that matches the uses to repo.action-list; otherwise, replace the uses with a uses of an action or a reusable workflow that repo.action-list allows",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.action-list"
@@ -10470,6 +10829,7 @@
       "remedy": "upgrade to a version the advisory says is fixed, or stop using the action",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "fix": {
         "kind_id": "upgrade-version",
         "title": "upgrade lycheeverse/lychee-action to v2.0.2 (7cd0af4c74a61395d455af97419279d86aafaede)",
@@ -10524,6 +10884,7 @@
       "remedy": "upgrade to a version the advisory says is fixed, or stop using the action",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "fix": {
         "kind_id": "upgrade-version",
         "title": "upgrade Azure/setup-kubectl to v3 (901a10e89ea615cf61f57ac05cecdf23e7de06d8)",
@@ -10578,6 +10939,7 @@
       "remedy": "upgrade to a version the advisory says is fixed, or stop using the action",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "fix": {
         "kind_id": "upgrade-version",
         "title": "upgrade example-org/example-action to v1.0.1 (2222222222222222222222222222222222222222)",
@@ -10630,6 +10992,7 @@
       "remedy": "write permissions on the job with only the scopes it needs, or have a person approve it with an environment that has required reviewers",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.default-token-write"
@@ -10664,6 +11027,7 @@
       "remedy": "write permissions on the workflow or the job with only the scopes it needs, permissions: {} when it needs none",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.default-token-write"
@@ -10700,6 +11064,7 @@
       "remedy": "pass it through env and read the variable",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.wiki-open"
@@ -10766,6 +11131,7 @@
       "remedy": "pass it through env and read the variable",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "fix": {
         "kind_id": "env-var",
         "title": "move the expressions of the step an attacker controls into its env (3 edits)",
@@ -10823,6 +11189,7 @@
       "remedy": "pass it through env and read the variable",
       "related": [],
       "evidence": [],
+      "call_paths": [],
       "condition": {
         "query": {
           "kind": "repo.wiki-open"

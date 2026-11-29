@@ -98,14 +98,10 @@ type reportRead struct {
 			Line   int                    `json:"line"`
 			Column int                    `json:"column"`
 		} `json:"location"`
-		Related  []json.RawMessage `json:"related"`
-		Evidence []struct {
-			Location struct {
-				File struct{ Input string } `json:"file"`
-				Line int                    `json:"line"`
-			} `json:"location"`
-		} `json:"evidence"`
-		Fix *struct {
+		Related   []json.RawMessage `json:"related"`
+		Evidence  []placeRead       `json:"evidence"`
+		CallPaths [][]placeRead     `json:"call_paths"`
+		Fix       *struct {
 			Edits []spliceEdit `json:"edits"`
 		} `json:"fix"`
 		Acceptance  json.RawMessage `json:"acceptance"`
@@ -117,6 +113,14 @@ type reportRead struct {
 		} `json:"args"`
 		Fingerprint string `json:"fingerprint"`
 	} `json:"quality_findings"`
+}
+
+// placeRead is a place of the evidence or of a call path of a finding.
+type placeRead struct {
+	Location struct {
+		File struct{ Input string } `json:"file"`
+		Line int                    `json:"line"`
+	} `json:"location"`
 }
 
 // decided are the findings of r whose certainty is confirmed or
@@ -359,20 +363,32 @@ func TestSARIFResults(t *testing.T) {
 			if !strings.HasPrefix(r.Message.Text, f.Detected) || strings.Contains(r.Message.Text, "(conditional: ") != conditional || r.Properties.Certainty != f.Certainty {
 				t.Errorf("%s: finding %d (%s): message %q", name, i, f.Certainty, r.Message.Text)
 			}
-			flow := 0
-			if len(r.CodeFlows) != 0 {
-				flow = len(r.CodeFlows[0].ThreadFlows[0].Locations)
+			// one code flow for each call path, its thread flow the call
+			// path and then the evidence; with none, the evidence alone
+			var want [][]placeRead
+			for _, cp := range f.CallPaths {
+				want = append(want, append(slices.Clone(cp), f.Evidence...))
+			}
+			if len(f.CallPaths) == 0 && len(f.Evidence) != 0 {
+				want = [][]placeRead{f.Evidence}
 			}
 			// a related location is linked from the message (SARIF 2.1.0
 			// 3.11.6), where code scanning shows a link to it
-			if flow != len(f.Evidence) || len(r.RelatedLocations) != len(f.Related) || len(f.Related) > 0 && !strings.Contains(r.Message.Text, "](0)") || (len(r.Fixes) != 0) != (f.Fix != nil) {
-				t.Errorf("%s: finding %d: %d steps, %d related, %d fixes; want %d, %d, %t", name, i, flow, len(r.RelatedLocations), len(r.Fixes), len(f.Evidence), len(f.Related), f.Fix != nil)
+			if len(r.CodeFlows) != len(want) || len(r.RelatedLocations) != len(f.Related) || len(f.Related) > 0 && !strings.Contains(r.Message.Text, "](0)") || (len(r.Fixes) != 0) != (f.Fix != nil) {
+				t.Errorf("%s: finding %d: %d code flows, %d related, %d fixes; want %d, %d, %t", name, i, len(r.CodeFlows), len(r.RelatedLocations), len(r.Fixes), len(want), len(f.Related), f.Fix != nil)
 				continue
 			}
-			for k, e := range f.Evidence {
-				l := r.CodeFlows[0].ThreadFlows[0].Locations[k].Location.PhysicalLocation
-				if l.ArtifactLocation.URI != e.Location.File.Input || l.Region.StartLine != e.Location.Line {
-					t.Errorf("%s: finding %d: step %d at %s:%d, the evidence at %s:%d", name, i, k, l.ArtifactLocation.URI, l.Region.StartLine, e.Location.File.Input, e.Location.Line)
+			for c, places := range want {
+				steps := r.CodeFlows[c].ThreadFlows[0].Locations
+				if len(steps) != len(places) {
+					t.Errorf("%s: finding %d: code flow %d has %d steps, want %d", name, i, c, len(steps), len(places))
+					continue
+				}
+				for k, e := range places {
+					l := steps[k].Location.PhysicalLocation
+					if l.ArtifactLocation.URI != e.Location.File.Input || l.Region.StartLine != e.Location.Line {
+						t.Errorf("%s: finding %d: code flow %d step %d at %s:%d, the place at %s:%d", name, i, c, k, l.ArtifactLocation.URI, l.Region.StartLine, e.Location.File.Input, e.Location.Line)
+					}
 				}
 			}
 		}

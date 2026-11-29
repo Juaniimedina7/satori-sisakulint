@@ -208,6 +208,7 @@
         "remedy": {"description": "What a person does about it, fix or none: the same for every finding of its kind (remedy of the kind in the registry).", "type": "string", "minLength": 1},
         "related": {"type": "array", "items": {"$ref": "#/$defs/related"}},
         "evidence": {"description": "The path of the evidence, in order: from where a value comes to where it is used.", "type": "array", "items": {"$ref": "#/$defs/related"}},
+        "call_paths": {"description": "The call paths of the place of the finding, one for each workflow of the run that runs the place through calls: a place in a composite action or a reusable workflow of the inputs. Each call path lists, in order, the step (for a composite action) or the job (for a reusable workflow) of each uses from the workflow down, then the place of the finding. A workflow starts a call path when no input calls it, or when it also runs on an event other than workflow_call. Empty for a place that no workflow of the run calls.", "type": "array", "items": {"type": "array", "items": {"$ref": "#/$defs/related"}, "minItems": 2}},
         "condition": {"$ref": "#/$defs/condition"},
         "fix": {"description": "How to fix it: there when its kind fixes and no_fix is not.", "$ref": "#/$defs/fix"},
         "no_fix": {"description": "Why there is no fix: there when its kind fixes and fix is not.", "$ref": "#/$defs/no-fix"},
@@ -217,7 +218,7 @@
         "span_lines": {"description": "The text of the lines the span of the place is on, from the start of the first line to the end of the last line, taken from the same bytes as span_text (from the anchor when the place is an element reached through an alias): the indentation that the lines have in common is taken off, and the spaces and tabs at the end of each line; the lines are joined by a line feed.", "type": "string"},
         "fingerprint": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
       },
-      "required": ["rule", "severity", "certainty", "location", "args", "detected", "consequence", "remedy", "related", "evidence", "key_path", "span_text", "span_lines", "fingerprint"],
+      "required": ["rule", "severity", "certainty", "location", "args", "detected", "consequence", "remedy", "related", "evidence", "call_paths", "key_path", "span_text", "span_lines", "fingerprint"],
       "additionalProperties": false
     },
     "inconclusive-finding": {
@@ -234,6 +235,7 @@
         "remedy": {"description": "What a person does about the place of the finding: the same for every inconclusive finding of the rule.", "type": "string", "minLength": 1},
         "related": {"description": "The places that would take part in the consequence if the consequence occurred at the place of the finding, each with what the place would do.", "type": "array", "items": {"$ref": "#/$defs/related"}},
         "evidence": {"description": "Empty: an inconclusive finding has the places of the consequence in related.", "type": "array", "items": {"$ref": "#/$defs/related"}},
+        "call_paths": {"description": "The call paths of the place of the finding, one for each workflow of the run that runs the place through calls: a place in a composite action or a reusable workflow of the inputs. Each call path lists, in order, the step (for a composite action) or the job (for a reusable workflow) of each uses from the workflow down, then the place of the finding. A workflow starts a call path when no input calls it, or when it also runs on an event other than workflow_call. Empty for a place that no workflow of the run calls.", "type": "array", "items": {"type": "array", "items": {"$ref": "#/$defs/related"}, "minItems": 2}},
         "key_path": {"description": "The path of YAML keys from the document to the element of the place: keys joined by dots; a key of other characters than letters, digits, - and _ as a JSON string in brackets; an item of a sequence as its index in brackets; an item of steps or of a parallel group as its id in brackets, when no other item of the same sequence has the id (when two or more items of one sequence have one id, each of the items is its index). An element reached through aliases has the path of the outermost alias, then the path from what each alias refers to.", "type": "string"},
         "span_text": {"description": "The text of the span of the place. The text is taken from the bytes the element is written in: from the anchor when the place is an element reached through an alias. The indentation that the lines of span_lines have in common is taken off each line after the first; the first line of span_text starts where the span starts, so the first line has no indentation to take off. The spaces and tabs at the end of each line are taken off, and the lines are joined by a line feed.", "type": "string"},
         "span_lines": {"description": "The text of the lines the span of the place is on, from the start of the first line to the end of the last line, taken from the same bytes as span_text (from the anchor when the place is an element reached through an alias): the indentation that the lines have in common is taken off, and the spaces and tabs at the end of each line; the lines are joined by a line feed.", "type": "string"},
@@ -247,7 +249,7 @@
         "added_attackers": {"description": "The added attackers with which a run reports this finding. A finding has this field only when a run that adds no attacker reports no finding at this place with the same certainty and the same condition. When the run that adds no attacker reports a finding at this place with another certainty or another condition, the report has the finding of the run with the added attackers, with this field, instead. The list holds each added attacker such that a run that adds that attacker alone reports this finding in this form.", "$ref": "registry-v0.json#/$defs/added-attackers"},
         "fingerprint": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
       },
-      "required": ["rule", "severity", "certainty", "location", "args", "detected", "consequence", "remedy", "related", "evidence", "key_path", "span_text", "span_lines", "fingerprint"],
+      "required": ["rule", "severity", "certainty", "location", "args", "detected", "consequence", "remedy", "related", "evidence", "call_paths", "key_path", "span_text", "span_lines", "fingerprint"],
       "additionalProperties": false
     },
     "quality-finding": {
