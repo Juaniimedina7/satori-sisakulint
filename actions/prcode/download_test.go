@@ -235,12 +235,12 @@ func TestDownloadSearchesAndTokens(t *testing.T) {
 		// a run_id that the one who starts the run chooses: no search, as its
 		// value is not empty; one that an env or a step makes may be empty
 		{"run_id of a client_payload, v6", "repository_dispatch", "", "dawidd6/action-download-artifact@v6", "{run_id: '${{ github.event.client_payload.run }}'}", nil, 1, nil},
-		{"run_id of an input, v6", "workflow_dispatch", "", "dawidd6/action-download-artifact@v6", "{run_id: '${{ inputs.run }}'}", nil, 0, nil},
+		{"run_id of an input, v6", "{workflow_dispatch: {inputs: {run: {}}}}", "", "dawidd6/action-download-artifact@v6", "{run_id: '${{ inputs.run }}'}", nil, 0, nil},
 		{"run_id of an env, v6", "push", "", "dawidd6/action-download-artifact@v6", "{run_id: '${{ env.RUN }}'}", []string{"uses dawidd6/action-download-artifact@v6"}, 1, []string{"push/"}},
 		// on the events whose payload lacks the value, the release searches
 		{"run_id of a client_payload on push too, v3", "[push, repository_dispatch]", "", "dawidd6/action-download-artifact@v3", "{run_id: '${{ github.event.client_payload.run_id }}'}", []string{"uses dawidd6/action-download-artifact@v3"}, 1, []string{"push/"}},
-		{"run_id of an input on push too, v3", "[push, workflow_dispatch]", "", "dawidd6/action-download-artifact@v3", "{run_id: '${{ inputs.run }}'}", []string{"uses dawidd6/action-download-artifact@v3"}, 0, []string{"push/"}},
-		{"run_id of github.event.inputs on schedule too, v6", "[schedule, workflow_dispatch]", "", "dawidd6/action-download-artifact@v6", "{run_id: '${{ github.event.inputs.run }}'}", []string{"uses dawidd6/action-download-artifact@v6"}, 0, []string{"schedule/"}},
+		{"run_id of an input on push too, v3", "{push: , workflow_dispatch: {inputs: {run: {}}}}", "", "dawidd6/action-download-artifact@v3", "{run_id: '${{ inputs.run }}'}", []string{"uses dawidd6/action-download-artifact@v3"}, 0, []string{"push/"}},
+		{"run_id of github.event.inputs on schedule too, v6", "{schedule: [{cron: '0 0 * * *'}], workflow_dispatch: {inputs: {run: {}}}}", "", "dawidd6/action-download-artifact@v6", "{run_id: '${{ github.event.inputs.run }}'}", []string{"uses dawidd6/action-download-artifact@v6"}, 0, []string{"schedule/"}},
 		{"run_id of the payload or an input, v6", "[push, workflow_run]", "", "dawidd6/action-download-artifact@v6", "{run_id: '${{ github.event.workflow_run.id || inputs.x }}'}", []string{"run_id github.event.workflow_run.id", "uses dawidd6/action-download-artifact@v6"}, 0, []string{"push/", "workflow_run/completed", "workflow_run/in_progress", "workflow_run/requested"}},
 		{"run_id with text written out, v6", "push", "", "dawidd6/action-download-artifact@v6", "{run_id: '1${{ env.N }}'}", nil, 1, nil},
 		{"run_id of the payload on push too, v6", "[push, workflow_run]", "", "dawidd6/action-download-artifact@v6", "{run_id: '${{ github.event.workflow_run.id }}'}", []string{"run_id github.event.workflow_run.id", "uses dawidd6/action-download-artifact@v6"}, 0, []string{"push/", "workflow_run/completed", "workflow_run/in_progress", "workflow_run/requested"}},

@@ -233,7 +233,8 @@ func TestInconclusiveDispatch(t *testing.T) {
 		on   string
 		want bool
 	}{
-		{"on:\n  workflow_dispatch:\n    inputs:\n      image: {}\n", true},
+		{"on:\n  workflow_dispatch:\n    inputs:\n      image: {}\n      runner: {}\n      s: {}\n", true},
+		{"on:\n  workflow_dispatch:\n  workflow_call:\n    inputs:\n      image: {type: string}\n      runner: {type: string}\n      s: {type: string}\n", false},
 		{"on:\n  workflow_call:\n    inputs:\n      image: {type: string}\n", false},
 	} {
 		x := newIR(t, c.on+jobs)

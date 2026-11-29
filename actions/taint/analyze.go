@@ -437,7 +437,7 @@ func (c scope) classify(path []expr.PathElem, env int, form writtenForm) ExprRef
 	}
 	switch name(0) {
 	case "github":
-		if c.dispatch && name(1) == "event" && name(2) == "inputs" {
+		if c.dispatch && name(1) == "event" && name(2) == "inputs" && c.wf.On.Value.DispatchDeclares(name(3)) {
 			return gap(analysis.InconclusiveRefInputDispatch)
 		}
 		var on, lines, dash, dashUndecided, repo, cmds, undecided, paths []analysis.EventActivity
@@ -508,8 +508,9 @@ func (c scope) classify(path []expr.PathElem, env int, form writtenForm) ExprRef
 				return r
 			}
 			// a dispatch's inputs are whoever dispatches, with a
-			// workflow_call or not
-			if c.dispatch {
+			// workflow_call or not; one that only workflow_call declares
+			// is empty on a dispatch
+			if c.dispatch && c.wf.On.Value.DispatchDeclares(name(1)) {
 				return gap(analysis.InconclusiveRefInputDispatch)
 			}
 			if cov == analysis.CallerCoverageAll {

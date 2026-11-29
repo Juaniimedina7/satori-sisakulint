@@ -52,6 +52,9 @@ func TestCheckoutDispatch(t *testing.T) {
 		{"environment, toctou", UntrustedCheckoutToctou, job("{workflow_dispatch: {inputs: {ref: {}}}}", "    environment: prod\n", "inputs.ref"), nil, nil},
 		{"mixed", UntrustedCheckout, job("{pull_request_target: {}, workflow_dispatch: {inputs: {ref: {}}}}", "", "inputs.ref || github.event.pull_request.head.sha"), []lint.FindingKindID{kindUntrustedCheckoutExecuted}, []string{"input-dispatch"}},
 		{"called from a pull request", UntrustedCheckout, map[string]string{".github/workflows/called.yml": called, ".github/workflows/caller.yml": caller}, nil, []string{"checkout-ref-unknown", "input-dispatch"}},
+		// only workflow_call declares the input: empty on a dispatch
+		{"input of workflow_call alone", UntrustedCheckout, job("{pull_request: {}, workflow_dispatch: {}, workflow_call: {inputs: {ref: {type: string}}}}", "", "inputs.ref || github.sha"), nil, []string{"checkout-ref-unknown"}},
+		{"input of workflow_call alone, cache", CachePoisoning, job("{pull_request: {}, workflow_dispatch: {}, workflow_call: {inputs: {ref: {type: string}}}}", "", "inputs.ref || github.sha"), nil, nil},
 	} {
 		findings, places := dispatchReport(t, c.rule, c.files)
 		slices.Sort(places)

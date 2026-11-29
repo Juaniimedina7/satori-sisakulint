@@ -155,3 +155,26 @@ func (r *reader) output(e *entry, p pos) Field[Output] {
 	f.Value = Output{Base: Base{Node: v.n, Via: v.p.via}, Value: r.str(get(ents, "value"), v.p)}
 	return f
 }
+
+// DispatchDeclares is whether the workflow_dispatch of o may have the input
+// name: o has workflow_dispatch, and its inputs declare name or are not
+// known (an expression). An empty name, of an index whose value is not
+// known, may be any of them. An input that only workflow_call declares is
+// empty on a run of workflow_dispatch, which chooses nothing of it.
+func (o On) DispatchDeclares(name string) bool {
+	e, ok := o.Event(EventNameWorkflowDispatch)
+	if !ok {
+		return false
+	}
+	switch e.Inputs.Status {
+	case Present:
+		if name == "" {
+			return len(e.Inputs.Value.Entries) > 0
+		}
+		_, ok := e.Inputs.Value.Lookup(name)
+		return ok
+	case Absent:
+		return false
+	}
+	return true
+}

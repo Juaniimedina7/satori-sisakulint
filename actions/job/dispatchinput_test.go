@@ -9,11 +9,13 @@ import (
 // TestDispatchInputs: a ${{ }} that refers to an input of workflow_dispatch
 // anywhere in it, in a workflow with workflow_dispatch (with workflow_call
 // too), is the dispatch's; the inputs of a workflow with workflow_call
-// alone, github.event.inputs without workflow_dispatch, vars and matrix
-// are not.
+// alone, github.event.inputs without workflow_dispatch, an input that
+// workflow_dispatch does not declare (one of workflow_call alone), vars and
+// matrix are not.
 func TestDispatchInputs(t *testing.T) {
 	const (
-		dispatch = "on:\n  workflow_dispatch:\n    inputs:\n      x: {}\n"
+		dispatch = "on:\n  workflow_dispatch:\n    inputs:\n      x: {}\n      big: {}\n"
+		bare     = "on:\n  workflow_call:\n    inputs:\n      x: {type: string}\n  workflow_dispatch:\n"
 		both     = "on:\n  workflow_call:\n    inputs:\n      x: {type: string}\n  workflow_dispatch:\n    inputs:\n      x: {}\n"
 		call     = "on:\n  workflow_call:\n    inputs:\n      x: {type: string}\n"
 		push     = "on: push\n"
@@ -32,6 +34,11 @@ func TestDispatchInputs(t *testing.T) {
 		{dispatch, "${{ INPUTS.x }}", true},
 		{both, "${{ inputs.x }}", true},
 		{call, "${{ inputs.x }}", false},
+		{bare, "${{ inputs.x || github.sha }}", false},
+		{bare, "${{ github.event.inputs.x }}", false},
+		{both, "${{ inputs.y }}", false},
+		{both, "${{ inputs.X }}", true},
+		{dispatch, "${{ inputs[vars.N] }}", true},
 		{push, "${{ github.event.inputs.x }}", false},
 		{dispatch, "${{ fromJSON(vars.R) }}", false},
 		{dispatch, "${{ matrix.os }}", false},

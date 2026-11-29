@@ -10,10 +10,11 @@ import (
 // DispatchInputs is whether a ${{ }} of s refers to an input of
 // workflow_dispatch (inputs.<name>, github.event.inputs.<name>), anywhere in
 // it, also where it is only compared: whoever dispatches the workflow then
-// chooses the value. It is false unless w has workflow_dispatch; when w also has
-// workflow_call, the inputs are still the dispatch's, as a run of
-// workflow_dispatch takes any value (actions/taint reads them the same). A
-// nil w has none.
+// chooses the value. It is false unless the workflow_dispatch of w declares
+// the input (workflow.On.DispatchDeclares); when w also has workflow_call, an
+// input that both declare is still the dispatch's, as a run of
+// workflow_dispatch takes any value (actions/taint reads them the same), and
+// one that only workflow_call declares is the caller's. A nil w has none.
 func DispatchInputs(w *workflow.Workflow, s workflow.String) bool {
 	if w == nil || w.On.Status != workflow.Present {
 		return false
@@ -22,26 +23,43 @@ func DispatchInputs(w *workflow.Workflow, s workflow.String) bool {
 		return false
 	}
 	for _, p := range s.Parts {
-		if p.Expr && p.Tree != nil && refersToInputs(p.Tree) {
+		if p.Expr && p.Tree != nil && refersToInputs(w.On.Value, p.Tree) {
 			return true
 		}
 	}
 	return false
 }
 
-// refersToInputs is whether n has a reference to inputs or
-// github.event.inputs, or one in the index of another reference.
-func refersToInputs(n expr.Node) bool {
+// refersToInputs is whether n has a reference to an input of inputs or
+// github.event.inputs that the workflow_dispatch of on may have, or one in
+// the index of another reference.
+func refersToInputs(on workflow.On, n expr.Node) bool {
 	if p, ok := expr.AccessPath(n); ok {
-		if expr.HasPrefix(p, "inputs") || expr.HasPrefix(p, "github", "event", "inputs") {
-			return true
+		switch {
+		case expr.HasPrefix(p, "inputs"):
+			if on.DispatchDeclares(inputName(p, 1)) {
+				return true
+			}
+		case expr.HasPrefix(p, "github", "event", "inputs"):
+			if on.DispatchDeclares(inputName(p, 3)) {
+				return true
+			}
 		}
-		return slices.ContainsFunc(p, func(e expr.PathElem) bool { return e.Dynamic != nil && refersToInputs(e.Dynamic) })
+		return slices.ContainsFunc(p, func(e expr.PathElem) bool { return e.Dynamic != nil && refersToInputs(on, e.Dynamic) })
 	}
 	for _, c := range expr.Children(n) {
-		if refersToInputs(c) {
+		if refersToInputs(on, c) {
 			return true
 		}
 	}
 	return false
+}
+
+// inputName is the name of the input at p[i], empty when the path ends
+// there or the element is not a name (a star, an index not known).
+func inputName(p []expr.PathElem, i int) string {
+	if i >= len(p) || p[i].Star || p[i].Dynamic != nil {
+		return ""
+	}
+	return p[i].Name
 }

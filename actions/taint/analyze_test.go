@@ -369,13 +369,16 @@ jobs:
 `, true, "run needs.a.outputs.o NotControlled")
 }
 
-// inputs are the dispatcher's when there is a workflow_dispatch, even
-// with a workflow_call; the caller's otherwise.
+// inputs are the dispatcher's when the workflow_dispatch declares them,
+// even with a workflow_call; the caller's otherwise, also when only the
+// workflow_call declares them beside a workflow_dispatch.
 func TestAnalyzeInputs(t *testing.T) {
 	for _, c := range []struct{ on, want string }{
-		{"workflow_dispatch", "input-dispatch"},
+		{"{workflow_dispatch: {inputs: {x: {}}}}", "input-dispatch"},
 		{"workflow_call", "input-call"},
-		{"[workflow_call, workflow_dispatch]", "input-dispatch"},
+		{"{workflow_call: {inputs: {x: {type: string}}}, workflow_dispatch: {inputs: {x: {}}}}", "input-dispatch"},
+		{"{workflow_call: {inputs: {x: {type: string}}}, workflow_dispatch: }", "input-call"},
+		{"{workflow_call: {inputs: {x: {type: string}}}, workflow_dispatch: {inputs: {y: {}}}}", "input-call"},
 	} {
 		check(t, "on: "+c.on+`
 jobs:
