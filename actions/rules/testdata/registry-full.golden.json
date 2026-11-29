@@ -202776,7 +202776,7 @@
         },
         {
           "id": "artifact",
-          "text": "the code of a pull request brought by the artifact of a run it drives: artifact-poisoning reports it",
+          "text": "the code of a pull request brought by the artifact of a run it drives: artifact-poisoning reports it when actions/download-artifact fetches it; a command of a run that fetches it (gh run download) stays undetected, as artifact-poisoning declares under run-command",
           "finding_kinds": [
             "untrusted-checkout.executed",
             "untrusted-checkout.checkout"
@@ -215696,7 +215696,7 @@
         },
         {
           "id": "artifact",
-          "text": "the code of a pull request brought by the artifact of a run it drives: artifact-poisoning reports it",
+          "text": "the code of a pull request brought by the artifact of a run it drives: artifact-poisoning reports it when actions/download-artifact fetches it; a command of a run that fetches it (gh run download) stays undetected, as artifact-poisoning declares under run-command",
           "finding_kinds": [
             "untrusted-checkout-toctou.mutable-ref"
           ],

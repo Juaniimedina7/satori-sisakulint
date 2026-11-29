@@ -71656,7 +71656,7 @@
             run: |
               python ${GITHUB_WORKSPACE}/.github/workflows/changelog.py
     ```
-- artifact: the code of a pull request brought by the artifact of a run it drives: artifact-poisoning reports it
+- artifact: the code of a pull request brought by the artifact of a run it drives: artifact-poisoning reports it when actions/download-artifact fetches it; a command of a run that fetches it (gh run download) stays undetected, as artifact-poisoning declares under run-command
   - finding kinds: untrusted-checkout.executed, untrusted-checkout.checkout
   - disposition: other-rule (rule: artifact-poisoning)
   - example: artifact.yml (workflow, undetected)
@@ -75120,7 +75120,7 @@
               git checkout pr
               npm ci
     ```
-- artifact: the code of a pull request brought by the artifact of a run it drives: artifact-poisoning reports it
+- artifact: the code of a pull request brought by the artifact of a run it drives: artifact-poisoning reports it when actions/download-artifact fetches it; a command of a run that fetches it (gh run download) stays undetected, as artifact-poisoning declares under run-command
   - finding kinds: untrusted-checkout-toctou.mutable-ref
   - disposition: other-rule (rule: artifact-poisoning)
   - example: artifact.yml (workflow, undetected)
