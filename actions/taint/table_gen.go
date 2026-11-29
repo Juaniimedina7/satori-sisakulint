@@ -5733,7 +5733,7 @@ var events = map[workflow.EventName]eventTable{
 		{"installation.id", ControlFixed, 0x3, false, CommandWritingNone, ControlFixed, false, false, false, false, false},
 		{"installation.node_id", ControlFixed, 0x3, false, CommandWritingNone, ControlFixed, false, false, false, false, false},
 		{"merge_group.base_ref", ControlFixed, 0x3, false, CommandWritingNone, ControlFixed, false, false, false, false, false},
-		{"merge_group.base_sha", ControlArbitrary, 0x3, false, CommandWritingWritten, ControlArbitrary, false, false, false, false, false},
+		{"merge_group.base_sha", ControlFixed, 0x3, false, CommandWritingNone, ControlFixed, false, false, false, false, false},
 		{"merge_group.head_commit.author", ControlFixed, 0x3, false, CommandWritingNone, ControlFixed, false, false, false, false, false},
 		{"merge_group.head_commit.author.email", ControlStructured, 0x3, false, CommandWritingWritten, ControlStructured, false, false, false, false, false},
 		{"merge_group.head_commit.author.name", ControlArbitrary, 0x3, false, CommandWritingWritten, ControlArbitrary, false, false, false, false, false},

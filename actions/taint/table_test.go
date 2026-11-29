@@ -58,6 +58,8 @@ func TestLookup(t *testing.T) {
 		{"issues", "transferred", "github.event.changes.new_repository.default_branch", ControlStructured},
 		{"issues", "opened", "github.event.changes.old_repository.master_branch", ControlStructured},
 		{"merge_group", "", "github.event.merge_group.head_ref", ControlFixed},
+		// a commit SHA the merge queue fills in, as head_sha (overrides.tsv)
+		{"merge_group", "", "github.event.merge_group.base_sha", ControlFixed},
 		// a pull request of the list may be to another repository of the fork network
 		{"workflow_run", "", "github.event.workflow_run.pull_requests.*.base.ref", ControlStructured},
 		{"pull_request_target", "", "github.event.pull_request.head.sha", ControlFixed},

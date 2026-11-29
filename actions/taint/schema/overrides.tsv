@@ -26,6 +26,7 @@ github.event.**.sha	fixed	a git object ID: 40 hexadecimal digits git computes
 github.event.after	fixed	a git object ID: 40 hexadecimal digits git computes
 github.event.before	fixed	a git object ID: 40 hexadecimal digits git computes
 github.event.**.head_sha	fixed	a git object ID: 40 hexadecimal digits git computes
+github.event.**.base_sha	fixed	a git object ID: 40 hexadecimal digits git computes
 github.event.**.tree_id	fixed	a git object ID: 40 hexadecimal digits git computes
 github.event.commits.*.id	fixed	a git object ID: 40 hexadecimal digits git computes
 github.event.head_commit.id	fixed	a git object ID: 40 hexadecimal digits git computes
