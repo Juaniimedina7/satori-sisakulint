@@ -2,6 +2,7 @@ package prcode
 
 import (
 	"github.com/gh-intel/sisakulint/actions/analysis"
+	"github.com/gh-intel/sisakulint/actions/attacker"
 	"regexp"
 	"slices"
 	"strconv"
@@ -25,6 +26,8 @@ type CheckoutRef struct {
 	events   []workflow.EventName // the events whose payload has it
 	bypasses bool                 // the guard lets it through: refs/pull/ with capitals, github.event.before
 	path     []expr.PathElem      // the reference's, read from its syntax; nil for refs/pull/<n>/merge
+	tree     expr.Node            // the ${{ }} it is in, and node the reference in it
+	node     expr.Node
 }
 
 // HeadBranch is whether r is the name of the pull request's branch on
@@ -93,20 +96,21 @@ func (s *CheckoutSite) read() {
 				sp := p.InValue(n.Span())
 				text := v.Text()[sp.Start:sp.End]
 				row, isRow := matchRow(path, in)
+				at := func(r CheckoutRef) CheckoutRef { r.tree, r.node = p.Tree, n; return r }
 				switch {
 				case in == analysis.CheckoutInputRef && isNumber(path):
 					if r, ok := pullRef(v, i, path); ok {
-						s.Refs = append(s.Refs, r)
+						s.Refs = append(s.Refs, at(r))
 					} else {
 						unknown = true // a number of a pull request in a ref of another form
 					}
 				case isRow && row.kind == refFork:
 					s.Fork = true
-					s.Refs = append(s.Refs, CheckoutRef{Text: text, Span: sp, Input: in, events: row.events, path: path})
+					s.Refs = append(s.Refs, at(CheckoutRef{Text: text, Span: sp, Input: in, events: row.events, path: path}))
 				case isRow && row.kind == refCommit:
-					s.Refs = append(s.Refs, CheckoutRef{Text: text, Span: sp, Input: in, events: row.events, bypasses: row.bypasses, path: path})
+					s.Refs = append(s.Refs, at(CheckoutRef{Text: text, Span: sp, Input: in, events: row.events, bypasses: row.bypasses, path: path}))
 				case isRow && row.kind == refBranch:
-					branches = append(branches, CheckoutRef{Text: text, Span: sp, Input: in, Mutable: true, events: row.events, path: path})
+					branches = append(branches, at(CheckoutRef{Text: text, Span: sp, Input: in, Mutable: true, events: row.events, path: path}))
 				case s.dispatcherChooses(path):
 					// the dispatcher's: input-dispatch reports it
 				case s.shaped(path, in):
@@ -164,12 +168,13 @@ func (s *CheckoutSite) narrow() {
 // on is whether r names the code of a pull request on e: e is one of its
 // events, and not an activity type of issue_comment whose comment is never
 // on a pull request (notOnPullRequest), where the issue's number, the only
-// reference of issue_comment the tables have, names none.
+// reference of issue_comment the tables have, names none; nor where its
+// ${{ }} never gives its value on e (attacker.SelectedOn).
 func (r CheckoutRef) on(e analysis.EventActivity) bool {
 	if e.Name() == workflow.EventNameIssueComment && slices.Contains(notOnPullRequest, e.ActivityType()) {
 		return false
 	}
-	return slices.Contains(r.events, e.Name())
+	return slices.Contains(r.events, e.Name()) && (r.node == nil || attacker.SelectedOn(r.tree, r.node, e))
 }
 
 // dispatcherChooses is whether path is an input of workflow_dispatch that

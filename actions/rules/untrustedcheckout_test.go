@@ -120,6 +120,10 @@ func TestUntrustedCheckout(t *testing.T) {
 		// the guard's pattern does not match capitals
 		{"capitals", "pull_request_target", "", "actions/checkout@v4", "{ref: 'Refs/Pull/${{ github.event.pull_request.number }}/head'}", "      - run: npm ci\n", "untrusted-checkout.executed", []string{"pull_request_target"}, ""},
 		{"branch name alone", "pull_request_target", "", "actions/checkout@v4.2.2", "{ref: '${{ github.head_ref }}'}", "      - run: npm ci\n", "", nil, ""},
+		// the head only when github.event_name is pull_request: the base on
+		// a caller's pull_request_target
+		{"head on pull_request only", "{workflow_call: null, pull_request: null}", "", "actions/checkout@v4.2.2", "{repository: \"${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name || github.repository }}\", ref: \"${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.ref }}\"}", "      - run: npm ci\n", "", nil, ""},
+		{"head on pull_request_target", "[workflow_call, pull_request]", "", "actions/checkout@v4.2.2", "{ref: \"${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.ref }}\"}", "      - run: npm ci\n", "untrusted-checkout.executed", []string{"pull_request_target"}, ""},
 		{"fork and branch name", "pull_request_target", "", "actions/checkout@v4.2.2", "{repository: '${{ github.event.pull_request.head.repo.full_name }}', ref: '${{ github.head_ref }}'}", "      - run: npm ci\n", "untrusted-checkout.executed", []string{"pull_request_target"}, ""},
 	} {
 		rep, _, _ := checkRules(t, []lint.Rule{UntrustedCheckout}, wfFile(checkoutJob(c.on, c.jobExtra, c.uses, c.with, c.after)), checkoutFacts{})
