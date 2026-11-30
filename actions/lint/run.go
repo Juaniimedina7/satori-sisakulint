@@ -256,6 +256,7 @@ func RunWithBarriers(ctx context.Context, in Inputs, reg *Registry, r facts.Reso
 	}
 	st.finished = true
 	addCallPaths(&rep, in, callers().Graph())
+	addPrivateKeys(&rep, in, reg)
 	sortPlaces(&rep)
 	rep.UnreadUses = unreadUsesOf(in, rec)
 	rep.Facts = slices.DeleteFunc(rec.Entries(), inputRepositoryUnfound)

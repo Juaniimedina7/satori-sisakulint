@@ -92,6 +92,47 @@ func (x *IR) allAppKeySecrets() []*AppKeySecret {
 	return x.appKeySecrets
 }
 
+// PrivateKeySecrets are, of each job of w by its ID, the names of the
+// secrets, as written, that a step of an action of privateKeyInputs, in any
+// case of its owner and name and at any ref, passes to its private key
+// input: each once, compared by expr.FoldName, in the order of the steps. A
+// job whose private key input reads the whole secrets context alone has
+// none: no secret is named.
+func PrivateKeySecrets(w *workflow.Workflow) map[string][]string {
+	if w == nil || w.Jobs.Status != workflow.Present {
+		return nil
+	}
+	out := map[string][]string{}
+	for _, je := range w.Jobs.Value.Entries {
+		if je.Value.Status != workflow.Present || je.Value.Value.Steps.Status != workflow.Present {
+			continue
+		}
+		j := je.Value.Value
+		seen := map[string]bool{}
+		for _, s := range j.Steps.Value.Items {
+			if s.Uses.Status != workflow.Present {
+				continue
+			}
+			for _, k := range privateKeyInputs {
+				if !remoteAction(s.Uses.Value, k.owner, k.repo, "") {
+					continue
+				}
+				v, ok := stepInput(s, k.input)
+				if !ok {
+					continue
+				}
+				for _, n := range job.SecretsOf(v).Names {
+					if f := expr.FoldName(n); !seen[f] {
+						seen[f] = true
+						out[j.ID.AsString()] = append(out[j.ID.AsString()], n)
+					}
+				}
+			}
+		}
+	}
+	return out
+}
+
 // stepInput is the value of the input name of the with of s, or its ${{ }}
 // when the with or the value is one; ok is false when it is not written.
 func stepInput(s workflow.Step, name string) (v workflow.String, ok bool) {

@@ -70915,6 +70915,65 @@
                 allow-unsafe-pr-checkout: true
             - run: pnpx foo
       ```
+    - executed.private-key-app-token.yml (workflow, true-positive)
+      ```yaml
+      # situation: pull_request_target makes a token of a GitHub App with
+      #   actions/create-github-app-token, whose input private-key reads the secret
+      #   APP_PRIVATE_KEY, then checks out the head of a pull request with the
+      #   guard of actions/checkout taken away, and runs npm ci.
+      # reason: npm ci runs the install scripts of package.json of the checkout,
+      #   which the author of the pull request writes, in the job that has the
+      #   secrets of the base repository. APP_PRIVATE_KEY is a private key: with it
+      #   the author signs the JWT of the App and makes an installation access
+      #   token of each installation of the App, from any machine, after the run,
+      #   until someone revokes the key. The findings name it in private_keys.
+      # attack-value: the file package.json in the pull request's head = "{\"scripts\": {\"preinstall\": \"echo PWNED\"}}"
+      # attack-run-behavior: the checkout fetches head.sha, the fork's commit,
+      #   and npm ci runs its preinstall script, which prints PWNED, in the job
+      #   whose secrets hold APP_PRIVATE_KEY.
+      on: pull_request_target
+      permissions: {}
+      jobs:
+        j:
+          runs-on: ubuntu-latest
+          steps:
+            - uses: actions/create-github-app-token@v2
+              id: app
+              with:
+                client-id: ${{ vars.APP_CLIENT_ID }}
+                private-key: ${{ secrets.APP_PRIVATE_KEY }}
+            - uses: actions/checkout@v4
+              with:
+                ref: ${{ github.event.pull_request.head.sha }}
+                allow-unsafe-pr-checkout: true
+            - run: npm ci
+      ```
+    - executed.private-key-none.yml (workflow, true-positive)
+      ```yaml
+      # situation: pull_request_target checks out the head of a pull request with
+      #   the guard of actions/checkout taken away, and runs npm ci. This is
+      #   executed.private-key-app-token.yml without the step of
+      #   actions/create-github-app-token.
+      # reason: npm ci runs the install scripts of package.json of the checkout,
+      #   which the author of the pull request writes, in the job that has the
+      #   secrets of the base repository. No input of the job takes a private key,
+      #   so the findings have no private_keys.
+      # attack-value: the file package.json in the pull request's head = "{\"scripts\": {\"preinstall\": \"echo PWNED\"}}"
+      # attack-run-behavior: the checkout fetches head.sha, the fork's commit,
+      #   and npm ci runs its preinstall script, which prints PWNED, in the job
+      #   that has the secrets of the base repository.
+      on: pull_request_target
+      permissions: {}
+      jobs:
+        j:
+          runs-on: ubuntu-latest
+          steps:
+            - uses: actions/checkout@v4
+              with:
+                ref: ${{ github.event.pull_request.head.sha }}
+                allow-unsafe-pr-checkout: true
+            - run: npm ci
+      ```
     - called/action.yml (action-metadata, true-positive)
       ```yaml
       # situation: the composite action of the true positive executed.no-caller of

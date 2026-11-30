@@ -174,6 +174,7 @@ func (p *printer) fold(f fold) {
 			}
 			p.line("    %s%s", p.loc(g.results[0].Location), more)
 			p.added(g.results[0].AddedAttackers, "    ")
+			p.privateKeys(g.results[0].PrivateKeys, "    ")
 			p.source(snippet(p.in, g.results[0].Location))
 			continue
 		}
@@ -185,6 +186,7 @@ func (p *printer) fold(f fold) {
 			}
 			p.line("    %s", p.loc(r.Location))
 			p.added(r.AddedAttackers, "    ")
+			p.privateKeys(r.PrivateKeys, "    ")
 			p.places(r)
 		}
 	}
@@ -274,6 +276,7 @@ func (p *printer) finding(r lint.Finding, tag string) {
 	p.line("  %s", clean(r.Detected()))
 	p.line("  impact: %s", clean(r.Consequence))
 	p.added(r.AddedAttackers, "  ")
+	p.privateKeys(r.PrivateKeys, "  ")
 	p.places(r)
 }
 
@@ -292,6 +295,19 @@ func (p *printer) added(vs []lint.AddedAttacker, indent string) {
 		label = "added attackers"
 	}
 	p.line("%s%s: %s", indent, label, strings.Join(names, ", "))
+}
+
+// privateKeys is the line of the secrets of a finding that are private
+// keys (lint.Finding.PrivateKeys), which keep working after the run.
+func (p *printer) privateKeys(names []string, indent string) {
+	if len(names) == 0 {
+		return
+	}
+	label := "private key"
+	if len(names) > 1 {
+		label = "private keys"
+	}
+	p.line("%s%s: %s (keeps working after the run, until it is revoked)", indent, label, strings.Join(names, ", "))
 }
 
 // places are the source of r, its evidence and its related places, and

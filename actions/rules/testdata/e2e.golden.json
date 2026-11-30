@@ -9403,7 +9403,11 @@
       "key_path": "jobs.app-token.steps[0].uses",
       "span_text": "v2",
       "span_lines": "- uses: actions/create-github-app-token@v2",
-      "fingerprint": "f5975883a6b677760890a785ba27a86b2a43f386506b65fcdcb1d4cbbbe14fba"
+      "fingerprint": "f5975883a6b677760890a785ba27a86b2a43f386506b65fcdcb1d4cbbbe14fba",
+      "private_keys": [
+        "APP_PRIVATE_KEY",
+        "SSH_PRIVATE_KEY"
+      ]
     },
     {
       "rule": "commit-sha",
@@ -9440,7 +9444,11 @@
       "key_path": "jobs.app-token.steps[1].uses",
       "span_text": "v0.9.1",
       "span_lines": "- uses: webfactory/ssh-agent@v0.9.1",
-      "fingerprint": "071229536221b0ea0f2d7962e8d849f8f6c669cc51e151284878d2c5877703ff"
+      "fingerprint": "071229536221b0ea0f2d7962e8d849f8f6c669cc51e151284878d2c5877703ff",
+      "private_keys": [
+        "APP_PRIVATE_KEY",
+        "SSH_PRIVATE_KEY"
+      ]
     },
     {
       "rule": "dangerous-triggers",

@@ -198794,6 +198794,299 @@
               }
             },
             {
+              "input_kind": "workflow",
+              "name": "executed.private-key-app-token.yml",
+              "text": "# situation: pull_request_target makes a token of a GitHub App with\n#   actions/create-github-app-token, whose input private-key reads the secret\n#   APP_PRIVATE_KEY, then checks out the head of a pull request with the\n#   guard of actions/checkout taken away, and runs npm ci.\n# reason: npm ci runs the install scripts of package.json of the checkout,\n#   which the author of the pull request writes, in the job that has the\n#   secrets of the base repository. APP_PRIVATE_KEY is a private key: with it\n#   the author signs the JWT of the App and makes an installation access\n#   token of each installation of the App, from any machine, after the run,\n#   until someone revokes the key. The findings name it in private_keys.\n# attack-value: the file package.json in the pull request's head = \"{\\\"scripts\\\": {\\\"preinstall\\\": \\\"echo PWNED\\\"}}\"\n# attack-run-behavior: the checkout fetches head.sha, the fork's commit,\n#   and npm ci runs its preinstall script, which prints PWNED, in the job\n#   whose secrets hold APP_PRIVATE_KEY.\non: pull_request_target\npermissions: {}\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/create-github-app-token@v2\n        id: app\n        with:\n          client-id: ${{ vars.APP_CLIENT_ID }}\n          private-key: ${{ secrets.APP_PRIVATE_KEY }}\n      - uses: actions/checkout@v4\n        with:\n          ref: ${{ github.event.pull_request.head.sha }}\n          allow-unsafe-pr-checkout: true\n      - run: npm ci\n",
+              "facts": [
+                {
+                  "query": {
+                    "kind": "action.definition",
+                    "repo": "actions/checkout",
+                    "ref": "11d5960a326750d5838078e36cf38b85af677262"
+                  },
+                  "state": "found",
+                  "value": {
+                    "archive_substituted": false,
+                    "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                    "content": "runs:\n  using: node24\n  main: index.js\n",
+                    "file": "action.yml"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "action.definition",
+                    "repo": "actions/checkout",
+                    "ref": "v4"
+                  },
+                  "state": "found",
+                  "value": {
+                    "archive_substituted": false,
+                    "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                    "content": "runs:\n  using: node24\n  main: index.js\n",
+                    "file": "action.yml"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "action.definition",
+                    "repo": "actions/create-github-app-token",
+                    "ref": "11bd71901bbe5b1630ceea73d27597364c9af683"
+                  },
+                  "state": "found",
+                  "value": {
+                    "archive_substituted": false,
+                    "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                    "content": "runs:\n  using: node24\n  main: index.js\n",
+                    "file": "action.yml"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "action.definition",
+                    "repo": "actions/create-github-app-token",
+                    "ref": "v2"
+                  },
+                  "state": "found",
+                  "value": {
+                    "archive_substituted": false,
+                    "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                    "content": "runs:\n  using: node24\n  main: index.js\n",
+                    "file": "action.yml"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "action.runs-using",
+                    "repo": "actions/checkout",
+                    "ref": "v4"
+                  },
+                  "state": "found",
+                  "value": "node24"
+                },
+                {
+                  "query": {
+                    "kind": "action.runs-using",
+                    "repo": "actions/create-github-app-token",
+                    "ref": "v2"
+                  },
+                  "state": "found",
+                  "value": "node24"
+                },
+                {
+                  "query": {
+                    "kind": "dependabot.version-updates",
+                    "package_ecosystem": "github-actions",
+                    "input_path": "executed.private-key-app-token.yml"
+                  },
+                  "state": "found",
+                  "value": true
+                },
+                {
+                  "query": {
+                    "kind": "git.ref-commit",
+                    "repo": "actions/checkout",
+                    "ref": "v4"
+                  },
+                  "state": "found",
+                  "value": {
+                    "ref": "refs/tags/v4",
+                    "sha": "11d5960a326750d5838078e36cf38b85af677262"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "git.ref-commit",
+                    "repo": "actions/create-github-app-token",
+                    "ref": "v2"
+                  },
+                  "state": "found",
+                  "value": {
+                    "ref": "refs/tags/v2",
+                    "sha": "11bd71901bbe5b1630ceea73d27597364c9af683"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "package.advisories",
+                    "package": "actions/checkout"
+                  },
+                  "state": "found",
+                  "value": []
+                },
+                {
+                  "query": {
+                    "kind": "package.advisories",
+                    "package": "actions/create-github-app-token"
+                  },
+                  "state": "found",
+                  "value": []
+                },
+                {
+                  "query": {
+                    "kind": "repo.action-list"
+                  },
+                  "state": "found",
+                  "value": [
+                    "*",
+                    "!untrusted/*",
+                    "!suspicious/*",
+                    "!tj-actions/changed-files@v39",
+                    "!docker://aquasec/trivy:*",
+                    "!example-org/unlisted-*",
+                    "!docker://example-org/unlisted-*",
+                    "!example-org/partly-listed/hidden@*"
+                  ]
+                },
+                {
+                  "query": {
+                    "kind": "repo.archived",
+                    "repo": "actions/checkout"
+                  },
+                  "state": "found",
+                  "value": false
+                },
+                {
+                  "query": {
+                    "kind": "repo.archived",
+                    "repo": "actions/create-github-app-token"
+                  },
+                  "state": "found",
+                  "value": false
+                },
+                {
+                  "query": {
+                    "kind": "repo.pull-request-target-allowed",
+                    "input_path": "executed.private-key-app-token.yml"
+                  },
+                  "state": "unknown",
+                  "reason": "the example does not answer it"
+                }
+              ],
+              "notes": {
+                "situation": "pull_request_target makes a token of a GitHub App with actions/create-github-app-token, whose input private-key reads the secret APP_PRIVATE_KEY, then checks out the head of a pull request with the guard of actions/checkout taken away, and runs npm ci.",
+                "reason": "npm ci runs the install scripts of package.json of the checkout, which the author of the pull request writes, in the job that has the secrets of the base repository. APP_PRIVATE_KEY is a private key: with it the author signs the JWT of the App and makes an installation access token of each installation of the App, from any machine, after the run, until someone revokes the key. The findings name it in private_keys.",
+                "attack_value": {
+                  "carrier": "the file package.json in the pull request's head",
+                  "value": "{\"scripts\": {\"preinstall\": \"echo PWNED\"}}"
+                },
+                "attack_run_behavior": "the checkout fetches head.sha, the fork's commit, and npm ci runs its preinstall script, which prints PWNED, in the job whose secrets hold APP_PRIVATE_KEY."
+              }
+            },
+            {
+              "input_kind": "workflow",
+              "name": "executed.private-key-none.yml",
+              "text": "# situation: pull_request_target checks out the head of a pull request with\n#   the guard of actions/checkout taken away, and runs npm ci. This is\n#   executed.private-key-app-token.yml without the step of\n#   actions/create-github-app-token.\n# reason: npm ci runs the install scripts of package.json of the checkout,\n#   which the author of the pull request writes, in the job that has the\n#   secrets of the base repository. No input of the job takes a private key,\n#   so the findings have no private_keys.\n# attack-value: the file package.json in the pull request's head = \"{\\\"scripts\\\": {\\\"preinstall\\\": \\\"echo PWNED\\\"}}\"\n# attack-run-behavior: the checkout fetches head.sha, the fork's commit,\n#   and npm ci runs its preinstall script, which prints PWNED, in the job\n#   that has the secrets of the base repository.\non: pull_request_target\npermissions: {}\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          ref: ${{ github.event.pull_request.head.sha }}\n          allow-unsafe-pr-checkout: true\n      - run: npm ci\n",
+              "facts": [
+                {
+                  "query": {
+                    "kind": "action.definition",
+                    "repo": "actions/checkout",
+                    "ref": "11d5960a326750d5838078e36cf38b85af677262"
+                  },
+                  "state": "found",
+                  "value": {
+                    "archive_substituted": false,
+                    "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                    "content": "runs:\n  using: node24\n  main: index.js\n",
+                    "file": "action.yml"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "action.definition",
+                    "repo": "actions/checkout",
+                    "ref": "v4"
+                  },
+                  "state": "found",
+                  "value": {
+                    "archive_substituted": false,
+                    "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                    "content": "runs:\n  using: node24\n  main: index.js\n",
+                    "file": "action.yml"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "action.runs-using",
+                    "repo": "actions/checkout",
+                    "ref": "v4"
+                  },
+                  "state": "found",
+                  "value": "node24"
+                },
+                {
+                  "query": {
+                    "kind": "dependabot.version-updates",
+                    "package_ecosystem": "github-actions",
+                    "input_path": "executed.private-key-none.yml"
+                  },
+                  "state": "found",
+                  "value": true
+                },
+                {
+                  "query": {
+                    "kind": "git.ref-commit",
+                    "repo": "actions/checkout",
+                    "ref": "v4"
+                  },
+                  "state": "found",
+                  "value": {
+                    "ref": "refs/tags/v4",
+                    "sha": "11d5960a326750d5838078e36cf38b85af677262"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "package.advisories",
+                    "package": "actions/checkout"
+                  },
+                  "state": "found",
+                  "value": []
+                },
+                {
+                  "query": {
+                    "kind": "repo.action-list"
+                  },
+                  "state": "found",
+                  "value": [
+                    "*",
+                    "!untrusted/*",
+                    "!suspicious/*",
+                    "!tj-actions/changed-files@v39",
+                    "!docker://aquasec/trivy:*",
+                    "!example-org/unlisted-*",
+                    "!docker://example-org/unlisted-*",
+                    "!example-org/partly-listed/hidden@*"
+                  ]
+                },
+                {
+                  "query": {
+                    "kind": "repo.archived",
+                    "repo": "actions/checkout"
+                  },
+                  "state": "found",
+                  "value": false
+                },
+                {
+                  "query": {
+                    "kind": "repo.pull-request-target-allowed",
+                    "input_path": "executed.private-key-none.yml"
+                  },
+                  "state": "unknown",
+                  "reason": "the example does not answer it"
+                }
+              ],
+              "notes": {
+                "situation": "pull_request_target checks out the head of a pull request with the guard of actions/checkout taken away, and runs npm ci. This is executed.private-key-app-token.yml without the step of actions/create-github-app-token.",
+                "reason": "npm ci runs the install scripts of package.json of the checkout, which the author of the pull request writes, in the job that has the secrets of the base repository. No input of the job takes a private key, so the findings have no private_keys.",
+                "attack_value": {
+                  "carrier": "the file package.json in the pull request's head",
+                  "value": "{\"scripts\": {\"preinstall\": \"echo PWNED\"}}"
+                },
+                "attack_run_behavior": "the checkout fetches head.sha, the fork's commit, and npm ci runs its preinstall script, which prints PWNED, in the job that has the secrets of the base repository."
+              }
+            },
+            {
               "input_kind": "action-metadata",
               "name": "called/action.yml",
               "text": "# situation: the composite action of the true positive executed.no-caller of\n#   this rule; the only caller, ci.yml, runs on pull_request_target and calls\n#   the action after actions/checkout.\n# reason: the files that the linter reads are the whole repository and hold\n#   every caller of the action, so the rule reads the action on the events of\n#   the callers, in this example, pull_request_target, which runs the job with\n#   the token and the secrets of the base repository, while head.sha is the\n#   commit that the author of the pull request pushed.\n# attack-value: the file package.json in the head of the pull request = \"{\\\"scripts\\\":{\\\"preinstall\\\":\\\"echo PWNED\\\"}}\"\n# attack-run-behavior: the attacker opens a pull request from a fork, which\n#   starts a run of ci.yml on pull_request_target; the checkout fetches\n#   head.sha, the commit of the fork, and npm ci runs the preinstall of the\n#   package.json, which prints PWNED, with the GITHUB_TOKEN of the base\n#   repository. The checkout step left the GITHUB_TOKEN in .git/config.\nname: test\ndescription: test the pull request\nruns:\n  using: composite\n  steps:\n    - uses: actions/checkout@v4\n      with:\n        ref: ${{ github.event.pull_request.head.sha }}\n        allow-unsafe-pr-checkout: true\n    - run: npm ci\n      shell: bash\n",

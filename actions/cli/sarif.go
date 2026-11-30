@@ -177,6 +177,7 @@ type sarifResultProps struct {
 	Certainty      lint.Certainty       `json:"certainty"`
 	Args           lint.FindingArgs     `json:"args"`
 	AddedAttackers []lint.AddedAttacker `json:"added_attackers,omitempty"` // a run that adds no attacker does not report it (lint.RunAdded)
+	PrivateKeys    []string             `json:"private_keys,omitempty"`    // the secrets the attacker reads that are private keys (lint.Finding.PrivateKeys)
 }
 
 // sarifInconclusiveProps are the properties of the result of a finding
@@ -184,6 +185,7 @@ type sarifResultProps struct {
 type sarifInconclusiveProps struct {
 	Certainty      lint.Certainty       `json:"certainty"`
 	AddedAttackers []lint.AddedAttacker `json:"added_attackers,omitempty"` // a run that adds no attacker does not report it (lint.RunAdded)
+	PrivateKeys    []string             `json:"private_keys,omitempty"`    // the secrets the attacker reads that are private keys (lint.Finding.PrivateKeys)
 }
 
 type sarifLocation struct {
@@ -276,6 +278,7 @@ func sarifLog(rep lint.Report, in lint.Inputs, reg *lint.Registry, version strin
 		}
 		r.Level = severityLevel(f.Severity)
 		r.Properties.(*sarifResultProps).AddedAttackers = f.AddedAttackers
+		r.Properties.(*sarifResultProps).PrivateKeys = f.PrivateKeys
 		if f.Certainty == lint.CertaintyConditional {
 			r.Message.Text += " (" + b.conditionText(f) + ")"
 		}
@@ -598,7 +601,7 @@ func (b *sarifBuilder) inconclusive(g lint.Finding) (sarifResult, bool, error) {
 	r := sarifResult{
 		RuleID: id, RuleIndex: i, Level: severityLevel(g.Severity), Message: sarifMessage{inconclusiveMessage + g.Detected()}, Locations: []sarifLocation{loc},
 		PartialFingerprints: map[string]string{sarifLineHash: g.Fingerprint.String(), sarifFingerprint: g.Fingerprint.String()},
-		Properties:          &sarifInconclusiveProps{Certainty: g.Certainty, AddedAttackers: g.AddedAttackers},
+		Properties:          &sarifInconclusiveProps{Certainty: g.Certainty, AddedAttackers: g.AddedAttackers, PrivateKeys: g.PrivateKeys},
 	}
 	r.CodeFlows = b.codeFlows(g.CallPaths, g.Evidence)
 	for _, x := range g.Related {
