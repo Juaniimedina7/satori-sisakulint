@@ -5,6 +5,8 @@ import (
 	"github.com/gh-intel/sisakulint/actions/facts"
 	"io"
 	"io/fs"
+	"path/filepath"
+	"strings"
 
 	"github.com/gh-intel/sisakulint/actions/lint"
 )
@@ -36,7 +38,7 @@ func readInputs(fsys fs.FS, o options, stdin io.Reader) (lint.Inputs, error) {
 	var paths []facts.InputPath
 	var names []string
 	for _, p := range o.paths {
-		n, err := facts.CleanInputPath(p)
+		n, err := inputPath(p, o)
 		if err != nil {
 			return lint.Inputs{}, usageError{err}
 		}
@@ -69,4 +71,23 @@ func readInputs(fsys fs.FS, o options, stdin io.Reader) (lint.Inputs, error) {
 		return lint.Inputs{}, inputError{err}
 	}
 	return in, nil
+}
+
+// inputPath is the PATH p relative to --root. An absolute p is read as
+// the path relative to --root when it lies under --root, the cleaned paths
+// compared without resolving symbolic links; with --remote, an absolute p
+// names no file of the remote repository.
+func inputPath(p string, o options) (facts.InputPath, error) {
+	if o.remote != nil || !filepath.IsAbs(p) {
+		return facts.CleanInputPath(p)
+	}
+	root, err := filepath.Abs(o.root)
+	if err != nil {
+		return facts.InputPath{}, err
+	}
+	rel, err := filepath.Rel(root, filepath.Clean(p))
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+		return facts.InputPath{}, fmt.Errorf("%q is not under --root %q; give a path relative to --root", p, root)
+	}
+	return facts.CleanInputPath(filepath.ToSlash(rel))
 }
