@@ -62690,6 +62690,27 @@
           steps:
             - run: echo "${{ needs.read.outputs.credential }}"
       ```
+    - public.env-object-property.yml (workflow, true-positive)
+      ```yaml
+      # situation: on push, in a public repository (repo.public true), the env of
+      #   the job has the JSON secret DB under DB, and the run of a step takes the
+      #   password out of (github.head_ref || env).DB with fromJSON.
+      # reason: on push, github.head_ref is empty, so the value of || is the env,
+      #   and the run has the password, which the runner does not mask.
+      # attack: anyone signed in to GitHub opens the log of the run to read the
+      #   password.
+      # attack-run-behavior: the header of the step prints the run with the
+      #   password in it, unmasked.
+      on: push
+      permissions: {}
+      jobs:
+        migrate:
+          runs-on: ubuntu-latest
+          env:
+            DB: ${{ secrets.DB }}
+          steps:
+            - run: ./migrate.sh "${{ fromJSON((github.head_ref || env).DB).password }}"
+      ```
     - public.job-output.yml (workflow, true-positive)
       ```yaml
       # situation: on push, in a public repository (repo.public true), an output of
@@ -63145,19 +63166,18 @@
               PASSWORD: ${{ fromJSON(env.DB).password }}
             run: ./migrate.sh
     ```
-- env-object-property: a property of a value that is the whole env in some runs and another value in other runs, such as fromJSON((github.head_ref || env).DB).pass or case(github.ref == 'refs/heads/main', env, vars).DB: the rule reads the value as a value without the variables of the env, so the rule does not report a value taken out of a secret that a variable of the env holds
+- env-object-property: a property of a value that case gives as the whole env in some runs and another value in other runs, such as case(github.ref == 'refs/heads/main', env, vars).DB: the rule reads the value as a value without the variables of the env, so the rule does not report a value taken out of a secret that a variable of the env holds
   - finding kinds: unmasked-secret-exposure.private, unmasked-secret-exposure.public
   - disposition: todo (needs: same-file)
   - example: env-object-property.yml (workflow, undetected)
     ```yaml
-    # situation: on push, the env of the job has the JSON secret DB under DB,
-    #   and the run of a step takes the password out of
-    #   (github.head_ref || env).DB with fromJSON.
-    # reason: a todo (the same file): on push, github.head_ref is empty, so the
-    #   value of || is the env, and the run has the password, which the runner
-    #   does not mask.
-    # cause: the rule reads a value that is the env in some runs as a value
-    #   without the variables of the env.
+    # situation: on push to main, the env of the job has the JSON secret DB under
+    #   DB, and the run of a step takes the password out of
+    #   case(github.ref == 'refs/heads/main', env, vars).DB with fromJSON.
+    # reason: a todo (the same file): on main, the value of case is the env, and
+    #   the run has the password, which the runner does not mask.
+    # cause: the rule reads a value that case gives as the env in some runs as a
+    #   value without the variables of the env.
     # attack: one who may read the log of the run opens the log to read the
     #   password.
     # attack-run-behavior: the header of the step prints the run with the
@@ -63170,7 +63190,7 @@
         env:
           DB: ${{ secrets.DB }}
         steps:
-          - run: ./migrate.sh "${{ fromJSON((github.head_ref || env).DB).password }}"
+          - run: ./migrate.sh "${{ fromJSON(case(github.ref == 'refs/heads/main', env, vars).DB).password }}"
     ```
 - unknown-os-case: env.NAME whose NAME differs only in upper and lower case from the name of a variable of the env (env.db and DB), in a job whose OS the runs-on does not decide, such as a \${{ }} of a matrix or the labels of a self-hosted runner without windows: the runner matches the names of the env context in any case on Windows and only in the same case on Linux and macOS, and the rule matches the names in any case only in a job whose runs-on decides Windows
   - finding kinds: unmasked-secret-exposure.private, unmasked-secret-exposure.public

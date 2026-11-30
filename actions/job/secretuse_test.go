@@ -245,7 +245,8 @@ func TestSecretPartsNeeds(t *testing.T) {
 		// a variable that the index or a property not named picks in some
 		// runs only
 		{"env index", "on: push\njobs:\n  r:\n    runs-on: x\n    strategy:\n      matrix:\n        k: [N]\n    env:\n      T: ${{ secrets.T }}\n      N: plain\n    outputs:\n      p: ${{ env[matrix.k] }}-${{ fromJSON(secrets.DB).pass }}\n    steps:\n      - run: echo\n" + fmt.Sprintf(print, "${{ needs.r.outputs.p }}"), []string{"T,DB"}, []string{"r.p"}},
-		{"env property", "on: push\njobs:\n  r:\n    runs-on: x\n    env:\n      T: ${{ secrets.T }}\n      N: plain\n    outputs:\n      p: ${{ (github.event_name != '' && env).N }}-${{ fromJSON(secrets.DB).pass }}\n    steps:\n      - run: echo\n" + fmt.Sprintf(print, "${{ needs.r.outputs.p }}"), []string{"T,DB"}, []string{"r.p"}},
+		// a property named of the env in some runs: that variable only
+		{"env property", "on: push\njobs:\n  r:\n    runs-on: x\n    env:\n      T: ${{ secrets.T }}\n      N: plain\n    outputs:\n      p: ${{ (github.event_name != '' && env).N }}-${{ fromJSON(secrets.DB).pass }}\n    steps:\n      - run: echo\n" + fmt.Sprintf(print, "${{ needs.r.outputs.p }}"), []string{"DB"}, []string{"r.p"}},
 		{"env star not named", "on: push\njobs:\n  r:\n    runs-on: x\n    env:\n      T: ${{ secrets.T }}\n      P: ${{ fromJSON(secrets.DB).pass }}\n    outputs:\n      p: ${{ toJSON((github.event_name != '' && env).*) }}\n    steps:\n      - run: echo\n" + fmt.Sprintf(print, "${{ needs.r.outputs.p }}"), []string{"DB"}, nil},
 		{"or env", "on: push\njobs:\n  r:\n    runs-on: x\n    env:\n      T: ${{ secrets.T }}\n    outputs:\n      p: ${{ toJSON(fromJSON(secrets.DB) || env) }}\n    steps:\n      - run: echo\n" + fmt.Sprintf(print, "${{ needs.r.outputs.p }}"), []string{"DB,T"}, []string{"r.p"}},
 		// a nearer env that may hide the variable: an env written as one

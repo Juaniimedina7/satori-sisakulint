@@ -19,6 +19,10 @@ func TestUnmaskedSecretExposure(t *testing.T) {
 	output := func(env, v string) map[string]string {
 		return wfFile("on: [push, pull_request]\njobs:\n  a:\n    runs-on: ubuntu-latest\n    env:\n      " + env + "\n    outputs:\n      o: \"" + v + "\"\n    steps:\n      - run: \"true\"\n  b:\n    needs: a\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"${{ needs.a.outputs.o }}\"\n")
 	}
+	// envRun is a step whose env has the JSON secret DB under DB and whose run is v
+	envRun := func(v string) map[string]string {
+		return wfFile("on: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    env:\n      DB: ${{ secrets.DB }}\n    steps:\n      - run: ./migrate.sh \"" + v + "\"\n")
+	}
 	for _, c := range []struct {
 		name   string
 		files  map[string]string
@@ -37,6 +41,10 @@ func TestUnmaskedSecretExposure(t *testing.T) {
 		{"or-literal-output", output("N: plain", "${{ secrets.TOKEN || '' }}-${{ fromJSON(secrets.DB).password }}"), ptr(true), nil},
 		{"or-literal-index-output", output("N: plain", "${{ secrets['TOKEN'] || '' }}-${{ fromJSON(secrets.DB).password }}"), ptr(true), nil},
 		{"or-vars-output", output("N: plain", "${{ vars.X || secrets.TOKEN }}-${{ fromJSON(secrets.DB).password }}"), ptr(true), []string{"unmasked-secret-exposure.public", "confirmed", "TOKEN,DB"}},
+		{"env-object-or", envRun("${{ fromJSON((github.head_ref || env).DB).password }}"), ptr(true), []string{"unmasked-secret-exposure.public", "confirmed", "DB"}},
+		{"env-object-and", envRun("${{ fromJSON((github.head_ref && env).DB).password }}"), ptr(true), []string{"unmasked-secret-exposure.public", "confirmed", "DB"}},
+		{"env-named", envRun("${{ fromJSON(env.DB).password }}"), ptr(true), []string{"unmasked-secret-exposure.public", "confirmed", "DB"}},
+		{"env-object-or-other", envRun("${{ fromJSON((github.head_ref || env).OTHER).password }}"), ptr(true), nil},
 		{"whole-output", output("N: plain", "${{ secrets.TOKEN }}-${{ fromJSON(secrets.DB).password }}"), ptr(true), nil},
 	} {
 		rep, _, _ := checkRules(t, []lint.Rule{UnmaskedSecretExposure}, c.files, exposureFacts{public: c.public})

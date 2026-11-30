@@ -39011,6 +39011,11 @@
             },
             {
               "input_kind": "workflow",
+              "name": "public.env-object-property.yml",
+              "text": "# situation: on push, in a public repository (repo.public true), the env of\n#   the job has the JSON secret DB under DB, and the run of a step takes the\n#   password out of (github.head_ref || env).DB with fromJSON.\n# reason: on push, github.head_ref is empty, so the value of || is the env,\n#   and the run has the password, which the runner does not mask.\n# attack: anyone signed in to GitHub opens the log of the run to read the\n#   password.\n# attack-run-behavior: the header of the step prints the run with the\n#   password in it, unmasked.\non: push\npermissions: {}\njobs:\n  migrate:\n    runs-on: ubuntu-latest\n    env:\n      DB: ${{ secrets.DB }}\n    steps:\n      - run: ./migrate.sh \"${{ fromJSON((github.head_ref || env).DB).password }}\"\n"
+            },
+            {
+              "input_kind": "workflow",
               "name": "public.job-output.yml",
               "text": "# situation: on push, in a public repository (repo.public true), an output of\n#   the job `read` takes the password out of the JSON secret DB, and the later\n#   job `print` prints the output.\n# reason: the runner masks DB whole, not the password that fromJSON takes\n#   out of DB, so the runner keeps the output, and the job `print` prints\n#   the password in the header of its step before the step runs.\n# attack: anyone signed in to GitHub opens the log of the job `print` and\n#   reads the password.\n# attack-run-behavior: the job `read` prints only the name of the output;\n#   the header of the step of the job `print` shows the run: script of the\n#   step with the password in it, unmasked.\non: push\npermissions: {}\njobs:\n  read:\n    runs-on: ubuntu-latest\n    outputs:\n      password: ${{ fromJSON(secrets.DB).password }}\n    steps:\n      - run: echo read\n  print:\n    needs: read\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"${{ needs.read.outputs.password }}\"\n"
             },
@@ -39179,7 +39184,7 @@
         },
         {
           "id": "env-object-property",
-          "text": "a property of a value that is the whole env in some runs and another value in other runs, such as fromJSON((github.head_ref || env).DB).pass or case(github.ref == 'refs/heads/main', env, vars).DB: the rule reads the value as a value without the variables of the env, so the rule does not report a value taken out of a secret that a variable of the env holds",
+          "text": "a property of a value that case gives as the whole env in some runs and another value in other runs, such as case(github.ref == 'refs/heads/main', env, vars).DB: the rule reads the value as a value without the variables of the env, so the rule does not report a value taken out of a secret that a variable of the env holds",
           "finding_kinds": [
             "unmasked-secret-exposure.private",
             "unmasked-secret-exposure.public"
@@ -39192,7 +39197,7 @@
             {
               "input_kind": "workflow",
               "name": "env-object-property.yml",
-              "text": "# situation: on push, the env of the job has the JSON secret DB under DB,\n#   and the run of a step takes the password out of\n#   (github.head_ref || env).DB with fromJSON.\n# reason: a todo (the same file): on push, github.head_ref is empty, so the\n#   value of || is the env, and the run has the password, which the runner\n#   does not mask.\n# cause: the rule reads a value that is the env in some runs as a value\n#   without the variables of the env.\n# attack: one who may read the log of the run opens the log to read the\n#   password.\n# attack-run-behavior: the header of the step prints the run with the\n#   password in it, unmasked.\non: push\npermissions: {}\njobs:\n  migrate:\n    runs-on: ubuntu-latest\n    env:\n      DB: ${{ secrets.DB }}\n    steps:\n      - run: ./migrate.sh \"${{ fromJSON((github.head_ref || env).DB).password }}\"\n"
+              "text": "# situation: on push to main, the env of the job has the JSON secret DB under\n#   DB, and the run of a step takes the password out of\n#   case(github.ref == 'refs/heads/main', env, vars).DB with fromJSON.\n# reason: a todo (the same file): on main, the value of case is the env, and\n#   the run has the password, which the runner does not mask.\n# cause: the rule reads a value that case gives as the env in some runs as a\n#   value without the variables of the env.\n# attack: one who may read the log of the run opens the log to read the\n#   password.\n# attack-run-behavior: the header of the step prints the run with the\n#   password in it, unmasked.\non: push\npermissions: {}\njobs:\n  migrate:\n    runs-on: ubuntu-latest\n    env:\n      DB: ${{ secrets.DB }}\n    steps:\n      - run: ./migrate.sh \"${{ fromJSON(case(github.ref == 'refs/heads/main', env, vars).DB).password }}\"\n"
             }
           ]
         },

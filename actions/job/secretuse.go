@@ -565,8 +565,11 @@ func (r secretReader) of(n expr.Node) secretValue {
 	case *expr.Group:
 		return r.of(x.X)
 	case *expr.Property:
-		return r.access(x.X, deref)
+		return r.property(x.X, x.Name)
 	case *expr.Index:
+		if lit, ok := x.Index.(*expr.Literal); ok && lit.Kind == expr.LitString {
+			return r.property(x.X, lit.Str)
+		}
 		return r.access(x.X, deref)
 	case *expr.Star:
 		return r.access(x.X, star)
@@ -637,6 +640,36 @@ func (r secretReader) access(n expr.Node, get func(secretValue) secretValue) sec
 		return out
 	}
 	return get(r.of(n))
+}
+
+// property is what the property name (.name or ['name']) of the value of n has of the
+// secrets. Of A || B it is the property of either operand, and of A && B
+// the property of B, in every run only when A is truthy in every run; an
+// operand that is the whole env gives its variable name, as env.name does.
+func (r secretReader) property(n expr.Node, name string) secretValue {
+	if g, ok := n.(*expr.Group); ok {
+		return r.property(g.X, name)
+	}
+	if p, ok := expr.AccessPath(n); ok && len(p) == 1 && expr.EqualName(p[0].Name, "env") {
+		return r.envValue([]expr.PathElem{p[0], {Name: name}})
+	}
+	x, ok := n.(*expr.Logical)
+	switch {
+	case !ok:
+	case x.Op == expr.OpAnd:
+		out := r.property(x.Xs[len(x.Xs)-1], name)
+		if !alwaysTruthy(x.Xs[:len(x.Xs)-1]) {
+			out.has &^= hasMust
+		}
+		return out
+	case !namedSecret(x.Xs[0]) || !allLiterals(x.Xs[1:]):
+		out := r.property(x.Xs[0], name)
+		for _, c := range x.Xs[1:] {
+			out = out.either(r.property(c, name))
+		}
+		return out
+	}
+	return deref(r.of(n))
 }
 
 // alwaysTruthy is whether each of xs is truthy in every run, as a literal
