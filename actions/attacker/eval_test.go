@@ -172,6 +172,25 @@ func TestKeptActor(t *testing.T) {
 	}
 }
 
+// TestActorStoppedWorkflowRunDependabot: workflow_run's actor is that of
+// the run before it, which Dependabot's push to the attacker's pull
+// request starts, so github.actor == 'dependabot[bot]' does not stop it.
+func TestActorStoppedWorkflowRunDependabot(t *testing.T) {
+	wr := ev(workflow.EventNameWorkflowRun, workflow.ActivityTypeCompleted)
+	for _, c := range []struct {
+		cond    string
+		stopped bool
+	}{
+		{"github.actor == 'dependabot[bot]'", false},
+		{"github.triggering_actor == 'dependabot[bot]'", false},
+		{"github.actor == 'octocat'", true},
+	} {
+		if got := Outsider.ActorStopped([]PlacedIf{StepIf(nil, nil, ifOf(t, "workflow_run", c.cond))}, wr); got != c.stopped {
+			t.Errorf("%s: stopped %v, want %v", c.cond, got, c.stopped)
+		}
+	}
+}
+
 func path(names ...string) []expr.PathElem {
 	var out []expr.PathElem
 	for _, n := range names {

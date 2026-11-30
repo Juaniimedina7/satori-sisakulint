@@ -108,12 +108,14 @@ func (t Table) KeptActor(p PlacedIf, e analysis.EventActivity) bool {
 // whose run of Dependabot's push to their pull request gets past the if
 // (github.actor == 'dependabot[bot]'), nor one whose if compares the actor
 // with another bot that may act for them (OtherBots) or lets a part of a
-// value through (SubstringBypasses).
+// value through (SubstringBypasses). workflow_run's actor is that of the
+// run before it (as run on 2026-11-30), which Dependabot's push to their
+// pull request may start: its if is read with Dependabot as the actor too.
 func (t Table) ActorStopped(ifs []PlacedIf, e analysis.EventActivity) bool {
 	if len(t.actorRuns(e)) == 0 {
 		return false
 	}
-	dependabot := slices.Contains(t.runs(e), RunDependabot)
+	dependabot := slices.Contains(t.runs(e), RunDependabot) || e.Name() == workflow.EventNameWorkflowRun
 	return slices.ContainsFunc(ifs, func(p PlacedIf) bool {
 		evs := []analysis.EventActivity{e}
 		return !t.KeptActor(p, e) && (!dependabot || t.Truth(p, e, RunDependabot) == expr.TruthFalse) &&
