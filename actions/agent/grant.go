@@ -221,6 +221,15 @@ func covers(d, r parsedPermission) bool {
 // (Claude Code's permissions document).
 var claudeRefuses = []string{"find", "setsid", "watch", "ionice", "flock"}
 
+// fileCommands are commands that run no code and send nothing, whatever
+// their arguments, that the table of commands does not know: true for one
+// that writes a file's content where the agent chooses, like Write.
+var fileCommands = map[string]bool{
+	"pwd": false, "cd": false, "mkdir": false, "touch": false, "rm": false, "chmod": false, "diff": false,
+	"cp": true, "mv": true, "tee": true,
+	"git show": false,
+}
+
 // shellCapabilities are what r, a permission of a shell command of the
 // action a, lets the agent do: with a *, a command that runs another or
 // reads code runs any code, and one that writes with the token or sends
@@ -250,6 +259,15 @@ func shellCapabilities(r parsedPermission, a analysis.AgentAction) (caps []analy
 		ws[i] = shell.CommandWord{Text: w, Known: true}
 	}
 	m := shell.LookupCommand(ws)
+	if edits, known := fileCommands[strings.Join(r.words, " ")]; known && (m.Entry == nil || m.Extent != shell.MatchComplete) {
+		if r.words[0] == "git" {
+			return nil, true, true, false, true // it reads .git, whose config may run code
+		}
+		if edits {
+			caps = []analysis.AgentCapability{analysis.AgentCapabilityEditsWorkspace}
+		}
+		return caps, tree, false, false, true
+	}
 	// a permission without a * fixes its arguments: an option the table
 	// does not declare leaves the command it found; one with a * does not
 	if m.Entry == nil || m.Extent == shell.MatchNone || r.open && m.Extent != shell.MatchComplete {
@@ -326,7 +344,7 @@ func (l lists) grants() ([]CapabilityGrant, []UndecidedPermission) {
 		p   ToolPermission
 		git bool
 	}
-	var editors []ToolPermission
+	var editors, gitEditors []ToolPermission // gitEditors: shell commands, which .git's protection does not hold
 	var runners []runner
 	for _, p := range l.allow {
 		r := parsePermission(l.action, p.Text)
@@ -341,6 +359,10 @@ func (l lists) grants() ([]CapabilityGrant, []UndecidedPermission) {
 			}
 			for _, c := range caps {
 				grant(c, p)
+				if c == analysis.AgentCapabilityEditsWorkspace {
+					editors = append(editors, p)
+					gitEditors = append(gitEditors, p)
+				}
 			}
 			if workspace {
 				runners = append(runners, runner{p, git})
@@ -366,14 +388,25 @@ func (l lists) grants() ([]CapabilityGrant, []UndecidedPermission) {
 	}
 	if len(editors) > 0 {
 		for _, r := range runners {
-			if r.git && !l.writesGit {
-				continue
-			}
 			e := editors[0]
+			if r.git && !l.writesGit {
+				if len(gitEditors) == 0 {
+					continue
+				}
+				e = gitEditors[0]
+			}
 			out = append(out, CapabilityGrant{Capability: analysis.AgentCapabilityRunsAnyCode, Permission: r.p, Partner: &e})
 		}
 	}
-	return out, l.undecided
+	// a command that runs any code is reported by it, which covers what else
+	// it may do; writing with the token does not cover sending to a host
+	// the agent chooses (gh api --hostname)
+	undecided := slices.DeleteFunc(l.undecided, func(u UndecidedPermission) bool {
+		return u.Kind == analysis.InconclusiveAgentCommand && slices.ContainsFunc(out, func(g CapabilityGrant) bool {
+			return g.Capability == analysis.AgentCapabilityRunsAnyCode && samePermission(g.Permission, u.Permission)
+		})
+	})
+	return out, undecided
 }
 
 // codexGrants: codex-action's sandbox, but read-only, lets codex edit its
@@ -410,4 +443,9 @@ func codexGrants(s workflow.Step) []CapabilityGrant {
 		p = ToolPermission{Input: sandbox.name, Text: sandbox.text, At: TextAt{Base: sandbox.at}}
 	}
 	return []CapabilityGrant{{Capability: analysis.AgentCapabilityEditsWorkspace, Permission: p}}
+}
+
+// samePermission is whether a and b are the same permission at the same place.
+func samePermission(a, b ToolPermission) bool {
+	return a.Input == b.Input && a.Text == b.Text && a.At.Base.Primary() == b.At.Base.Primary() && a.At.Span == b.At.Span && a.At.Spanned == b.At.Spanned
 }

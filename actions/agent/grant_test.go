@@ -47,6 +47,14 @@ func TestGrants(t *testing.T) {
 		{"a command with *", claudeArgs(`--allowedTools "Bash(gh issue edit:*)"`), []string{"writes-chosen-target Bash(gh issue edit:*)"}, nil},
 		{"a command without *", claudeArgs(`--allowedTools "Bash(gh issue edit 1 --add-label x)"`), nil, nil},
 		{"a group with *", claudeArgs(`--allowedTools "Bash(gh issue *)"`), []string{"writes-chosen-target Bash(gh issue *)"}, []string{"unknown-command Bash(gh issue *)"}},
+		// write-token does not cover sending to a chosen host; run-code covers all
+		{"gh with *", claudeArgs(`--allowedTools "Bash(gh *)"`), []string{"writes-chosen-target Bash(gh *)"}, []string{"unknown-command Bash(gh *)"}},
+		{"edit and yarn with *", claudeArgs(`--allowedTools "Edit,Bash(yarn *)"`), []string{"edits-workspace Edit", "runs-any-code Bash(yarn *) + Edit"}, nil},
+		// commands that run no code and send nothing
+		{"file commands", claudeArgs(`--allowedTools "Bash(pwd *),Bash(cd *),Bash(mkdir *),Bash(touch *),Bash(rm *),Bash(chmod *),Bash(diff *),Bash(git show *)"`), nil, nil},
+		{"tee writes a file", claudeArgs(`--allowedTools "Bash(tee *)"`), []string{"edits-workspace Bash(tee *)"}, nil},
+		{"cp and a build", claudeArgs(`--allowedTools "Bash(cp *),Bash(npm test)"`), []string{"edits-workspace Bash(cp *)", "runs-any-code Bash(npm test) + Bash(cp *)"}, nil},
+		{"mv and git: mv writes .git", claudeArgs(`--allowedTools "Bash(mv *),Bash(git commit:*)"`), []string{"edits-workspace Bash(mv *)", "runs-any-code Bash(git commit:*) + Bash(mv *)"}, nil},
 		{"an interpreter with *", claudeArgs(`--allowedTools "Bash(python:*)"`), []string{"runs-any-code Bash(python:*)"}, nil},
 		{"git with *", claudeArgs(`--allowedTools "Bash(git:*)"`), []string{"runs-any-code Bash(git:*)"}, nil},
 		{"find, which claude does not run past a prefix", claudeArgs(`--allowedTools "Bash(find:*)"`), nil, nil},
@@ -69,7 +77,7 @@ func TestGrants(t *testing.T) {
 		{"edit and timeout", claudeArgs(`--allowedTools "Edit,Bash(timeout 60 npm test)"`), []string{"edits-workspace Edit", "runs-any-code Bash(timeout 60 npm test) + Edit"}, nil},
 		{"edit and env", claudeArgs(`--allowedTools "Edit,Bash(env CI=1 npm test)"`), []string{"edits-workspace Edit", "runs-any-code Bash(env CI=1 npm test) + Edit"}, nil},
 		{"edit and sudo", claudeArgs(`--allowedTools "Edit,Bash(sudo npm test)"`), []string{"edits-workspace Edit", "runs-any-code Bash(sudo npm test) + Edit"}, nil},
-		{"edit and composer", claudeArgs(`--allowedTools "Edit,Bash(composer install)"`), []string{"edits-workspace Edit", "runs-any-code Bash(composer install) + Edit"}, []string{"unknown-command Bash(composer install)"}},
+		{"edit and composer", claudeArgs(`--allowedTools "Edit,Bash(composer install)"`), []string{"edits-workspace Edit", "runs-any-code Bash(composer install) + Edit"}, nil},
 		{"edit and npm view", claudeArgs(`--allowedTools "Edit,Bash(npm view x)"`), []string{"edits-workspace Edit"}, nil},
 		{"edit and git status", claudeArgs(`--allowedTools "Edit,Bash(git status)"`), []string{"edits-workspace Edit"}, nil},
 		{"unknown command", claudeArgs(`--allowedTools "Bash(./triage.sh:*)"`), nil, []string{"unknown-command Bash(./triage.sh:*)"}},
