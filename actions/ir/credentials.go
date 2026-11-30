@@ -81,10 +81,11 @@ func (x *IR) allRegistryCredentials() []*RegistryCredentials {
 
 // wholeExpr is c, a container or a service written as a whole ${{ }},
 // when its value may be a mapping with credentials: not when it is the
-// values of the matrix, all strings.
+// values of the matrix, all strings. A scalar with text outside its ${{ }}
+// is a string, the image name, and never a mapping.
 func wholeExpr(j workflow.Job, c workflow.Container) (workflow.String, bool) {
 	img := c.Image.Value
-	if c.Image.Status != workflow.Present || img.Parts == nil || c.Node != img.Node {
+	if c.Image.Status != workflow.Present || img.Parts == nil || c.Node != img.Node || !img.IsExpr() {
 		return workflow.String{}, false
 	}
 	if _, ok := job.MatrixValues(j, img); ok {

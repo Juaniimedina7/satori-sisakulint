@@ -166,6 +166,27 @@ func TestPasswordForm(t *testing.T) {
 	}
 }
 
+// TestRegistryCredentialsTextAroundExpr: a container or a service with
+// text around its ${{ }} is an image name, never a mapping with
+// credentials; a whole ${{ }} that reads inputs may be one.
+func TestRegistryCredentialsTextAroundExpr(t *testing.T) {
+	for _, c := range []struct {
+		container string
+		want      int
+	}{
+		{"gcc:${{ matrix.compiler }}", 0},
+		{"gcc:${{ inputs.v }}", 0},
+		{"${{ inputs.v }}-devel", 0},
+		{"${{ inputs.v }}", 1},
+	} {
+		src := "on: push\njobs:\n  a:\n    runs-on: x\n    strategy:\n      matrix:\n        compiler: ['7']\n    container: " + c.container + "\n    services:\n      db: " + c.container + "\n    steps:\n      - run: echo\n"
+		got := newIR(t, src).allRegistryCredentials()
+		if len(got) != 2*c.want {
+			t.Errorf("%s: %+v, want %d", c.container, got, 2*c.want)
+		}
+	}
+}
+
 // TestImageSiteDynamic: services or credentials that are a whole ${{ }}
 // are inconclusive, not dropped.
 func TestImageSiteDynamic(t *testing.T) {
