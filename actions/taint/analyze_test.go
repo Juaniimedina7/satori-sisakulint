@@ -686,13 +686,36 @@ jobs:
           script: |
             core.setOutput('o', 'x');
             require('./a.js')(core);
-      - run: echo "${{ steps.lit.outputs.is_low_risk }} ${{ steps.lit.outputs.never }} ${{ steps.lit.outputs.other }} ${{ steps.lit.outputs.result }} ${{ steps.var.outputs.o }} ${{ steps.name.outputs.o }} ${{ steps.req.outputs.o }}"
+      - id: ex
+        uses: actions/github-script@v9
+        env:
+          BODY: ${{ github.event.issue.body }}
+        with:
+          script: |
+            core.setOutput('label', 'x');
+            await exec.exec('./classify.sh');
+      - id: log
+        uses: actions/github-script@v9
+        with:
+          script: |
+            core.setOutput('x', 'false');
+            console.log(process.env.TITLE)
+      - id: info
+        uses: actions/github-script@v9
+        with:
+          script: |
+            core.setOutput('x', 'false');
+            core.info(process.env.TITLE)
+      - run: echo "${{ steps.lit.outputs.is_low_risk }} ${{ steps.lit.outputs.never }} ${{ steps.lit.outputs.other }} ${{ steps.lit.outputs.result }} ${{ steps.var.outputs.o }} ${{ steps.name.outputs.o }} ${{ steps.req.outputs.o }} ${{ steps.ex.outputs.label }} ${{ steps.log.outputs.x }} ${{ steps.info.outputs.x }}"
 `, false,
 		"run steps.lit.outputs.is_low_risk NotControlled",
-		"run steps.lit.outputs.never NotControlled",
+		"run steps.lit.outputs.never Inconclusive step-output-remote-action",
 		"run steps.lit.outputs.other Inconclusive step-output-remote-action",
 		"run steps.lit.outputs.result Inconclusive step-output-remote-action",
 		"run steps.var.outputs.o Inconclusive step-output-remote-action",
 		"run steps.name.outputs.o Inconclusive step-output-remote-action",
-		"run steps.req.outputs.o Inconclusive step-output-remote-action")
+		"run steps.req.outputs.o Inconclusive step-output-remote-action",
+		"run steps.ex.outputs.label Inconclusive step-output-remote-action",
+		"run steps.log.outputs.x Inconclusive step-output-remote-action",
+		"run steps.info.outputs.x Inconclusive step-output-remote-action")
 }

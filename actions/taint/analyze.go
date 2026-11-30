@@ -818,14 +818,18 @@ func (c scope) literalStepOutput(id, name string) bool {
 
 // scriptUnread are the words of a script of actions/github-script that
 // may run code of another place, or set an output by a name or in a way
-// the script does not write out.
-var scriptUnread = []string{"require", "import", "eval", "Function", "setOutput", "GITHUB_OUTPUT"}
+// the script does not write out: exec runs a process that writes
+// GITHUB_OUTPUT, and what the script prints the runner reads as workflow
+// commands (::set-output).
+var scriptUnread = []string{"require", "import", "eval", "Function", "setOutput", "GITHUB_OUTPUT", "exec",
+	"console", "process.stdout", "process.stderr", "core.info", "core.notice", "core.warning", "core.error",
+	"core.debug", "core.setFailed", "core.startGroup", "core.group"}
 
 // literalScriptOutput is whether s uses actions/github-script with an
 // inline script, with no ${{ }}, that sets outputs only by
-// core.setOutput of a literal name, the output name only to a literal
-// value, and runs no code of another file: each value it gives the
-// output is literal (or none, which is empty). The output result, the value the script
+// core.setOutput of a literal name, the output name at least once and
+// only to a literal value, runs no code of another file and prints
+// nothing: each value it gives the output is literal. The output result, the value the script
 // returns, is not read.
 func literalScriptOutput(s workflow.Step, name string) bool {
 	if name == "" || name == "result" || !isGitHubScript(s.Uses) || s.With.Status != workflow.Present {
@@ -837,6 +841,7 @@ func literalScriptOutput(s workflow.Step, name string) bool {
 	}
 	const call = "core.setOutput("
 	script := e.Value.Value.AsString()
+	set := false
 	var rest strings.Builder
 	for {
 		i := strings.Index(script, call)
@@ -870,6 +875,10 @@ func literalScriptOutput(s workflow.Step, name string) bool {
 			return false
 		}
 		script = v[1:]
+		set = true
+	}
+	if !set {
+		return false
 	}
 	rest.WriteString(script)
 	for _, w := range scriptUnread {
