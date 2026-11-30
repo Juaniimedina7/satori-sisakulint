@@ -51,7 +51,13 @@ func TestGrants(t *testing.T) {
 		{"gh with *", claudeArgs(`--allowedTools "Bash(gh *)"`), []string{"writes-chosen-target Bash(gh *)"}, []string{"unknown-command Bash(gh *)"}},
 		{"edit and yarn with *", claudeArgs(`--allowedTools "Edit,Bash(yarn *)"`), []string{"edits-workspace Edit", "runs-any-code Bash(yarn *) + Edit"}, nil},
 		// commands that run no code and send nothing
-		{"file commands", claudeArgs(`--allowedTools "Bash(pwd *),Bash(cd *),Bash(mkdir *),Bash(touch *),Bash(rm *),Bash(chmod *),Bash(diff *),Bash(git show *)"`), nil, nil},
+		{"file commands", claudeArgs(`--allowedTools "Bash(pwd *),Bash(cd *),Bash(mkdir *),Bash(touch *),Bash(rm *),Bash(chmod *),Bash(diff *),Bash(git show HEAD)"`), nil, nil},
+		// --output writes .git/config, whose diff.external the command runs
+		{"git log with *", claudeArgs(`--allowedTools "Bash(git log *)"`), []string{"runs-any-code Bash(git log *)"}, nil},
+		{"git show with *", claudeArgs(`--allowedTools "Bash(git show:*)"`), []string{"runs-any-code Bash(git show:*)"}, nil},
+		{"git show with --output", claudeArgs(`--allowedTools "Bash(git show --output=.git/config HEAD)"`), []string{"runs-any-code Bash(git show --output=.git/config HEAD)"}, nil},
+		{"git log without * nor --output", claudeArgs(`--allowedTools "Bash(git log --oneline)"`), nil, nil},
+		{"git diff with *", claudeArgs(`--allowedTools "Bash(git diff *),Bash(npm test)"`), []string{"edits-workspace Bash(git diff *)", "runs-any-code Bash(git diff *) + Bash(git diff *)", "runs-any-code Bash(npm test) + Bash(git diff *)"}, nil},
 		{"tee writes a file", claudeArgs(`--allowedTools "Bash(tee *)"`), []string{"edits-workspace Bash(tee *)"}, nil},
 		{"cp and a build", claudeArgs(`--allowedTools "Bash(cp *),Bash(npm test)"`), []string{"edits-workspace Bash(cp *)", "runs-any-code Bash(npm test) + Bash(cp *)"}, nil},
 		{"mv and git: mv writes .git", claudeArgs(`--allowedTools "Bash(mv *),Bash(git commit:*)"`), []string{"edits-workspace Bash(mv *)", "runs-any-code Bash(git commit:*) + Bash(mv *)"}, nil},

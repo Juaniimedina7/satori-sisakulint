@@ -230,6 +230,12 @@ var fileCommands = map[string]bool{
 	"git show": false,
 }
 
+// gitOutputs are git's subcommands whose --output writes a file, which
+// .git's protection does not cover (it holds for the Edit tool only): true
+// for one that writes text the agent chooses (--format), which into
+// .git/config names a program the next run of the command runs (diff.external).
+var gitOutputs = map[string]bool{"log": true, "show": true, "diff": false}
+
 // shellCapabilities are what r, a permission of a shell command of the
 // action a, lets the agent do: with a *, a command that runs another or
 // reads code runs any code, and one that writes with the token or sends
@@ -253,6 +259,12 @@ func shellCapabilities(r parsedPermission, a analysis.AgentAction) (caps []analy
 	tree := prcode.PermissionRunsTree(r.words, r.open)
 	if r.words[0] == gitPushWrapper {
 		return []analysis.AgentCapability{analysis.AgentCapabilityWritesChosenTarget}, false, false, false, true
+	}
+	if chosen, known := gitOutputs[gitSubcommand(r.words)]; known && (r.open || slices.ContainsFunc(r.words, func(w string) bool { return w == "--output" || strings.HasPrefix(w, "--output=") })) {
+		if chosen {
+			return []analysis.AgentCapability{analysis.AgentCapabilityRunsAnyCode}, false, false, false, true
+		}
+		return []analysis.AgentCapability{analysis.AgentCapabilityEditsWorkspace}, true, true, false, true
 	}
 	ws := make([]shell.CommandWord, len(r.words))
 	for i, w := range r.words {
@@ -309,6 +321,15 @@ func shellCapabilities(r parsedPermission, a analysis.AgentAction) (caps []analy
 		}
 	}
 	return caps, workspace, git, more, true
+}
+
+// gitSubcommand is the subcommand of words, a command of git, when it is
+// the second word; "" otherwise.
+func gitSubcommand(words []string) string {
+	if len(words) < 2 || words[0] != "git" {
+		return ""
+	}
+	return words[1]
 }
 
 // mcp is the capability of r, a tool of an MCP server: by the table for
