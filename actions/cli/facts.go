@@ -24,7 +24,9 @@ import (
 // and a finding whose condition depends on it is conditional. The files of
 // the repository come before the file of facts, which may be of an earlier
 // run; what they leave unknown, the file of facts may answer. The FactSources are what a DefaultRun of
-// facts reads of them.
+// facts reads of them. A file of facts that answers input.repository
+// writes the facts of that repository without repo; it is an error when the
+// repository of the inputs is another one.
 func resolver(o options, getenv func(string) string, fsys fs.FS) (facts.Resolver, lint.FactSources, error) {
 	src := lint.FactSources{Online: o.online, AnsweredKinds: facts.AnsweredKindsOf(o.given)}
 	var rs []facts.Resolver // after --fact and the files of the repository
@@ -36,6 +38,14 @@ func resolver(o options, getenv func(string) string, fsys fs.FS) (facts.Resolver
 		s, err := facts.LoadStore(b)
 		if err != nil {
 			return nil, src, inputError{fileError(o.factsBy, o.factsFrom, o.factsIn, err)}
+		}
+		if a := (facts.InputRepository{}).Ask(context.Background(), s); a.State == facts.StateFound {
+			if !o.repo.IsZero() && o.repo != a.Value { // a file of another repository does not answer this one
+				return nil, src, inputError{fileError(o.factsBy, o.factsFrom, o.factsIn, fmt.Errorf("the file of facts is of %s, not of the repository of the inputs %s", a.Value, o.repo))}
+			}
+			if s, err = s.Of(a.Value); err != nil {
+				return nil, src, inputError{fileError(o.factsBy, o.factsFrom, o.factsIn, err)}
+			}
 		}
 		rs = append(rs, s)
 		for _, k := range s.AnsweredKinds() { // with what the file derives; --fact derives nothing

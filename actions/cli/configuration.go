@@ -126,7 +126,7 @@ var configurationKeys = []configurationKey{
 	{
 		name:  "facts",
 		form:  formOne,
-		help:  "a file of facts to answer from, before GitHub",
+		help:  "a file of facts to answer from, before GitHub. A file that answers input.repository writes the repo.* facts of that repository without repo, and is refused (exit 66) when --repo or --fact input.repository names another one; in a file that does not, a repo.* fact without repo answers only a run without a repository",
 		merge: mergeReplace,
 		path:  true,
 		read: func(o *options, k *configurationKey, s string, from valueOrigin) error {

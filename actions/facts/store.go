@@ -74,6 +74,33 @@ func LoadStore(data []byte) (*Store, error) {
 	return s, nil
 }
 
+// Of is s with each entry of a kind that may leave the repository out
+// (WithRepo) and has no repo made an entry of r: a file of facts that
+// answers input.repository r writes the facts of r without repo. An entry
+// without repo and one of r for the same fact are an error.
+func (s *Store) Of(r Repo) (*Store, error) {
+	out := &Store{m: map[Query]RawAnswer{}, values: map[Query]RefCommit{}}
+	of := func(q Query) Query {
+		if none, ok := WithRepo(q, Repo{}); ok && q == none {
+			named, _ := WithRepo(q, r)
+			return named
+		}
+		return q
+	}
+	for q, a := range s.m {
+		n := of(q)
+		if _, dup := out.m[n]; dup {
+			k, _ := EncodeQuery(n)
+			return nil, fmt.Errorf("the fact %s is written twice, with and without repo", k)
+		}
+		out.m[n] = a
+	}
+	for q, v := range s.values {
+		out.values[of(q)] = v
+	}
+	return out, nil
+}
+
 func (s *Store) Resolve(_ context.Context, q Query) RawAnswer {
 	if r, ok := s.m[q]; ok {
 		return r // an unknown too: a replay answers as the run it records

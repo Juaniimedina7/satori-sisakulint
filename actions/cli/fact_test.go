@@ -144,6 +144,20 @@ func TestRepoAndFact(t *testing.T) {
 	if mixed.code != int(lint.UndecidedBit) || !strings.Contains(mixed.stdout, finding) || !strings.Contains(mixed.stdout, `{"query":{"kind":"repo.public","repo":"o/r"},"state":"unknown"`) {
 		t.Errorf("--facts of x/y and of no name, --repo o/r: exit %d\n%s", mixed.code, mixed.stdout)
 	}
+	// a file that answers input.repository o/r: its entries without repo are of o/r
+	const ofOR = `{"schema":"sisakulint/facts/v0","facts":[{"query":{"kind":"input.repository"},"state":"found","value":"o/r"},{"query":{"kind":"repo.public"},"state":"found","value":false}]}`
+	for _, a := range [][]string{{"--facts", writeFile(t, ofOR)}, {"--repo", "o/r", "--facts", writeFile(t, ofOR)}, {"--fact", `input.repository="o/r"`, "--facts", writeFile(t, ofOR)}} {
+		got := run(t, with(a...))
+		if !readers(got) || strings.Contains(got.stdout, finding) || !strings.Contains(got.stdout, `{"query":{"kind":"repo.public","repo":"o/r"},"state":"found","value":false,"source":"file"}`) {
+			t.Errorf("%v: exit %d, stderr %s\n%s", a, got.code, got.stderr, got.stdout)
+		}
+	}
+	// ... and is refused for another repository
+	for _, a := range [][]string{{"--repo", "x/y", "--facts", writeFile(t, ofOR)}, {"--fact", `input.repository="x/y"`, "--facts", writeFile(t, ofOR)}} {
+		if got := run(t, with(a...)); got.code != ExitNoInput || !strings.Contains(got.stderr, "o/r") {
+			t.Errorf("%v: exit %d, want %d, stderr %s", a, got.code, ExitNoInput, got.stderr)
+		}
+	}
 	// --fact, with and without --repo
 	for _, a := range [][]string{{"--fact", "repo.public=false"}, {"--fact", "repo.public=false", "--repo", "o/r"}, {"--repo", "o/r", "--fact", "repo.public[repo=o/r]=false"}} {
 		got := run(t, with(a...))
