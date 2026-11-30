@@ -495,7 +495,7 @@ func (c scope) classify(path []expr.PathElem, env int, form writtenForm) ExprRef
 	// picks: each may be the outputs
 	case "steps":
 		if n := name(2); n == "outputs" || n == "" {
-			return c.stepOutput(name(1))
+			return c.stepOutput(name(1), name(3))
 		}
 	case "needs":
 		if n := name(2); n == "outputs" || n == "" {
@@ -671,12 +671,17 @@ func (c scope) envFrom(name string, from int) ExprRef {
 // the form of the step before this one that has the id; nothing when no
 // step before has it, as the runner gives it empty. An id
 // not written out (id "": steps[x], steps.*) is the least decided of the
-// steps before that have an id.
-func (c scope) stepOutput(id string) ExprRef {
+// steps before that have an id. A step of actions/github-script whose
+// inline script sets the output name only to literal values
+// (literalScriptOutput) gives nothing.
+func (c scope) stepOutput(id, name string) ExprRef {
 	g := analysis.InconclusiveRefUnset
 	for _, s := range c.before {
 		// the outputs of a step that runs alongside are not there yet
 		if !c.order.DoneBefore(s.Order, len(c.before)) || s.ID.Status != workflow.Present || id != "" && expr.FoldName(s.ID.Value.AsString()) != id {
+			continue
+		}
+		if id != "" && literalScriptOutput(s, name) {
 			continue
 		}
 		g = max(g, stepGap(s))
@@ -809,6 +814,98 @@ func (c scope) literalStepOutput(id, name string) bool {
 		found = true
 	}
 	return found
+}
+
+// scriptUnread are the words of a script of actions/github-script that
+// may run code of another place, or set an output by a name or in a way
+// the script does not write out.
+var scriptUnread = []string{"require", "import", "eval", "Function", "setOutput", "GITHUB_OUTPUT"}
+
+// literalScriptOutput is whether s uses actions/github-script with an
+// inline script, with no ${{ }}, that sets outputs only by
+// core.setOutput of a literal name, the output name only to a literal
+// value, and runs no code of another file: each value it gives the
+// output is literal (or none, which is empty). The output result, the value the script
+// returns, is not read.
+func literalScriptOutput(s workflow.Step, name string) bool {
+	if name == "" || name == "result" || !isGitHubScript(s.Uses) || s.With.Status != workflow.Present {
+		return false
+	}
+	e, ok := s.With.Value.Lookup("script")
+	if !ok || e.Value.Status != workflow.Present || e.Value.Value.HasExpr() {
+		return false
+	}
+	const call = "core.setOutput("
+	script := e.Value.Value.AsString()
+	var rest strings.Builder
+	for {
+		i := strings.Index(script, call)
+		if i < 0 {
+			break
+		}
+		rest.WriteString(script[:i])
+		args := script[i+len(call):]
+		n, args, ok := jsQuoted(strings.TrimLeft(args, " \t"))
+		if !ok {
+			return false // a name not written out
+		}
+		args = strings.TrimLeft(args, " \t")
+		if !strings.HasPrefix(args, ",") {
+			return false
+		}
+		script = args[1:]
+		if expr.FoldName(n) != name {
+			continue
+		}
+		v := strings.TrimLeft(script, " \t")
+		if _, after, ok := jsQuoted(v); ok {
+			v = after
+		} else if l := literalWord(v); l > 0 {
+			v = v[l:]
+		} else {
+			return false
+		}
+		v = strings.TrimLeft(v, " \t")
+		if !strings.HasPrefix(v, ")") {
+			return false
+		}
+		script = v[1:]
+	}
+	rest.WriteString(script)
+	for _, w := range scriptUnread {
+		if strings.Contains(rest.String(), w) {
+			return false
+		}
+	}
+	return true
+}
+
+// jsQuoted reads a string of ” or "" at the start of s with no escape
+// and no line break: its text and what is after it.
+func jsQuoted(s string) (text, after string, ok bool) {
+	if s == "" || s[0] != '\'' && s[0] != '"' {
+		return "", s, false
+	}
+	end := strings.IndexByte(s[1:], s[0])
+	if end < 0 || strings.ContainsAny(s[1:1+end], "\\\n") {
+		return "", s, false
+	}
+	return s[1 : 1+end], s[2+end:], true
+}
+
+// literalWord is the length of true, false or digits at the start of s,
+// or 0.
+func literalWord(s string) int {
+	for _, w := range []string{"true", "false"} {
+		if strings.HasPrefix(s, w) {
+			return len(w)
+		}
+	}
+	n := 0
+	for n < len(s) && s[n] >= '0' && s[n] <= '9' {
+		n++
+	}
+	return n
 }
 
 // jobGap is the kind of the outputs of j, or InconclusiveRefUnset for a job whose form

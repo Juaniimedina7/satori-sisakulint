@@ -653,3 +653,46 @@ jobs:
 		t.Errorf("events with a leading dash: %v", got)
 	}
 }
+
+// steps.<id>.outputs.<name> of actions/github-script whose inline script
+// sets the output only to literal values gives nothing; a value not
+// literal, a name not written out, a file required or the output result
+// stay inconclusive.
+func TestAnalyzeGitHubScriptStepOutputs(t *testing.T) {
+	check(t, `on: issues
+jobs:
+  j:
+    runs-on: ubuntu-latest
+    steps:
+      - id: lit
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const body = context.payload.issue.body || '';
+            core.setOutput('is_low_risk', 'false');
+            core.setOutput("other", body);
+            if (body) { core.setOutput('Is_Low_Risk', true); }
+      - id: var
+        uses: actions/github-script@v9
+        with:
+          script: core.setOutput('o', context.payload.issue.body)
+      - id: name
+        uses: actions/github-script@v9
+        with:
+          script: core.setOutput(n, 'x')
+      - id: req
+        uses: actions/github-script@v9
+        with:
+          script: |
+            core.setOutput('o', 'x');
+            require('./a.js')(core);
+      - run: echo "${{ steps.lit.outputs.is_low_risk }} ${{ steps.lit.outputs.never }} ${{ steps.lit.outputs.other }} ${{ steps.lit.outputs.result }} ${{ steps.var.outputs.o }} ${{ steps.name.outputs.o }} ${{ steps.req.outputs.o }}"
+`, false,
+		"run steps.lit.outputs.is_low_risk NotControlled",
+		"run steps.lit.outputs.never NotControlled",
+		"run steps.lit.outputs.other Inconclusive step-output-remote-action",
+		"run steps.lit.outputs.result Inconclusive step-output-remote-action",
+		"run steps.var.outputs.o Inconclusive step-output-remote-action",
+		"run steps.name.outputs.o Inconclusive step-output-remote-action",
+		"run steps.req.outputs.o Inconclusive step-output-remote-action")
+}
