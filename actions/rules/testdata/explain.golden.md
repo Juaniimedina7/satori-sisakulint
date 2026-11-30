@@ -18748,7 +18748,7 @@
           uses: ./.github/workflows/label-reusable.yml
           secrets: inherit
       ```
-- same-run-upload-unknown: a download of the current run in one of these forms: the job of the download needs, directly or through other jobs, a job that calls a ./ reusable workflow that is not among the inputs, a job that calls a ./ reusable workflow in a workflow where the rule ends the reading of the calls early, because the calls of reusable workflows give more than 100000 uploads, a job that checks out the code of a pull request and then uses a ./ action that is not among the inputs, a job that uses actions/upload-artifact/merge with a pattern (or a with) that is a \${{ }} or with a pattern that the rule does not read, or a job that uses actions/upload-artifact/merge in a workflow where the rule ends the analysis of the merge steps early, because the analysis of the merge steps needs more than 100000 comparisons of an upload with a merge step; or the download is by actions/download-artifact with a pattern that the rule does not read, and a job that the job of the download needs uploads the code of a pull request. In both forms, whether the downloaded artifact holds the code of a pull request is not known. A pattern that the rule does not read is a pattern with an extglob inside an extglob, such as part-+(@(1|2)); a \* that has an extglob on one side and, on the other side, the start of the pattern, the end of the pattern, or another extglob, such as @(part)\*; braces together with a \\ escape, such as {a,b}\\-x; braces that expand to more than 100000 names; a POSIX character class, such as part-&#91;&#91;:digit:]]; or a pattern whose match takes more steps than the rule allows
+- same-run-upload-unknown: a download of the current run in one of these forms: the job of the download needs, directly or through other jobs, a job that calls a ./ reusable workflow that is not among the inputs, a job that calls a ./ reusable workflow in a workflow where the rule ends the reading of the calls early, because the calls of reusable workflows give more than 100000 uploads, a job that checks out the code of a pull request and then uses a ./ action that is not among the inputs, a job that uses actions/upload-artifact/merge with a pattern (or a with) that is a \${{ }} or with a pattern that the rule does not read, or a job that uses actions/upload-artifact/merge in a workflow where the rule ends the analysis of the merge steps early, because the analysis of the merge steps needs more than 100000 comparisons of an upload with a merge step; or the download is by actions/download-artifact with a name or a pattern that is a \${{ }} or with a pattern that the rule does not read, and a job that the job of the download needs uploads the code of a pull request. In both forms, whether the downloaded artifact holds the code of a pull request is not known. A pattern that the rule does not read is a pattern with an extglob inside an extglob, such as part-+(@(1|2)); a \* that has an extglob on one side and, on the other side, the start of the pattern, the end of the pattern, or another extglob, such as @(part)\*; braces together with a \\ escape, such as {a,b}\\-x; braces that expand to more than 100000 names; a POSIX character class, such as part-&#91;&#91;:digit:]]; or a pattern whose match takes more steps than the rule allows
   - disposition: todo (needs: repo-file)
   - example: same-run-upload-unknown.yml (workflow, inconclusive)
     ```yaml
@@ -18788,6 +18788,38 @@
           - uses: actions/download-artifact@v4
             with: {name: dist}
           - run: ./dist/deploy.sh
+    ```
+  - example: same-run-upload-unknown.expression-download-name.yml (workflow, inconclusive)
+    ```yaml
+    # situation: on pull_request_target, the job build checks out and builds the
+    #   pull request's head and uploads part-1; the job deploy, which needs
+    #   build, downloads the artifact that the variable N names and runs
+    #   ./deploy.sh.
+    # reason: the name of the download is a variable, so whether the download
+    #   takes part-1, and whether ./deploy.sh is the pull request's build, is
+    #   not known from the workflow.
+    # attack-value: the file package.json in the pull request's head = "{\"scripts\":{\"build\":\"mkdir -p dist && echo 'echo PWNED' > dist/deploy.sh\"}}"
+    # attack-run-behavior: when the variable N is part-1, the job deploy
+    #   downloads the fork's build, and ./deploy.sh prints PWNED, with the base
+    #   repository's token and secrets.
+    on: pull_request_target
+    jobs:
+      build:
+        runs-on: ubuntu-latest
+        steps:
+          - uses: actions/checkout@v4.2.2
+            with:
+              ref: ${{ github.event.pull_request.head.sha }}
+          - run: npm ci && npm run build
+          - uses: actions/upload-artifact@v4
+            with: {name: part-1, path: dist}
+      deploy:
+        needs: build
+        runs-on: ubuntu-latest
+        steps:
+          - uses: actions/download-artifact@v4
+            with: {name: '${{ vars.N }}'}
+          - run: ./deploy.sh
     ```
   - example: same-run-upload-unknown.unread-download-pattern.yml (workflow, inconclusive)
     ```yaml

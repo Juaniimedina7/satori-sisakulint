@@ -648,7 +648,10 @@ func (s *DownloadSite) sameRun(w *workflow.Workflow, ups []upload) {
 			addUnknown(u.cause)
 			continue
 		case !known:
-			p, _ := s.input("pattern")
+			p, ok := s.input("name")
+			if !ok {
+				p, _ = s.input("pattern")
+			}
 			addUnknown(p.Value)
 			continue
 		}
@@ -695,9 +698,10 @@ func neededJobs(w *workflow.Workflow, id string) map[string]bool {
 // name upload: a download with neither name nor pattern, or with an empty
 // pattern, takes every artifact; a pattern takes the names minimatch
 // matches to it (matchArtifactName), and known is false for a pattern the
-// rule does not read; a ${{ }} and a name of
-// dawidd6/action-download-artifact read as a regular expression may name
-// any artifact.
+// rule does not read; a name of dawidd6/action-download-artifact read as
+// a regular expression may name any artifact. Which artifacts a name or a
+// pattern with a ${{ }} names depends on its value, as for the pattern of a
+// merge (mergeTakes): it may take the upload, and known is false.
 func (s DownloadSite) takesName(upload string) (takes, known bool) {
 	if re, ok := s.input("name_is_regexp"); ok && s.action == downloaderDawidd6 && (re.Status != workflow.Present || re.Value.Parts != nil || strings.EqualFold(strings.TrimSpace(re.Value.AsString()), "true")) {
 		return true, true
@@ -705,11 +709,15 @@ func (s DownloadSite) takesName(upload string) (takes, known bool) {
 	name, nameOK := s.input("name")
 	pattern, patternOK := s.input("pattern")
 	switch {
-	case nameOK && (name.Status != workflow.Present || name.Value.Parts != nil):
+	case nameOK && name.Status == workflow.Present && name.Value.Parts != nil:
+		return true, false
+	case nameOK && name.Status != workflow.Present:
 		return true, true
 	case nameOK:
 		return strings.EqualFold(jsTrim(name.Value.AsString()), upload), true
-	case patternOK && (pattern.Status != workflow.Present || pattern.Value.Parts != nil):
+	case patternOK && pattern.Status == workflow.Present && pattern.Value.Parts != nil:
+		return true, false
+	case patternOK && pattern.Status != workflow.Present:
 		return true, true
 	case patternOK:
 		p := jsTrim(pattern.Value.AsString())
