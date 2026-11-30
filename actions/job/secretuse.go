@@ -673,15 +673,42 @@ func (r secretReader) property(n expr.Node, name string) secretValue {
 }
 
 // alwaysTruthy is whether each of xs is truthy in every run, as a literal
-// true, a number other than 0 or a string not empty is.
+// true, a number other than 0, a string not empty or github.event_name
+// != ” is.
 func alwaysTruthy(xs []expr.Node) bool {
 	for _, c := range xs {
-		if expr.Partial(c, func([]expr.PathElem) (expr.Value, bool) { return expr.Value{}, false }).Truthy() != expr.TruthTrue {
+		if expr.Partial(c, knownNonEmpty).Truthy() != expr.TruthTrue {
 			return false
 		}
 	}
 	return true
 }
+
+// knownNonEmpty gives github.event_name, the name of the event that
+// started the run, which is never empty, as a string not empty.
+func knownNonEmpty(p []expr.PathElem) (expr.Value, bool) {
+	if len(p) == 2 && expr.EqualName(p[0].Name, "github") && expr.EqualName(p[1].Name, "event_name") {
+		return expr.AbstractValue(nonEmpty{}), true
+	}
+	return expr.Value{}, false
+}
+
+// nonEmpty is a string not empty of which nothing else is known.
+type nonEmpty struct{}
+
+func (nonEmpty) Truthy() expr.Truth { return expr.TruthTrue }
+func (nonEmpty) Equal(other expr.Value) expr.Truth {
+	if s, ok := other.Str(); ok && s == "" {
+		return expr.TruthFalse
+	}
+	return expr.TruthUnknown
+}
+func (nonEmpty) Within(string) expr.Truth     { return expr.TruthUnknown }
+func (nonEmpty) Prefix(string) expr.Truth     { return expr.TruthUnknown }
+func (nonEmpty) Suffix(string) expr.Truth     { return expr.TruthUnknown }
+func (nonEmpty) Contains(string) expr.Truth   { return expr.TruthUnknown }
+func (nonEmpty) StartsWith(string) expr.Truth { return expr.TruthUnknown }
+func (nonEmpty) EndsWith(string) expr.Truth   { return expr.TruthUnknown }
 
 // star is what .* of a value v gives: an array, which a string makes
 // Array: a value only through join, toJSON or an index.

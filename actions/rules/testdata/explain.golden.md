@@ -62842,6 +62842,38 @@
                 CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
               run: az login --service-principal -u "$CLIENT_ID" -p "$CLIENT_SECRET" --tenant contoso.onmicrosoft.com
       ```
+    - public.env-property.yml (workflow, true-negative)
+      ```yaml
+      # situation: on push, the env of the job `read` has the whole secret TOKEN
+      #   under TOKEN, and an output of the job `read` is
+      #   (github.event_name != '' && env).TOKEN and the password of the JSON
+      #   secret DB; the later job `print` prints the output.
+      # reason: github.event_name is not empty, so the property TOKEN is the
+      #   secret TOKEN in every run, which the runner masks; the runner drops the
+      #   output, and the job `print` gets an empty value.
+      # attack: one who may read the log of the run opens the log of the job
+      #   `print` to read the password.
+      # attack-run-behavior: the job `read` warns that it skips the output
+      #   credential since the output may contain a secret; the header of the
+      #   step of the job `print` shows the run: script of the step with an
+      #   empty value.
+      on: push
+      permissions: {}
+      jobs:
+        read:
+          runs-on: ubuntu-latest
+          env:
+            TOKEN: ${{ secrets.TOKEN }}
+          outputs:
+            credential: ${{ (github.event_name != '' && env).TOKEN }}-${{ fromJSON(secrets.DB).password }}
+          steps:
+            - run: echo read
+        print:
+          needs: read
+          runs-on: ubuntu-latest
+          steps:
+            - run: echo "${{ needs.read.outputs.credential }}"
+      ```
     - public.masked-alternative.yml (workflow, true-negative)
       ```yaml
       # situation: on push, an output of the job `read` is secrets.TOKEN || ''
@@ -63529,20 +63561,21 @@
         steps:
           - run: echo "${{ needs.read.outputs.credential }}"
     ```
-- env-property: an output of a job whose value has a property NAME of a value that is the whole env, such as (github.event_name != '' && env).TOKEN, where the variable TOKEN of the env holds a whole secret: the value is the whole secret, and the runner drops the output; the rule reads a property of a value that is not written as env.NAME as any one variable of the env, and so reads the output as an output that the runner may keep
+- env-property: an output of a job whose value has a property NAME of a value that is the whole env, such as (github.repository != '' && env).TOKEN, where the variable TOKEN of the env holds a whole secret and the condition before env is true in every run: the value is the whole secret, and the runner drops the output; the rule reads (A && env).NAME as the variable NAME of the env in every run only when A is a literal that is truthy or github.event_name != '', and otherwise as the variable or null, and so reads the output as an output that the runner may keep
   - finding kinds: unmasked-secret-exposure.public, unmasked-secret-exposure.private
   - disposition: todo (needs: same-file)
   - example: env-property.yml (workflow, false-positive)
     ```yaml
     # situation: on push, the env of the job `read` has the whole secret TOKEN
     #   under TOKEN, and an output of the job `read` is
-    #   (github.event_name != '' && env).TOKEN and the password of the JSON
+    #   (github.repository != '' && env).TOKEN and the password of the JSON
     #   secret DB; the later job `print` prints the output.
-    # reason: github.event_name is not empty, so the property TOKEN is the
+    # reason: github.repository is not empty, so the property TOKEN is the
     #   secret TOKEN in every run, which the runner masks; the runner drops the
     #   output, and the job `print` gets an empty value.
     # cause: the rule reads a property of a value that is not written as
-    #   env.TOKEN as any one variable of the env, and so reads the output as an
+    #   env.TOKEN, after a condition it cannot decide to be true in every run,
+    #   as a value that may be null, and so reads the output as an
     #   output that the runner may keep.
     # attack: one who may read the log of the run opens the log of the job
     #   `print` to read the password.
@@ -63558,7 +63591,7 @@
         env:
           TOKEN: ${{ secrets.TOKEN }}
         outputs:
-          credential: ${{ (github.event_name != '' && env).TOKEN }}-${{ fromJSON(secrets.DB).password }}
+          credential: ${{ (github.repository != '' && env).TOKEN }}-${{ fromJSON(secrets.DB).password }}
         steps:
           - run: echo read
       print:

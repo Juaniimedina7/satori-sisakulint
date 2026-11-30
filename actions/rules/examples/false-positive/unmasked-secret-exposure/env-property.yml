@@ -1,12 +1,13 @@
 # situation: on push, the env of the job `read` has the whole secret TOKEN
 #   under TOKEN, and an output of the job `read` is
-#   (github.event_name != '' && env).TOKEN and the password of the JSON
+#   (github.repository != '' && env).TOKEN and the password of the JSON
 #   secret DB; the later job `print` prints the output.
-# reason: github.event_name is not empty, so the property TOKEN is the
+# reason: github.repository is not empty, so the property TOKEN is the
 #   secret TOKEN in every run, which the runner masks; the runner drops the
 #   output, and the job `print` gets an empty value.
 # cause: the rule reads a property of a value that is not written as
-#   env.TOKEN as any one variable of the env, and so reads the output as an
+#   env.TOKEN, after a condition it cannot decide to be true in every run,
+#   as a value that may be null, and so reads the output as an
 #   output that the runner may keep.
 # attack: one who may read the log of the run opens the log of the job
 #   `print` to read the password.
@@ -22,7 +23,7 @@ jobs:
     env:
       TOKEN: ${{ secrets.TOKEN }}
     outputs:
-      credential: ${{ (github.event_name != '' && env).TOKEN }}-${{ fromJSON(secrets.DB).password }}
+      credential: ${{ (github.repository != '' && env).TOKEN }}-${{ fromJSON(secrets.DB).password }}
     steps:
       - run: echo read
   print:
