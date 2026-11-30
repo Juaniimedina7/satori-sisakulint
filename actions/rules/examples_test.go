@@ -136,6 +136,8 @@ var exampleRepoFacts = map[string]map[facts.Kind]string{
 	"true-positive/secret-exfiltration/untrusted-destination.fork-pr-secrets": {facts.KindRepoForkPRSecrets: "true"},
 	"true-positive/secret-exfiltration/untrusted-destination.fork-review":     {facts.KindRepoForkPRSecrets: "true"},
 	"true-negative/secret-exfiltration/untrusted-destination.fork-only":       {facts.KindRepoForkPRSecrets: "false"},
+	"true-positive/allowed-actions/unstarted-run.same-owner":                  {facts.KindInputRepository: `"example-org/app"`},
+	"true-negative/allowed-actions/unstarted-run.same-owner":                  {facts.KindInputRepository: `"example-org/app"`},
 }
 
 // exampleAllowedActions are the settings of allowed actions of GitHub
@@ -158,7 +160,6 @@ var exampleAllowedActions = map[string]string{
 	"undetected/allowed-actions/self-outside":                         `{"allowed_actions":"selected","github_owned_allowed":false,"verified_allowed":false,"patterns_allowed":["*","!example-org/partly-listed/hidden@*"],"sha_pinning_required":false}`,
 	"undetected/allowed-actions/metadata-image":                       allowedActionsPatterns,
 	"undetected/allowed-actions/remote-callee":                        `{"allowed_actions":"selected","github_owned_allowed":false,"verified_allowed":false,"patterns_allowed":["*"],"sha_pinning_required":false}`,
-	"false-positive/allowed-actions/owner-unknown":                    allowedActionsNone,
 	"false-positive/allowed-actions/same-enterprise":                  allowedActionsNone,
 	"false-positive/allowed-actions/lockfile-sha":                     `{"allowed_actions":"selected","github_owned_allowed":false,"verified_allowed":false,"patterns_allowed":["actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830"],"sha_pinning_required":false}`,
 	"false-positive/allowed-actions/other-repository-caller":          allowedActionsPatterns,
@@ -167,6 +168,8 @@ var exampleAllowedActions = map[string]string{
 	"undetected/allowed-actions/composite-image":                      allowedActionsPatterns,
 	"undetected/allowed-actions/remote-called-pinning":                allowedActionsPinning,
 	"true-positive/allowed-actions/unstarted-run.remote-callee":       allowedActionsPatterns,
+	"true-positive/allowed-actions/unstarted-run.same-owner":          allowedActionsNone,
+	"true-negative/allowed-actions/unstarted-run.same-owner":          allowedActionsNone,
 }
 
 // The settings of allowed actions that several examples answer: patterns
@@ -900,6 +903,11 @@ func generatedFacts(t *testing.T, e lint.Example, flip []facts.Kind, actionList 
 		if len(flip) != 0 {
 			add(runQualityWith(t, q, in, flipped{flip, vars, allowed}))
 		}
+	}
+	// the rules ask input.repository whatever the example is; a report
+	// lists it only when found (exampleRepoFacts)
+	if v, ok := repo[facts.KindInputRepository]; ok {
+		asked[`{"kind":"input.repository"}`] = facts.Entry{Query: facts.InputRepository{}, RawAnswer: facts.RawAnswer{State: facts.StateFound, Value: []byte(v)}}
 	}
 	var es []facts.Entry
 	for _, k := range slices.Sorted(maps.Keys(asked)) {

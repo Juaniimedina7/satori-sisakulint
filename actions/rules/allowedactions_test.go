@@ -50,7 +50,9 @@ func allowedActionsRun(t *testing.T, files map[string]string, repo string, r fac
 	}
 	var out []string
 	for _, f := range rep.QualityFindings {
-		if f.Certainty != lint.CertaintyConfirmed {
+		// without a repository, a uses of an owner may be conditional
+		// (TestAllowedActionsNoRepo)
+		if f.Certainty != lint.CertaintyConfirmed && repo != "" {
 			t.Errorf("%s: %v", f.Detected(), f.Certainty)
 		}
 		var a struct {
@@ -162,14 +164,22 @@ jobs:
 	}
 }
 
-// TestAllowedActionsNoRepo: without --repo, no uses is of the owner of the
-// repository, so a uses that only the owner would allow is reported
-// (owner-unknown); an action of GitHub that the setting allows is not.
+// TestAllowedActionsNoRepo: without an answer of input.repository, a uses
+// that only the owner of the repository would allow is reported as
+// conditional; a uses that the setting blocks whatever the owner is
+// confirmed; an action of GitHub that the setting allows is not reported.
 func TestAllowedActionsNoRepo(t *testing.T) {
 	src := "on: push\njobs:\n  a:\n    runs-on: x\n    steps:\n      - uses: x/y@v1\n      - uses: actions/cache@" + aaSHA + "\n      - uses: bad/act@v1\n"
-	got, _ := allowedActionsRun(t, wfFile(src), "", settingFacts(t, "", `{"allowed_actions":"selected","github_owned_allowed":true,"verified_allowed":false,"patterns_allowed":["!bad/*"],"sha_pinning_required":false}`))
+	got, rep := allowedActionsRun(t, wfFile(src), "", settingFacts(t, "", `{"allowed_actions":"selected","github_owned_allowed":true,"verified_allowed":false,"patterns_allowed":["!bad/*"],"sha_pinning_required":false}`))
 	if want := []string{".github/workflows/w.yml allowed-actions.unstarted-run bad/act@v1", ".github/workflows/w.yml allowed-actions.unstarted-run x/y@v1"}; !slices.Equal(got, want) {
 		t.Errorf("got %q, want %q", got, want)
+	}
+	certainty := map[string]lint.Certainty{}
+	for _, f := range rep.QualityFindings {
+		certainty[f.Args.(AllowedActionsUnstartedRun).Uses] = f.Certainty
+	}
+	if certainty["x/y@v1"] != lint.CertaintyConditional || certainty["bad/act@v1"] != lint.CertaintyConfirmed {
+		t.Errorf("certainty %v", certainty)
 	}
 }
 

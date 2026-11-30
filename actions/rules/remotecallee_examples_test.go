@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gh-intel/sisakulint/actions/facts"
 	"github.com/gh-intel/sisakulint/actions/lint"
 )
 
@@ -37,6 +38,12 @@ func remoteSource(m lint.Meta) (k lint.FindingKind, e lint.Example, called, head
 			// finding in the run that adds no attacker, which checks the
 			// examples made of the source
 			if e.InputKind != lint.InputKindWorkflow || len(e.Others) != 0 || labeledAdvisory(e) || len(e.Notes.AddedAttackers) != 0 || strings.HasSuffix(e.Name.String(), "."+remoteCalleeLabel+".yml") || strings.HasSuffix(e.Name.String(), ".status-commit.yml") {
+				continue
+			}
+			// a true positive whose facts answer input.repository
+			// (exampleRepoFacts) shows the owner of the repository, which
+			// the facts of a remote callee do not name
+			if _, ok := exampleRepoFacts["true-positive/"+m.ID.String()+"/"+strings.TrimSuffix(e.Name.String(), ".yml")][facts.KindInputRepository]; ok {
 				continue
 			}
 			if called, head, ok := splitExample(e.Text); ok {

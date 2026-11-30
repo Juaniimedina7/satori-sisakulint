@@ -2,6 +2,7 @@ package rules
 
 import (
 	"context"
+	"strings"
 
 	"github.com/gh-intel/sisakulint/actions/analysis"
 	"github.com/gh-intel/sisakulint/actions/facts"
@@ -21,6 +22,9 @@ import (
 // In a job that GitHub skips in every run (AlwaysSkipped), it reports
 // only the uses that stop the run, which GitHub checks before the run
 // starts: such a job has no step "Set up job" to fail.
+// The owner of the repository is that of the answer of input.repository
+// (c.Repo); without the answer, a uses that the setting allows only as one
+// of the owner of the repository is reported as conditional.
 var AllowedActions lint.QualityRule = withQualityExamples(lint.WithQualityView[ir.AllowedActionsReader](allowedActions{}, ir.AllowedActionsView))
 
 // AllowedActionsID is the ID of allowed-actions.
@@ -53,8 +57,30 @@ func (allowedActions) Check(ctx context.Context, c *lint.RuleContext, v ir.Allow
 		_, err := facts.ParseSHA(ref)
 		return setting.PinningRequired() && err != nil
 	}
-	report := func(d lint.FindingDraft) {
+	// without an answer of input.repository, a uses that the setting
+	// allows only as one of the owner of the repository is reported as
+	// conditional: it holds unless the repository is of the owner of the
+	// uses
+	ownerCond := lint.All(cond, lint.FactAbsent(facts.InputRepository{}))
+	sameOwnerOnly := func(uses ...string) bool {
+		if !c.Repo().IsZero() {
+			return false
+		}
+		for _, u := range uses {
+			owner, _, _ := strings.Cut(u, "/")
+			r, err := facts.ParseRepo(owner + "/r")
+			if err == nil && setting.Allows(c.Repo(), u) == facts.AllowedActionsNotAllowed && setting.Allows(r, u) != facts.AllowedActionsNotAllowed {
+				continue
+			}
+			return false
+		}
+		return true
+	}
+	report := func(d lint.FindingDraft, uses ...string) {
 		d.Condition = &cond
+		if len(uses) != 0 && sameOwnerOnly(uses...) {
+			d.Condition = &ownerCond
+		}
 		c.Report(d)
 	}
 	// a uses of a step of an action.yml fails the job that runs the
@@ -68,7 +94,7 @@ func (allowedActions) Check(ctx context.Context, c *lint.RuleContext, v ir.Allow
 	}
 	for _, u := range v.Uses() {
 		if notAllowed(u.RunUses()...) {
-			report(lint.FindingDraft{Location: c.At(u.RefAt()), Args: notAllowedArgs(u.UsesText())})
+			report(lint.FindingDraft{Location: c.At(u.RefAt()), Args: notAllowedArgs(u.UsesText())}, u.RunUses()...)
 		}
 		// a step of a reusable workflow of another repository that a job
 		// calls is not checked for its pin (remote-called-pinning)
@@ -104,7 +130,7 @@ func (allowedActions) Check(ctx context.Context, c *lint.RuleContext, v ir.Allow
 			}
 			ev := []lint.Related{{Location: c.At(s.At), Note: "the step of the composite action " + s.Chain[len(s.Chain)-1].Uses + " whose uses the finding names"}}
 			if notAllowed(s.RunUses...) {
-				report(lint.FindingDraft{Location: c.At(call.At()), Anchor: placeAnchor(c, s.Chain, s.At), Args: AllowedActionsFailedJob{Uses: s.UsesText}, Evidence: ev})
+				report(lint.FindingDraft{Location: c.At(call.At()), Anchor: placeAnchor(c, s.Chain, s.At), Args: AllowedActionsFailedJob{Uses: s.UsesText}, Evidence: ev}, s.RunUses...)
 			}
 			if s.Repo != "" && unpinned(s.Ref) {
 				report(lint.FindingDraft{Location: c.At(call.At()), Anchor: placeAnchor(c, s.Chain, s.At) + " " + pinningAnchor, Args: AllowedActionsUnpinnedAction{Uses: s.UsesText}, Evidence: ev})
@@ -127,7 +153,6 @@ var (
 	// shares (list-unknown, remote-composite, outside-actions-directory,
 	// self-outside, metadata-image)
 	verifiedCreator       = lint.MustUndetectedFormID("verified-creator")
-	ownerUnknown          = lint.MustFalsePositiveFormID("owner-unknown")
 	lockfileTag           = lint.MustUndetectedFormID("lockfile-tag")
 	sameEnterprise        = lint.MustFalsePositiveFormID("same-enterprise")
 	lockfileSHA           = lint.MustFalsePositiveFormID("lockfile-sha")
@@ -152,8 +177,8 @@ var allowedActionsMeta = lint.QualityMeta{
 		// unstarted-run first: the examples of remote-callee are made of
 		// the first true positive (remoteSource), and a step of a reusable
 		// workflow of another repository is not checked for its pin
-		{FindingText: textAllowedActionsUnstartedRun, FactKinds: []facts.Kind{facts.KindRepoAllowedActions}},
-		{FindingText: textAllowedActionsFailedJob, FactKinds: []facts.Kind{facts.KindRepoAllowedActions}},
+		{FindingText: textAllowedActionsUnstartedRun, FactKinds: []facts.Kind{facts.KindRepoAllowedActions, facts.KindInputRepository}},
+		{FindingText: textAllowedActionsFailedJob, FactKinds: []facts.Kind{facts.KindRepoAllowedActions, facts.KindInputRepository}},
 		{FindingText: textAllowedActionsUnpinnedAction, FactKinds: []facts.Kind{facts.KindRepoAllowedActions}},
 	},
 	UndetectedForms: withRemoteCallee([]lint.UndetectedForm{
@@ -168,7 +193,6 @@ var allowedActionsMeta = lint.QualityMeta{
 		{ID: metadataImage, Text: "the runs.image (docker://) of the action metadata file of a Docker container action: the authors of the rule did not try whether the setting of allowed actions of GitHub checks the image that a Docker container action runs, so the rule does not compare the runs.image with the setting", Disposition: lint.Todo(lint.NeedFact)},
 	}),
 	FalsePositiveForms: []lint.FalsePositiveForm{
-		{ID: ownerUnknown, Text: "a run without --repo, and a uses of an action or a reusable workflow of another repository of the same owner: the setting allows each action and each reusable workflow of the same owner, and without the name of the repository the rule does not know the owner, so the rule reports the uses; pass --repo to the linter", FindingKinds: []lint.FindingKindID{kindAllowedActionsUnstartedRun, kindAllowedActionsFailedJob}, Disposition: lint.Todo(lint.NeedFact)},
 		{ID: sameEnterprise, Text: "a repository of an organization of an enterprise of GitHub Enterprise Cloud, and a uses of a repository of another organization of the same enterprise: the setting allows each action of the enterprise, and the rule, which knows only the owner of the repository, reports the uses", FindingKinds: []lint.FindingKindID{kindAllowedActionsUnstartedRun, kindAllowedActionsFailedJob}, Disposition: lint.Todo(lint.NeedFact)},
 		{ID: lockfileSHA, Text: "a workflow that a dependency lockfile of the repository covers, and a uses by a tag, where a pattern of the setting names the commit SHA to which the lockfile locks the tag: GitHub compares a locked uses by the commit SHA of the lockfile, so the pattern allows the uses, and the rule, which does not read the lockfile, reports the uses", FindingKinds: []lint.FindingKindID{kindAllowedActionsUnstartedRun, kindAllowedActionsFailedJob}, Disposition: lint.Todo(lint.NeedRepoFile)},
 		{ID: lockfilePinned, Text: "a workflow that a dependency lockfile of the repository covers, and a uses of an action by a tag or a branch that the lockfile locks, where the setting requires a full commit SHA: a locked uses satisfies the requirement of a full commit SHA, so GitHub runs the job, and the rule, which does not read the lockfile, reports the uses", FindingKinds: []lint.FindingKindID{kindAllowedActionsUnpinnedAction}, Disposition: lint.Todo(lint.NeedRepoFile)},

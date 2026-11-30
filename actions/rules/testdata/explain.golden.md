@@ -13015,7 +13015,7 @@
     - {uses}: The uses, as written.
   - consequence: GitHub does not start the run of the workflow: no job of the run runs, even the jobs that do not use the action, the reusable workflow or the image, and only the page of the run shows the error. GitHub checks the uses before the run starts, so a step whose if is false does not avoid the error
   - remedy: ask an administrator of the repository, or of the organization that owns the repository, to allow the uses in the setting of allowed actions, or replace the uses with a uses that the setting allows
-  - fact kinds: repo.allowed-actions
+  - fact kinds: repo.allowed-actions, input.repository
   - true positives:
     - unstarted-run.remote-callee.yml (workflow, true-positive)
       ```yaml
@@ -13042,6 +13042,24 @@
         c:
           uses: example-org/allowed-actions-remote/.github/workflows/w.yml@v1
           secrets: inherit
+      ```
+    - unstarted-run.same-owner.yml (workflow, true-positive)
+      ```yaml
+      # situation: the facts file answers input.repository example-org/app, and the
+      #   workflow uses example-org-fork/shared-actions/setup, of an owner whose
+      #   name only begins with the name of the owner of the repository; the
+      #   setting of allowed actions of GitHub has no pattern.
+      # reason: the setting allows only the actions of the owner of the
+      #   repository, and example-org-fork is another owner, so GitHub does not
+      #   start the run.
+      on: push
+      permissions: {}
+      jobs:
+        build:
+          runs-on: ubuntu-latest
+          timeout-minutes: 10
+          steps:
+            - uses: example-org-fork/shared-actions/setup@ed408507eac070d1f99cc633dbcf757c94c7933a
       ```
     - unstarted-run.yml (workflow, true-positive)
       ```yaml
@@ -13071,6 +13089,22 @@
                 key: cache-${{ github.sha }}
       ```
   - true negatives:
+    - unstarted-run.same-owner.yml (workflow, true-negative)
+      ```yaml
+      # situation: the facts file answers input.repository example-org/app, and the
+      #   workflow uses example-org/shared-actions/setup, an action of the same
+      #   owner; the setting of allowed actions of GitHub has no pattern.
+      # reason: the setting allows each action of the owner of the repository, so
+      #   GitHub starts the run.
+      on: push
+      permissions: {}
+      jobs:
+        build:
+          runs-on: ubuntu-latest
+          timeout-minutes: 10
+          steps:
+            - uses: example-org/shared-actions/setup@ed408507eac070d1f99cc633dbcf757c94c7933a
+      ```
     - unstarted-run.yml (workflow, true-negative)
       ```yaml
       # situation: the setting of allowed actions of GitHub allows gradle/* and
@@ -13093,7 +13127,7 @@
     - {uses}: The uses, as written.
   - consequence: GitHub fails the job that runs the composite action in the step "Set up job", before any step of the job runs, and the job shows the error in its log; the jobs whose needs does not name the failed job still run
   - remedy: ask an administrator of the repository, or of the organization that owns the repository, to allow the uses in the setting of allowed actions, or replace the uses with a uses that the setting allows
-  - fact kinds: repo.allowed-actions
+  - fact kinds: repo.allowed-actions, input.repository
   - true positives:
     - failed-job.action.yml (action-metadata, true-positive)
       ```yaml
@@ -13470,27 +13504,6 @@
 
 ### false positive forms
 
-- owner-unknown: a run without --repo, and a uses of an action or a reusable workflow of another repository of the same owner: the setting allows each action and each reusable workflow of the same owner, and without the name of the repository the rule does not know the owner, so the rule reports the uses; pass --repo to the linter
-  - finding kinds: allowed-actions.unstarted-run, allowed-actions.failed-job
-  - disposition: todo (needs: fact)
-  - example: owner-unknown.yml (workflow, false-positive)
-    ```yaml
-    # situation: the workflow of the repository example-org/app uses
-    #   example-org/shared-actions/setup, an action of the same owner; the
-    #   setting of allowed actions of GitHub has no pattern, and the run has no
-    #   --repo.
-    # reason: the setting allows each action of the owner of the repository, so
-    #   GitHub starts the run.
-    # cause: without --repo the rule does not know the owner of the repository.
-    on: push
-    permissions: {}
-    jobs:
-      build:
-        runs-on: ubuntu-latest
-        timeout-minutes: 10
-        steps:
-          - uses: example-org/shared-actions/setup@ed408507eac070d1f99cc633dbcf757c94c7933a
-    ```
 - same-enterprise: a repository of an organization of an enterprise of GitHub Enterprise Cloud, and a uses of a repository of another organization of the same enterprise: the setting allows each action of the enterprise, and the rule, which knows only the owner of the repository, reports the uses
   - finding kinds: allowed-actions.unstarted-run, allowed-actions.failed-job
   - disposition: todo (needs: fact)

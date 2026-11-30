@@ -1,0 +1,13 @@
+# situation: the facts file answers input.repository example-org/app, and the
+#   workflow uses example-org/shared-actions/setup, an action of the same
+#   owner; the setting of allowed actions of GitHub has no pattern.
+# reason: the setting allows each action of the owner of the repository, so
+#   GitHub starts the run.
+on: push
+permissions: {}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: example-org/shared-actions/setup@ed408507eac070d1f99cc633dbcf757c94c7933a
