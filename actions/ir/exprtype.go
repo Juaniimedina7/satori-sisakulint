@@ -110,7 +110,7 @@ func workflowContextTypes(w *workflow.Workflow, j *workflow.Job, before []workfl
 	c.hasMatrix = j.Matrix.Status == workflow.Present || j.Matrix.Status == workflow.Dynamic
 	c.matrix = map[string]expr.Type{}
 	for _, v := range j.MatrixVariables {
-		if t, ok := matrixType(v); ok {
+		if t, ok := matrixType(w, *j, v); ok {
 			c.matrix[expr.FoldName(v.Name)] = t
 		}
 	}
@@ -150,14 +150,22 @@ func inputType(in workflow.Input) (expr.Type, bool) {
 	return expr.AnyType(), false
 }
 
-// matrixType is the union of the types written for v; false when one is a
-// ${{ }}, or the matrix may give v other values.
-func matrixType(v workflow.MatrixVariable) (expr.Type, bool) {
-	if len(v.Types) == 0 {
+// matrixType is the union of the types of the values of v, a variable of
+// the matrix of j, a job of w: those MatrixValues reads, else those written
+// for v; false when one is a ${{ }}, or the matrix may give v other values.
+func matrixType(w *workflow.Workflow, j workflow.Job, v workflow.MatrixVariable) (expr.Type, bool) {
+	types := v.Types
+	if vals, ok := workflow.MatrixValues(w, j, &expr.Property{X: &expr.Context{Name: "matrix"}, Name: v.Name}); ok {
+		types = make([]expr.ValueType, len(vals))
+		for i, val := range vals {
+			types[i] = val.Type()
+		}
+	}
+	if len(types) == 0 {
 		return expr.AnyType(), false
 	}
 	var t expr.Type
-	for i, vt := range v.Types {
+	for i, vt := range types {
 		if vt == expr.ValueTypeUnset {
 			return expr.AnyType(), false
 		}

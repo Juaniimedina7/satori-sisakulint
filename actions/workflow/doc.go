@@ -43,6 +43,8 @@
 //	job.go        Job: runner jobs and calls of reusable workflows, strategy.matrix and the types of
 //	              its values, secrets, the labels of runs-on, defaults.run and Concurrency (of the
 //	              workflow too)
+//	literal.go    MatrixValues: the values an expression that reads only matrix.<key> and its
+//	              properties gives for each combination of the values written
 //	container.go  Container: a job's container or one of its services
 //	image.go      ImageReference, ImageReferenceOf, DockerImageOf: an image as written
 //	runner_label.go RunnerLabelName, SelfHostedLabel, LinuxLabel, WindowsLabel, MacOSLabel,

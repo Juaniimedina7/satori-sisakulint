@@ -719,3 +719,32 @@ jobs:
 		"run steps.log.outputs.x Inconclusive step-output-remote-action",
 		"run steps.info.outputs.x Inconclusive step-output-remote-action")
 }
+
+// TestRefMatrixLiteral: a matrix key whose values are all written out of
+// letters, digits and -_.,:/@+= is no gap, even when another key of the
+// matrix is a ${{ }}; a key with a ${{ }} or another character stays one.
+func TestRefMatrixLiteral(t *testing.T) {
+	src := `on: issues
+jobs:
+  j:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        configuration: [Debug, Release]
+        python-impl: [cpython, pypy3.10, 'a/b@c+d=e,f:g']
+        other: ${{ fromJSON(vars.X) }}
+        semi: ['a;b']
+        title: ['${{ github.event.issue.title }}']
+    steps:
+      - run: echo ${{ matrix.configuration }} ${{ matrix.python-impl }} ${{ matrix.semi }} ${{ matrix.title }} ${{ matrix.nope }}
+`
+	w, _ := workflow.Parse(cst.ParseMode([]byte(src), cst.ModeGitHub))
+	a := Analyze(w, nil)
+	var got []bool
+	for _, r := range a.Sinks[0].Refs {
+		got = append(got, r.Verdict == analysis.Inconclusive)
+	}
+	if !slices.Equal(got, []bool{false, false, true, true, true}) {
+		t.Errorf("matrix gaps: %v", got)
+	}
+}

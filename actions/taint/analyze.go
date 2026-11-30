@@ -520,6 +520,9 @@ func (c scope) classify(path []expr.PathElem, env int, form writtenForm) ExprRef
 		}
 	case "matrix":
 		if c.job != nil {
+			if c.wf != nil && matrixLiteral(c.wf, *c.job, path) {
+				return ExprRef{} // only values written out, none of which can be code
+			}
 			switch m := c.job.Matrix; {
 			case m.Status == workflow.Dynamic, m.Status == workflow.Present && hasExpr(m.Value):
 				return gap(analysis.InconclusiveRefMatrix)
@@ -527,6 +530,46 @@ func (c scope) classify(path []expr.PathElem, env int, form writtenForm) ExprRef
 		}
 	}
 	return ExprRef{}
+}
+
+// matrixLiteral is whether path, a reference below matrix in j, a job of
+// w, gives only strings written out in the matrix (workflow.MatrixValues),
+// each of letters, digits and -_.,:/@+= alone: no shell, script or
+// expression reads such a string as more than one word of data.
+func matrixLiteral(w *workflow.Workflow, j workflow.Job, path []expr.PathElem) bool {
+	if len(path) < 2 {
+		return false
+	}
+	var tree expr.Node = &expr.Context{Name: path[0].Name}
+	for _, p := range path[1:] {
+		if p.Name == "" {
+			return false // a star or an index not known
+		}
+		tree = &expr.Property{X: tree, Name: p.Name}
+	}
+	vals, ok := workflow.MatrixValues(w, j, tree)
+	if !ok {
+		return false
+	}
+	for _, v := range vals {
+		s, ok := v.Str()
+		if !ok || !matrixSafe(s) {
+			return false
+		}
+	}
+	return true
+}
+
+// matrixSafe is whether s has only ASCII letters, digits and -_.,:/@+=.
+func matrixSafe(s string) bool {
+	for _, r := range s {
+		switch {
+		case 'a' <= r && r <= 'z', 'A' <= r && r <= 'Z', '0' <= r && r <= '9', strings.ContainsRune("-_.,:/@+=", r):
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 // jobNarrowingsOf are the narrowings of the ifs that a run of the job j

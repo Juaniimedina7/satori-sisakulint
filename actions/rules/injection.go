@@ -285,7 +285,7 @@ var valueGaps = []lint.InconclusiveKind{
 	{ID: inconclusiveKind(analysis.InconclusiveRefJobRemoteCall), Text: "the output of a job that calls a reusable workflow of another repository", Disposition: lint.Todo(lint.NeedFact)},
 	{ID: inputDispatch, Text: "an input of workflow_dispatch (inputs, github.event.inputs): " + dispatcherChooses, Disposition: lint.Limitation(lint.DeciderDispatcher)},
 	{ID: inconclusiveKind(analysis.InconclusiveRefInputCall), Text: "an input of a reusable workflow or a composite action (inputs), which the caller gives", Disposition: lint.Todo(lint.NeedRepoFile, lint.NeedFact)},
-	{ID: inconclusiveKind(analysis.InconclusiveRefMatrix), Text: "a value of a matrix that is not written out in the workflow", Disposition: lint.Todo(lint.NeedSameFile)},
+	{ID: inconclusiveKind(analysis.InconclusiveRefMatrix), Text: "a value of a matrix that is not written out in the workflow, in a matrix where a ${{ }} gives values (a matrix value written out of letters, digits and -_.,:/@+= alone is no code)", Disposition: lint.Todo(lint.NeedSameFile)},
 	{ID: inconclusiveKind(analysis.InconclusiveRefEnvUnset), Text: "an env the workflow does not set, which a step before may set at run time ($GITHUB_ENV)", Disposition: lint.Todo(lint.NeedSameFile, lint.NeedFact)},
 	{ID: inconclusiveKind(analysis.InconclusiveRefEnvDynamic), Text: "a variable of the env of the workflow, a job or a step, where the whole env of the workflow, the job or the step is one ${{ }}", Disposition: lint.Todo(lint.NeedSameFile)},
 	{ID: inconclusiveKind(analysis.InconclusiveRefEnvWhole), Text: "the whole env (toJSON(env)), or an env whose name is not known, which has what steps set at run time", Disposition: lint.Todo(lint.NeedSameFile, lint.NeedFact)},

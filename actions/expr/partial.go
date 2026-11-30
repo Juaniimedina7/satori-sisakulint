@@ -92,6 +92,23 @@ func Array(elems ...Value) Value { return Value{k: vArray, elems: elems} }
 // Elems are the items of a known array value.
 func (v Value) Elems() ([]Value, bool) { return v.elems, v.k == vArray }
 
+// Type is the type of a known value; ValueTypeUnset when it is not known.
+func (v Value) Type() ValueType {
+	switch v.k {
+	case vNull:
+		return ValueNull
+	case vBool:
+		return ValueBoolean
+	case vNumber:
+		return ValueNumber
+	case vString:
+		return ValueString
+	case vArray:
+		return ValueArray
+	}
+	return ValueTypeUnset
+}
+
 // Known is whether the value is known.
 func (v Value) Known() bool { return v.k != vUnknown && v.k != vAbstract }
 

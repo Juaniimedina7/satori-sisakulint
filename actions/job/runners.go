@@ -102,10 +102,6 @@ func others(ls []workflow.RunnerLabelName, l workflow.RunnerLabelName) []workflo
 	return out
 }
 
-// maxCombinations bounds the combinations of matrix values LiteralValues
-// tries: past it, the value stays inconclusive.
-const maxCombinations = 256
-
 // evaluatedLabels are the labels of s, a whole ${{ }} of runs-on of j, a
 // job of w, for each of the values LiteralValues gives: a string or an
 // array of strings each time. The labels are Matrix, at s; a set of labels another value gives too

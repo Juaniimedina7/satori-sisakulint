@@ -15727,7 +15727,7 @@
         steps:
           - run: tar -xf archive.tar notes.txt "${{ inputs.x }}"
     ```
-- matrix: a value of a matrix that is not written out in the workflow
+- matrix: a value of a matrix that is not written out in the workflow, in a matrix where a \${{ }} gives values (a matrix value written out of letters, digits and -\_.,:/@+= alone is no code)
   - disposition: todo (needs: same-file)
   - example: matrix.yml (workflow, inconclusive)
     ```yaml
@@ -25017,7 +25017,7 @@
               path: build
               key: build-${{ inputs.x }}
     ```
-- matrix: a value of a matrix that is not written out in the workflow
+- matrix: a value of a matrix that is not written out in the workflow, in a matrix where a \${{ }} gives values (a matrix value written out of letters, digits and -\_.,:/@+= alone is no code)
   - disposition: todo (needs: same-file)
   - example: matrix.yml (workflow, inconclusive)
     ```yaml
@@ -31408,7 +31408,7 @@
             fi
             shopt -u nocasematch
     ```
-- matrix: a value of a matrix that is not written out in the workflow
+- matrix: a value of a matrix that is not written out in the workflow, in a matrix where a \${{ }} gives values (a matrix value written out of letters, digits and -\_.,:/@+= alone is no code)
   - disposition: todo (needs: same-file)
   - example: matrix.yml (workflow, inconclusive)
     ```yaml
@@ -39614,7 +39614,7 @@
         steps:
           - run: echo "v=${{ inputs.x }}" >> "$GITHUB_PATH"
     ```
-- matrix: a value of a matrix that is not written out in the workflow
+- matrix: a value of a matrix that is not written out in the workflow, in a matrix where a \${{ }} gives values (a matrix value written out of letters, digits and -\_.,:/@+= alone is no code)
   - disposition: todo (needs: same-file)
   - example: matrix.yml (workflow, inconclusive)
     ```yaml
@@ -43008,7 +43008,7 @@
         steps:
           - run: echo "v=${{ inputs.x }}" >> "$GITHUB_ENV"
     ```
-- matrix: a value of a matrix that is not written out in the workflow
+- matrix: a value of a matrix that is not written out in the workflow, in a matrix where a \${{ }} gives values (a matrix value written out of letters, digits and -\_.,:/@+= alone is no code)
   - disposition: todo (needs: same-file)
   - example: matrix.yml (workflow, inconclusive)
     ```yaml
@@ -48506,7 +48506,7 @@
         steps:
           - run: echo "v=${{ inputs.x }}" >> "$GITHUB_OUTPUT"
     ```
-- matrix: a value of a matrix that is not written out in the workflow
+- matrix: a value of a matrix that is not written out in the workflow, in a matrix where a \${{ }} gives values (a matrix value written out of letters, digits and -\_.,:/@+= alone is no code)
   - disposition: todo (needs: same-file)
   - example: matrix.yml (workflow, inconclusive)
     ```yaml
@@ -52175,7 +52175,7 @@
           - run: |
               curl -fsS -H "Authorization: Bearer $DEPLOY_TOKEN" "https://${{ inputs.host }}/status"
     ```
-- matrix: a value of a matrix that is not written out in the workflow
+- matrix: a value of a matrix that is not written out in the workflow, in a matrix where a \${{ }} gives values (a matrix value written out of letters, digits and -\_.,:/@+= alone is no code)
   - disposition: todo (needs: same-file)
   - example: matrix.yml (workflow, inconclusive)
     ```yaml
@@ -61606,7 +61606,7 @@
             run: echo "${{ inputs.x }}"
           - run: ./release.sh "${{ steps.p.outputs.tag }}"
     ```
-- matrix: a value of a matrix that is not written out in the workflow
+- matrix: a value of a matrix that is not written out in the workflow, in a matrix where a \${{ }} gives values (a matrix value written out of letters, digits and -\_.,:/@+= alone is no code)
   - disposition: todo (needs: same-file)
   - example: matrix.yml (workflow, inconclusive)
     ```yaml
@@ -66584,7 +66584,7 @@
           - run: echo "${{ inputs.x }}"
           - run: echo next
     ```
-- matrix: a value of a matrix that is not written out in the workflow
+- matrix: a value of a matrix that is not written out in the workflow, in a matrix where a \${{ }} gives values (a matrix value written out of letters, digits and -\_.,:/@+= alone is no code)
   - disposition: todo (needs: same-file)
   - example: matrix.yml (workflow, inconclusive)
     ```yaml
