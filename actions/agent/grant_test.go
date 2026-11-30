@@ -63,7 +63,12 @@ func TestGrants(t *testing.T) {
 		{"mv and git: mv writes .git", claudeArgs(`--allowedTools "Bash(mv *),Bash(git commit:*)"`), []string{"edits-workspace Bash(mv *)", "runs-any-code Bash(git commit:*) + Bash(mv *)"}, nil},
 		{"an interpreter with *", claudeArgs(`--allowedTools "Bash(python:*)"`), []string{"runs-any-code Bash(python:*)"}, nil},
 		{"git with *", claudeArgs(`--allowedTools "Bash(git:*)"`), []string{"runs-any-code Bash(git:*)"}, nil},
-		{"find, which claude does not run past a prefix", claudeArgs(`--allowedTools "Bash(find:*)"`), nil, nil},
+		// claude does not run find's -exec past a prefix; its -fprintf is not
+		// said to be refused
+		{"find, which claude does not run past a prefix", claudeArgs(`--allowedTools "Bash(find:*)"`), nil, []string{"unknown-command Bash(find:*)"}},
+		{"find with -fprintf and *", claudeArgs(`--allowedTools "Bash(find . -fprintf:*)"`), []string{"edits-workspace Bash(find . -fprintf:*)"}, nil},
+		{"find with -fprintf and git", claudeArgs(`--allowedTools "Bash(find . -fprintf:*),Bash(git status)"`), []string{"edits-workspace Bash(find . -fprintf:*)", "runs-any-code Bash(git status) + Bash(find . -fprintf:*)"}, nil},
+		{"find with -fprintf fixed", claudeArgs(`--allowedTools "Bash(find . -fprintf out.txt %p)"`), nil, nil},
 		{"read commands", claudeArgs(`--allowedTools "Bash(cat:*),Bash(gh issue view:*)"`), nil, nil},
 		{"curl with *", claudeArgs(`--allowedTools "Bash(curl:*)"`), []string{"sends-chosen-host Bash(curl:*)"}, nil},
 		// an option an attacker's word was seen to run a program by

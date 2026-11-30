@@ -222,6 +222,12 @@ func covers(d, r parsedPermission) bool {
 // (Claude Code's permissions document).
 var claudeRefuses = []string{"find", "setsid", "watch", "ionice", "flock"}
 
+// findWrites are find's actions that write a file the agent names, which
+// the permissions document does not say Claude Code refuses past a * as it
+// does -exec, -execdir, -ok, -okdir and -delete: into .git/config, they
+// name a program the next git command runs (diff.external).
+var findWrites = []string{"-fprint", "-fprint0", "-fprintf", "-fls"}
+
 // fileCommands are commands that run no code and send nothing, whatever
 // their arguments, that the table of commands does not know: true for one
 // that writes a file's content where the agent chooses, like Write.
@@ -266,6 +272,15 @@ func shellCapabilities(r parsedPermission, a analysis.AgentAction) (caps []analy
 			return []analysis.AgentCapability{analysis.AgentCapabilityRunsAnyCode}, false, false, false, true
 		}
 		return []analysis.AgentCapability{analysis.AgentCapabilityEditsWorkspace}, true, true, false, true
+	}
+	// find with a * on claude: past its prefix, an action of findWrites
+	// edits the workspace; without one in the prefix, whether the agent
+	// may add one is not decided
+	if r.open && r.words[0] == "find" && (a == analysis.AgentActionClaudeCode || a == analysis.AgentActionClaudeCodeBase) {
+		if slices.ContainsFunc(r.words, func(w string) bool { return slices.Contains(findWrites, w) }) {
+			return []analysis.AgentCapability{analysis.AgentCapabilityEditsWorkspace}, tree, false, false, true
+		}
+		return nil, tree, false, true, true
 	}
 	ws := make([]shell.CommandWord, len(r.words))
 	for i, w := range r.words {
