@@ -61,6 +61,21 @@ func HostedWindowsLabels() []RunnerLabelName {
 	}
 }
 
+// HostedLinuxMacOSLabels are the labels of the GitHub-hosted Linux and
+// macOS runners of HostedRunnerLabelsSource. A self-hosted runner may have
+// a custom label of the same name.
+func HostedLinuxMacOSLabels() []RunnerLabelName {
+	var out []RunnerLabelName
+	for _, n := range []string{
+		"ubuntu-latest", "ubuntu-24.04", "ubuntu-22.04", "ubuntu-26.04", "ubuntu-slim",
+		"ubuntu-24.04-arm", "ubuntu-22.04-arm", "ubuntu-26.04-arm",
+		"macos-15-intel", "macos-26-intel", "macos-latest", "macos-15", "macos-26", "xcode-27",
+	} {
+		out = append(out, mustRunnerLabelName(n))
+	}
+	return out
+}
+
 func mustRunnerLabelName(s string) RunnerLabelName {
 	n, err := ParseRunnerLabelName(s)
 	if err != nil {

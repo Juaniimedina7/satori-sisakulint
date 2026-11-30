@@ -481,18 +481,34 @@ func (f *fileScan) varRef(name string) (ExprRef, bool) { return f.c.varRef(name)
 // varRef is what env gives the shell variable name: the env of a level
 // whose key is name, with its case (a variable of Linux has its case). A
 // variable the runner writes in every step (RunnerVariable) is its
-// context, whatever env writes.
+// context, whatever env writes. When runs-on does not decide the OS and
+// only a Windows runner writes over the env (windowsOnlyVariable), it is
+// both values as one.
 func (c scope) varRef(name string) (ExprRef, bool) {
 	if v, ok := c.runnerVariable(name); ok {
-		if v.Context == nil {
-			return ExprRef{}, true // a fixed text, which no attacker controls
-		}
-		r := c.classify(v.Context, 0, writtenText)
-		if r.Verdict == analysis.Controlled {
-			r.Source = v.Context
-		}
-		return r, true
+		return c.runnerRef(v), true
 	}
+	if v, ok := c.windowsOnlyVariable(name); ok {
+		r, _ := c.envRef(name)
+		return merge([]ExprRef{c.runnerRef(v), r}), true
+	}
+	return c.envRef(name)
+}
+
+// runnerRef is what the runner writes to a variable, v.
+func (c scope) runnerRef(v RunnerValue) ExprRef {
+	if v.Context == nil {
+		return ExprRef{} // a fixed text, which no attacker controls
+	}
+	r := c.classify(v.Context, 0, writtenText)
+	if r.Verdict == analysis.Controlled {
+		r.Source = v.Context
+	}
+	return r
+}
+
+// envRef is what env gives the shell variable name.
+func (c scope) envRef(name string) (ExprRef, bool) {
 	for lvl, e := range c.envs {
 		if e.Status == workflow.Dynamic {
 			return ExprRef{Verdict: analysis.Inconclusive, InconclusiveKind: analysis.InconclusiveRefEnvDynamic}, true

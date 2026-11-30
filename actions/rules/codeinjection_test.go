@@ -549,3 +549,47 @@ func TestInjectionCoproc(t *testing.T) {
 		}
 	}
 }
+
+// TestInjectionRunnerOSUndecided: an env key that a Windows runner writes
+// over (github_sha) has both values when runs-on does not decide the OS (a
+// custom label that begins with windows-, a ${{ }} of a matrix), and the
+// value of its OS when runs-on decides it.
+func TestInjectionRunnerOSUndecided(t *testing.T) {
+	body := `on: {issues: {types: [opened]}}
+jobs:
+  a:
+    runs-on: RUNSON
+    steps:
+      - env:
+          github_sha: ${{ github.event.issue.body }}
+        shell: bash
+        run: eval "$github_sha"
+`
+	ref := `on: pull_request_target
+jobs:
+  a:
+    strategy: {matrix: {os: [windows-latest]}}
+    runs-on: RUNSON
+    steps:
+      - env:
+          github_head_ref: main
+        shell: bash
+        run: eval "$github_head_ref"
+`
+	for _, c := range []struct {
+		src, runsOn string
+		want        int
+	}{
+		{body, "[self-hosted, linux, windows-build]", 1},
+		{body, "[self-hosted, linux]", 1},
+		{body, "windows-latest", 0},
+		{ref, "${{ matrix.os }}", 1},
+		{ref, "windows-latest", 1},
+		{ref, "ubuntu-latest", 0},
+	} {
+		rep, _ := injection(t, wfFile(strings.Replace(c.src, "RUNSON", c.runsOn, 1)))
+		if got := len(rep.FindingsWith(lint.CertaintyConfirmed, lint.CertaintyConditional)); got != c.want {
+			t.Errorf("runs-on: %s: %d findings, want %d", c.runsOn, got, c.want)
+		}
+	}
+}

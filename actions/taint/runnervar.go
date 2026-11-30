@@ -96,29 +96,28 @@ func WindowsRunner(j *workflow.Job) bool {
 	return windows || hosted && len(j.RunsOn.Value.Items) > 0
 }
 
-// windowsLabeled is whether a label of the runs-on of j is windows or
-// begins with windows-, in any case, and no label is a ${{ }}: the reading
-// of a Windows runner that runnerVariable keeps instead of WindowsRunner.
-// A runs-on that does not decide the OS (a custom label that begins with
-// windows-, a ${{ }} of a matrix) has a runner variable read for one OS
-// only, and either OS misses a value: windowsLabeled keeps the output of
-// the taint the same until the taint reads both OSes for such a runs-on,
-// and then WindowsRunner alone answers.
-func windowsLabeled(j *workflow.Job) bool {
-	if j == nil || j.RunsOn.Status != workflow.Present {
+// otherRunner is whether the runs-on of j decides a Linux or macOS runner:
+// no label is a ${{ }}, and either a label is linux or macOS (the labels a
+// self-hosted runner has for those operating systems) or runs-on is not a
+// mapping and every label is one of a GitHub-hosted Linux or macOS runner
+// (workflow.HostedLinuxMacOSLabels). Labels compare in any case.
+func otherRunner(j *workflow.Job) bool {
+	if j == nil || j.RunsOn.Status != workflow.Present || len(j.RunsOn.Value.Items) == 0 {
 		return false
 	}
-	windows := false
+	hosted, other := j.RunsOnForm != workflow.RunsOnFormMapping, false
 	for _, l := range j.RunsOn.Value.Items {
 		if l.HasExpr() {
 			return false
 		}
-		label := strings.ToLower(strings.TrimSpace(l.AsString()))
-		if label == "windows" || strings.HasPrefix(label, "windows-") {
-			windows = true
+		n, err := workflow.ParseRunnerLabelName(strings.TrimSpace(l.AsString()))
+		if err != nil {
+			return false
 		}
+		other = other || n.Equal(workflow.LinuxLabel) || n.Equal(workflow.MacOSLabel)
+		hosted = hosted && slices.ContainsFunc(workflow.HostedLinuxMacOSLabels(), n.Equal)
 	}
-	return windows
+	return other || hosted
 }
 
 // RunnerVariableOf is the environment variable the runner writes the value
@@ -134,16 +133,33 @@ func RunnerVariableOf(path []expr.PathElem) (name string, ok bool) {
 }
 
 // runnerVariable is RunnerVariable for a variable of the step of c. A name
-// in another case than the runner's is one only on Windows and when an env
-// of the step writes it (the runner was seen to write over such an env; a
-// name in another case that no env writes was not tried).
+// in another case than the runner's is one only when WindowsRunner decides
+// the OS and an env of the step writes it (the runner was seen to write over
+// such an env; a name in another case that no env writes was not tried).
 func (c scope) runnerVariable(name string) (RunnerValue, bool) {
 	if v, ok := RunnerVariable(name, false); ok {
 		return v, true
 	}
-	if !windowsLabeled(c.job) {
+	if !WindowsRunner(c.job) {
 		return RunnerValue{}, false
 	}
+	return c.caseRunnerVariable(name)
+}
+
+// windowsOnlyVariable is what the runner writes to name when runs-on
+// decides neither Windows nor another OS (WindowsRunner, otherRunner): a
+// Windows runner writes over the env with name in another case, and a Linux
+// or macOS runner keeps the env, so the value of name is either.
+func (c scope) windowsOnlyVariable(name string) (RunnerValue, bool) {
+	if _, ok := RunnerVariable(name, false); ok || WindowsRunner(c.job) || otherRunner(c.job) {
+		return RunnerValue{}, false
+	}
+	return c.caseRunnerVariable(name)
+}
+
+// caseRunnerVariable is RunnerVariable on Windows for name when an env of
+// the step writes name.
+func (c scope) caseRunnerVariable(name string) (RunnerValue, bool) {
 	for _, e := range c.envs {
 		if e.Status != workflow.Present {
 			continue
