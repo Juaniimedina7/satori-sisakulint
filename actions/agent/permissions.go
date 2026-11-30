@@ -96,15 +96,64 @@ func exprSpans(v workflow.String) []expr.Span {
 	return out
 }
 
+// assignedNumbers are the paths of the numbers GitHub assigns: a ${{ }}
+// of one is a word no attacker writes, read as a fixed number.
+var assignedNumbers = [][]string{
+	{"github", "event", "issue", "number"},
+	{"github", "event", "pull_request", "number"},
+	{"github", "run_id"},
+	{"github", "run_number"},
+}
+
+// assignedNumber is whether n is a number GitHub assigns.
+func assignedNumber(n expr.Node) bool {
+	if n == nil {
+		return false
+	}
+	path, ok := expr.AccessPath(n)
+	return ok && slices.ContainsFunc(assignedNumbers, func(names []string) bool { return len(path) == len(names) && expr.HasPrefix(path, names...) })
+}
+
+// numbered is t with each ${{ }} of a number GitHub assigns as a number.
+func numbered(t string) string {
+	segs, _ := expr.Scan(t)
+	var b strings.Builder
+	at := 0
+	for _, g := range segs {
+		if !g.Expr {
+			continue
+		}
+		if n, errs := expr.Parse(t[g.Inner.Start:g.Inner.End]); len(errs) == 0 && assignedNumber(n) {
+			b.WriteString(t[at:g.Span.Start])
+			b.WriteString("1")
+			at = g.Span.End
+		}
+	}
+	b.WriteString(t[at:])
+	return b.String()
+}
+
+// unknownSpans are the spans of the ${{ }} of v but those of a number
+// GitHub assigns: what an attacker may write, or what is not known.
+func unknownSpans(v workflow.String) []expr.Span {
+	var out []expr.Span
+	for _, p := range v.Parts {
+		if p.Expr && !assignedNumber(p.Tree) {
+			out = append(out, p.Span)
+		}
+	}
+	return out
+}
+
 // overlaps is whether a span of exprs is in from..to.
 func overlaps(from, to int, exprs []expr.Span) bool {
 	return slices.ContainsFunc(exprs, func(e expr.Span) bool { return from < e.End && e.Start < to })
 }
 
 // add puts the elements es of the input in's value v in to: an element
-// with a ${{ }} is undecided.
+// with a ${{ }} is undecided, but for one of a number GitHub assigns.
 func (l *lists) add(to *[]ToolPermission, in analysis.AgentInput, v workflow.String, es []element) {
-	exprs := exprSpans(v)
+	exprs := unknownSpans(v)
 	for _, e := range es {
 		p := ToolPermission{Input: in, Text: e.text, At: TextAt{Base: v.Base, Value: v, Span: e.span, Spanned: true}}
 		if overlaps(e.span.Start, e.span.End, exprs) {
@@ -186,6 +235,7 @@ func (l *lists) claudeArgs(in input) (modeSet bool) {
 	exprs := exprSpans(v)
 	stripped, of := stripCommentsAt(v.Text())
 	ws := scan(stripped, of, exprs)
+	unknown := unknownSpans(v)
 	r := record(ws)
 	used := make([]bool, len(ws))
 	for _, f := range r {
@@ -194,7 +244,7 @@ func (l *lists) claudeArgs(in input) (modeSet bool) {
 		}
 	}
 	for i, w := range ws {
-		if len(w.at) > 0 && overlaps(w.at[0], w.at[len(w.at)-1]+1, exprs) && (!used[i] || strings.HasPrefix(w.text, "--")) {
+		if len(w.at) > 0 && overlaps(w.at[0], w.at[len(w.at)-1]+1, unknown) && (!used[i] || strings.HasPrefix(w.text, "--")) {
 			l.undecide(analysis.InconclusiveAgentSetting, whole(in))
 			break
 		}

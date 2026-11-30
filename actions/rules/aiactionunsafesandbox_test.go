@@ -21,6 +21,9 @@ func TestAIActionUnsafeSandbox(t *testing.T) {
 		{"codex unsafe on schedule", "{schedule: [{cron: '0 0 * * *'}]}", "uses: openai/codex-action@v1\n        with: {safety-strategy: unsafe}", nil, []string{"reach-unknown"}},
 		{"codex drop-sudo", "issues", "uses: openai/codex-action@v1\n        with: {safety-strategy: drop-sudo}", nil, nil},
 		{"setting expr", "issues", "uses: openai/codex-action@v1\n        with: {sandbox: '${{ inputs.s }}'}", nil, []string{"setting-expr"}},
+		{"claude_args with a number GitHub assigns", "issues", "uses: anthropics/claude-code-action@v1\n        with: {claude_args: '--allowedTools \"Bash(gh issue comment ${{ github.event.issue.number }}:*)\"'}", nil, nil},
+		{"claude_args with a number GitHub assigns, skip", "issues", "uses: anthropics/claude-code-action@v1\n        with: {claude_args: '--max-turns ${{ github.run_number }} --dangerously-skip-permissions'}", []string{"ai-action-unsafe-sandbox.commands"}, nil},
+		{"claude_args with a title", "issues", "uses: anthropics/claude-code-action@v1\n        with: {claude_args: '--allowedTools \"Bash(gh issue comment ${{ github.event.issue.title }}:*)\"'}", nil, []string{"setting-expr"}},
 		{"setting expr on push: no attacker run, still not read", "push", "uses: openai/codex-action@v1\n        with: {sandbox: '${{ inputs.s }}'}", nil, []string{"setting-expr"}},
 	} {
 		src := "on: " + c.on + "\njobs:\n  a:\n    runs-on: x\n    steps:\n      - " + c.step + "\n"

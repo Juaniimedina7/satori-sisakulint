@@ -268,9 +268,14 @@ func (out *Step) codexGates(s workflow.Step) {
 // before a --permission-mode v wins in one mode and not the other, which
 // is inconclusive when only one of them is bypassPermissions.
 func (out *Step) claudeSettings(s workflow.Step, a analysis.AgentAction) {
-	if in := inputOf(s, analysis.AgentInputClaudeArgs); in.dynamic {
+	in := inputOf(s, analysis.AgentInputClaudeArgs)
+	v, ok := in.raw()
+	if in.dynamic && !in.whole && len(unknownSpans(in.value)) == 0 {
+		v, ok = numbered(in.value.Text()), true // its ${{ }} are numbers GitHub assigns
+	}
+	if in.dynamic && !ok {
 		out.inconclusive(analysis.InconclusiveAgentSetting, in)
-	} else if v, ok := in.raw(); ok {
+	} else if ok {
 		r := record(scan(stripComments(v), nil, nil))
 		for _, f := range r {
 			if f.key == "dangerously-skip-permissions" {
@@ -296,7 +301,7 @@ func (out *Step) claudeSettings(s workflow.Step, a analysis.AgentAction) {
 			out.settings(in, set)
 		}
 	}
-	in := inputOf(s, analysis.AgentInputSettings)
+	in = inputOf(s, analysis.AgentInputSettings)
 	if in.dynamic {
 		out.inconclusive(analysis.InconclusiveAgentSetting, in)
 		return

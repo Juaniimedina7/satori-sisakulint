@@ -75,6 +75,7 @@ type parsedPermission struct {
 var permissionRE = regexp.MustCompile(`^([A-Za-z_][A-Za-z0-9_-]*)(?:\((.*)\))?$`)
 
 func parsePermission(a analysis.AgentAction, text string) parsedPermission {
+	text = numbered(text)
 	switch a {
 	case analysis.AgentActionClaudeCode, analysis.AgentActionClaudeCodeBase:
 		return claudePermission(text)
