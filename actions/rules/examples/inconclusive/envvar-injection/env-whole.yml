@@ -1,19 +1,18 @@
-# situation: a step writes toJSON(env) to $GITHUB_ENV by ${{ }}, the whole
-#   env.
-# reason: the whole env has what steps set at run time, so whether an
-#   attacker controls a part of it is not known.
-# attack-value: toJSON(env) = "{\n  \"B\": \"x\\nPWNED=1\"\n}"
-# attack-run-behavior: the value is toJSON(env) when a step before set B to
-#   x, a line break and PWNED=1. toJSON writes the line break in a string as
-#   the two characters \n, so the lines appended to $GITHUB_ENV are v={,
-#   then "B": "x\nPWNED=1" after two spaces, and }; the runner sets v to {,
-#   then a variable whose name is the second line up to its first =, two
-#   spaces and "B": "x\nPWNED, and fails the step at the line }, which has
-#   neither = nor <<. No variable PWNED is set: no text of a value starts a
-#   line of its own.
+# situation: the env of the job sets B to the body of the issue, and a step
+#   writes env[format('B{0}', '')] to $GITHUB_ENV by ${{ }}, an env whose
+#   name is not known.
+# reason: the name of that env is known only at run time, so which variable
+#   it reads, and whether an attacker controls it, is not known.
+# attack-value: github.event.issue.body = "x\nPWNED=1"
+# attack-run-behavior: format('B{0}', '') is B, so the value is the body of
+#   the issue, and the script becomes echo "v=x<line break>PWNED=1" >>
+#   "$GITHUB_ENV", which appends v=x and PWNED=1; the runner sets v to x and
+#   PWNED to 1.
 on: issues
 jobs:
   j:
     runs-on: ubuntu-latest
+    env:
+      B: ${{ github.event.issue.body }}
     steps:
-      - run: echo "v=${{ toJSON(env) }}" >> "$GITHUB_ENV"
+      - run: echo "v=${{ env[format('B{0}', '')] }}" >> "$GITHUB_ENV"

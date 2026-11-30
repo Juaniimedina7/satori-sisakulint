@@ -970,7 +970,7 @@
         "preconditions": [
           {
             "id": "attacker-writes",
-            "text": "the value is one an attacker writes: a title, a body, a comment, a commit message, a branch name",
+            "text": "the value is one an attacker writes on an issue, a pull request, a comment, a commit or a branch: a title, a body, a comment, a commit message, a branch name; the title of a wiki page is not one of them and is covered by wiki-open",
             "observed": [
               {
                 "date": "2026-09-25",
@@ -4692,7 +4692,7 @@
         "preconditions": [
           {
             "id": "attacker-writes",
-            "text": "the value is one an attacker writes: a title, a body, a comment, a commit message, a branch name",
+            "text": "the value is one an attacker writes on an issue, a pull request, a comment, a commit or a branch: a title, a body, a comment, a commit message, a branch name; the title of a wiki page is not one of them and is covered by wiki-open",
             "observed": [
               {
                 "date": "2026-09-25",
@@ -16770,7 +16770,7 @@
           },
           {
             "id": "attacker-writes",
-            "text": "the value is one an attacker writes: a title, a body, a comment, a commit message, a branch name",
+            "text": "the value is one an attacker writes on an issue, a pull request, a comment, a commit or a branch: a title, a body, a comment, a commit message, a branch name; the title of a wiki page is not one of them and is covered by wiki-open",
             "observed": [
               {
                 "date": "2026-09-25",
@@ -22515,7 +22515,7 @@
           },
           {
             "id": "attacker-writes",
-            "text": "the value is one an attacker writes: a title, a body, a comment, a commit message, a branch name",
+            "text": "the value is one an attacker writes on an issue, a pull request, a comment, a commit or a branch: a title, a body, a comment, a commit message, a branch name; the title of a wiki page is not one of them and is covered by wiki-open",
             "observed": [
               {
                 "date": "2026-09-25",
@@ -23638,7 +23638,7 @@
             {
               "input_kind": "workflow",
               "name": "step-output-run.yml",
-              "text": "# situation: the step s runs a script that writes the output o to\n#   $GITHUB_OUTPUT, and the next step writes steps.s.outputs.o to\n#   $GITHUB_PATH by ${{ }}.\n# reason: the output is what the script writes at run time, so whether an\n#   attacker controls it is not known.\n# cause: the rule does not yet follow what a script writes to\n#   $GITHUB_OUTPUT.\n# attack-value: steps.s.outputs.o = \"x\\n/tmp/PWNED\"\n# attack-run-behavior: when the step s writes to o a value an attacker\n#   wrote, such as this one, the script writes the lines v=x and /tmp/PWNED\n#   to $GITHUB_PATH, and the steps after it get /tmp/PWNED first in PATH. As\n#   written, s writes o=x, and the line is v=x.\non: issues\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - id: s\n        run: echo \"o=x\" >> \"$GITHUB_OUTPUT\"\n      - run: echo \"v=${{ steps.s.outputs.o }}\" >> \"$GITHUB_PATH\"\n"
+              "text": "# situation: the step s runs a script that writes the output o to\n#   $GITHUB_OUTPUT, and the next step writes steps.s.outputs.o to\n#   $GITHUB_PATH by ${{ }}.\n# reason: the output is what the script writes at run time, so whether an\n#   attacker controls it is not known.\n# cause: the rule does not yet follow what a script writes to\n#   $GITHUB_OUTPUT.\n# attack-value: steps.s.outputs.o = \"x\\n/tmp/PWNED\"\n# attack-run-behavior: when the step s writes to o a value an attacker\n#   wrote, such as this one, the script writes the lines x and /tmp/PWNED\n#   to $GITHUB_PATH, and the steps after it get /tmp/PWNED first in PATH. As\n#   written, s writes o=x, and the line is x.\non: issues\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - id: s\n        run: echo \"o=x\" >> \"$GITHUB_OUTPUT\"\n      - run: echo \"${{ steps.s.outputs.o }}\" >> \"$GITHUB_PATH\"\n"
             }
           ]
         },
@@ -23653,7 +23653,7 @@
             {
               "input_kind": "workflow",
               "name": "step-output-local-action.yml",
-              "text": "# situation: the step s uses the local action ./.github/actions/a, and the\n#   next step writes steps.s.outputs.o to $GITHUB_PATH by ${{ }}.\n# reason: the output is what the local action sets; that action is in the\n#   workspace of the job (the repository the job checks out), not in this\n#   workflow, so whether an attacker controls the output is not known.\n# cause: the rule does not read the outputs a local action sets: it gives\n#   this kind to steps.<id>.outputs of any step that uses a local action,\n#   whether its action.yml is among the files read or not.\n# attack-value: steps.s.outputs.o = \"x\\n/tmp/PWNED\"\n# attack-run-behavior: when ./.github/actions/a sets o from a value an\n#   attacker wrote, such as the issue's body, the script writes the lines\n#   v=x and /tmp/PWNED to $GITHUB_PATH, and the steps after it get\n#   /tmp/PWNED first in PATH.\non: issues\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - id: s\n        uses: ./.github/actions/a\n      - run: echo \"v=${{ steps.s.outputs.o }}\" >> \"$GITHUB_PATH\"\n"
+              "text": "# situation: the step s uses the local action ./.github/actions/a, and the\n#   next step writes steps.s.outputs.o to $GITHUB_PATH by ${{ }}.\n# reason: the output is what the local action sets; that action is in the\n#   workspace of the job (the repository the job checks out), not in this\n#   workflow, so whether an attacker controls the output is not known.\n# cause: the rule does not read the outputs a local action sets: it gives\n#   this kind to steps.<id>.outputs of any step that uses a local action,\n#   whether its action.yml is among the files read or not.\n# attack-value: steps.s.outputs.o = \"x\\n/tmp/PWNED\"\n# attack-run-behavior: when ./.github/actions/a sets o from a value an\n#   attacker wrote, such as the issue's body, the script writes the lines\n#   x and /tmp/PWNED to $GITHUB_PATH, and the steps after it get\n#   /tmp/PWNED first in PATH.\non: issues\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - id: s\n        uses: ./.github/actions/a\n      - run: echo \"${{ steps.s.outputs.o }}\" >> \"$GITHUB_PATH\"\n"
             }
           ]
         },
@@ -23668,7 +23668,7 @@
             {
               "input_kind": "workflow",
               "name": "step-output-remote-action.yml",
-              "text": "# situation: the step s uses some/action@v1, an action of another\n#   repository, and the next step writes steps.s.outputs.o to $GITHUB_PATH\n#   by ${{ }}.\n# reason: the output is what that action sets, and its action.yml is not in\n#   the input, so whether an attacker controls the output is not known.\n# cause: the rule does not yet ask for the action.yml of another repository\n#   as a fact.\n# attack-value: steps.s.outputs.o = \"x\\n/tmp/PWNED\"\n# attack-run-behavior: when some/action@v1 sets o from a value an attacker\n#   wrote, such as the issue's body, the script writes the lines v=x and\n#   /tmp/PWNED to $GITHUB_PATH, and the steps after it get /tmp/PWNED first\n#   in PATH.\non: issues\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - id: s\n        uses: some/action@v1\n      - run: echo \"v=${{ steps.s.outputs.o }}\" >> \"$GITHUB_PATH\"\n"
+              "text": "# situation: the step s uses some/action@v1, an action of another\n#   repository, and the next step writes steps.s.outputs.o to $GITHUB_PATH\n#   by ${{ }}.\n# reason: the output is what that action sets, and its action.yml is not in\n#   the input, so whether an attacker controls the output is not known.\n# cause: the rule does not yet ask for the action.yml of another repository\n#   as a fact.\n# attack-value: steps.s.outputs.o = \"x\\n/tmp/PWNED\"\n# attack-run-behavior: when some/action@v1 sets o from a value an attacker\n#   wrote, such as the issue's body, the script writes the lines x and\n#   /tmp/PWNED to $GITHUB_PATH, and the steps after it get /tmp/PWNED first\n#   in PATH.\non: issues\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - id: s\n        uses: some/action@v1\n      - run: echo \"${{ steps.s.outputs.o }}\" >> \"$GITHUB_PATH\"\n"
             }
           ]
         },
@@ -23681,7 +23681,7 @@
             {
               "input_kind": "workflow",
               "name": "step-output-docker.yml",
-              "text": "# situation: the step s runs the Docker image docker://alpine:3, and the\n#   next step writes steps.s.outputs.o to $GITHUB_PATH by ${{ }}.\n# reason: the image writes the output at run time; nothing the rule could\n#   read is expected to tell what it writes, so whether an attacker controls\n#   it is not known.\n# attack-value: steps.s.outputs.o = \"x\\n/tmp/PWNED\"\n# attack-run-behavior: when the program of docker://alpine:3 writes to o a\n#   value an attacker wrote, such as this one, the script writes the lines\n#   v=x and /tmp/PWNED to $GITHUB_PATH, and the steps after it get\n#   /tmp/PWNED first in PATH.\non: issues\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - id: s\n        uses: docker://alpine:3\n      - run: echo \"v=${{ steps.s.outputs.o }}\" >> \"$GITHUB_PATH\"\n"
+              "text": "# situation: the step s runs the Docker image docker://alpine:3, and the\n#   next step writes steps.s.outputs.o to $GITHUB_PATH by ${{ }}.\n# reason: the image writes the output at run time; nothing the rule could\n#   read is expected to tell what it writes, so whether an attacker controls\n#   it is not known.\n# attack-value: steps.s.outputs.o = \"x\\n/tmp/PWNED\"\n# attack-run-behavior: when the program of docker://alpine:3 writes to o a\n#   value an attacker wrote, such as this one, the script writes the lines\n#   x and /tmp/PWNED to $GITHUB_PATH, and the steps after it get\n#   /tmp/PWNED first in PATH.\non: issues\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - id: s\n        uses: docker://alpine:3\n      - run: echo \"${{ steps.s.outputs.o }}\" >> \"$GITHUB_PATH\"\n"
             }
           ]
         },
@@ -23696,7 +23696,7 @@
             {
               "input_kind": "workflow",
               "name": "job-output.yml",
-              "text": "# situation: the job a sets its output o from the output of its step s,\n#   which a script writes to $GITHUB_OUTPUT; the job b writes\n#   needs.a.outputs.o to $GITHUB_PATH by ${{ }}.\n# reason: the value is what another job computes at run time, so whether an\n#   attacker controls it is not known.\n# cause: the rule follows the output of a job back to what sets it only\n#   when a script writes it as literal text; here the script writes the text\n#   of a file.\n# attack-value: needs.a.outputs.o = \"x\\n/tmp/PWNED\"\n# attack-run-behavior: when the step s writes to o a value an attacker\n#   wrote, such as this one, the script of b writes the lines v=x and\n#   /tmp/PWNED to $GITHUB_PATH, and the steps after it get /tmp/PWNED first\n#   in PATH. As written, s writes o=x, and the line is v=x.\non: issues\njobs:\n  a:\n    runs-on: ubuntu-latest\n    outputs:\n      o: ${{ steps.s.outputs.o }}\n    steps:\n      - id: s\n        run: echo \"o=$(cat o.txt)\" >> \"$GITHUB_OUTPUT\"\n  b:\n    needs: a\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"v=${{ needs.a.outputs.o }}\" >> \"$GITHUB_PATH\"\n"
+              "text": "# situation: the job a sets its output o from the output of its step s,\n#   which a script writes to $GITHUB_OUTPUT; the job b writes\n#   needs.a.outputs.o to $GITHUB_PATH by ${{ }}.\n# reason: the value is what another job computes at run time, so whether an\n#   attacker controls it is not known.\n# cause: the rule follows the output of a job back to what sets it only\n#   when a script writes it as literal text; here the script writes the text\n#   of a file.\n# attack-value: needs.a.outputs.o = \"x\\n/tmp/PWNED\"\n# attack-run-behavior: when the step s writes to o a value an attacker\n#   wrote, such as this one, the script of b writes the lines x and\n#   /tmp/PWNED to $GITHUB_PATH, and the steps after it get /tmp/PWNED first\n#   in PATH. As written, s writes o=x, and the line is x.\non: issues\njobs:\n  a:\n    runs-on: ubuntu-latest\n    outputs:\n      o: ${{ steps.s.outputs.o }}\n    steps:\n      - id: s\n        run: echo \"o=$(cat o.txt)\" >> \"$GITHUB_OUTPUT\"\n  b:\n    needs: a\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"${{ needs.a.outputs.o }}\" >> \"$GITHUB_PATH\"\n"
             }
           ]
         },
@@ -23711,7 +23711,7 @@
             {
               "input_kind": "workflow",
               "name": "job-output-local-call.yml",
-              "text": "# situation: the job a calls the reusable workflow ./.github/workflows/w.yml\n#   of the same repository, and the job b writes needs.a.outputs.o to\n#   $GITHUB_PATH by ${{ }}.\n# reason: the output is set in that reusable workflow, another file, so\n#   whether an attacker controls it is not known from this one.\n# cause: the rule does not read the outputs a called workflow sets: it\n#   gives this kind to needs.<id>.outputs of any job that calls a workflow\n#   of the same repository, whether that workflow is among the files read\n#   or not.\n# attack-value: needs.a.outputs.o = \"x\\n/tmp/PWNED\"\n# attack-run-behavior: when ./.github/workflows/w.yml sets o from a value an\n#   attacker wrote, such as the issue's body, the script writes the lines\n#   v=x and /tmp/PWNED to $GITHUB_PATH, and the steps after it get\n#   /tmp/PWNED first in PATH.\non: issues\njobs:\n  a:\n    uses: ./.github/workflows/w.yml\n  b:\n    needs: a\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"v=${{ needs.a.outputs.o }}\" >> \"$GITHUB_PATH\"\n"
+              "text": "# situation: the job a calls the reusable workflow ./.github/workflows/w.yml\n#   of the same repository, and the job b writes needs.a.outputs.o to\n#   $GITHUB_PATH by ${{ }}.\n# reason: the output is set in that reusable workflow, another file, so\n#   whether an attacker controls it is not known from this one.\n# cause: the rule does not read the outputs a called workflow sets: it\n#   gives this kind to needs.<id>.outputs of any job that calls a workflow\n#   of the same repository, whether that workflow is among the files read\n#   or not.\n# attack-value: needs.a.outputs.o = \"x\\n/tmp/PWNED\"\n# attack-run-behavior: when ./.github/workflows/w.yml sets o from a value an\n#   attacker wrote, such as the issue's body, the script writes the lines\n#   x and /tmp/PWNED to $GITHUB_PATH, and the steps after it get\n#   /tmp/PWNED first in PATH.\non: issues\njobs:\n  a:\n    uses: ./.github/workflows/w.yml\n  b:\n    needs: a\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"${{ needs.a.outputs.o }}\" >> \"$GITHUB_PATH\"\n"
             }
           ]
         },
@@ -23726,7 +23726,7 @@
             {
               "input_kind": "workflow",
               "name": "job-output-remote-call.yml",
-              "text": "# situation: the job a calls the reusable workflow\n#   some/repo/.github/workflows/w.yml@v1 of another repository, and the job\n#   b writes needs.a.outputs.o to $GITHUB_PATH by ${{ }}.\n# reason: the output is set in that reusable workflow, which is not in the\n#   input, so whether an attacker controls it is not known.\n# cause: the rule does not yet ask for the reusable workflow of another\n#   repository as a fact.\n# attack-value: needs.a.outputs.o = \"x\\n/tmp/PWNED\"\n# attack-run-behavior: when some/repo/.github/workflows/w.yml@v1 sets o from\n#   a value an attacker wrote, such as the issue's body, the script writes\n#   the lines v=x and /tmp/PWNED to $GITHUB_PATH, and the steps after it get\n#   /tmp/PWNED first in PATH.\non: issues\njobs:\n  a:\n    uses: some/repo/.github/workflows/w.yml@v1\n  b:\n    needs: a\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"v=${{ needs.a.outputs.o }}\" >> \"$GITHUB_PATH\"\n"
+              "text": "# situation: the job a calls the reusable workflow\n#   some/repo/.github/workflows/w.yml@v1 of another repository, and the job\n#   b writes needs.a.outputs.o to $GITHUB_PATH by ${{ }}.\n# reason: the output is set in that reusable workflow, which is not in the\n#   input, so whether an attacker controls it is not known.\n# cause: the rule does not yet ask for the reusable workflow of another\n#   repository as a fact.\n# attack-value: needs.a.outputs.o = \"x\\n/tmp/PWNED\"\n# attack-run-behavior: when some/repo/.github/workflows/w.yml@v1 sets o from\n#   a value an attacker wrote, such as the issue's body, the script writes\n#   the lines x and /tmp/PWNED to $GITHUB_PATH, and the steps after it get\n#   /tmp/PWNED first in PATH.\non: issues\njobs:\n  a:\n    uses: some/repo/.github/workflows/w.yml@v1\n  b:\n    needs: a\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"${{ needs.a.outputs.o }}\" >> \"$GITHUB_PATH\"\n"
             }
           ]
         },
@@ -23739,7 +23739,7 @@
             {
               "input_kind": "workflow",
               "name": "input-dispatch.yml",
-              "text": "# situation: the workflow runs on workflow_dispatch with the input x, and a\n#   step writes inputs.x and github.event.inputs.x to $GITHUB_PATH by ${{\n#   }}.\n# reason: whoever dispatches the workflow chooses the value, and the\n#   workflow does not tell who that is, so whether an attacker controls it\n#   is not known; nothing the rule could read is expected to tell it.\n# attack-value: inputs.x = \"x\\n/tmp/PWNED\"\n# attack-run-behavior: when an attacker with a credential whose only write\n#   access is to the permission Actions dispatches the workflow and gives the\n#   value as x, both expressions hold it, and the script writes the lines v=x,\n#   \"/tmp/PWNED x\" and /tmp/PWNED to $GITHUB_PATH; the steps after it get\n#   /tmp/PWNED first in PATH.\non:\n  workflow_dispatch:\n    inputs:\n      x: {}\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"v=${{ inputs.x }} ${{ github.event.inputs.x }}\" >> \"$GITHUB_PATH\"\n"
+              "text": "# situation: the workflow runs on workflow_dispatch with the input x, and a\n#   step writes inputs.x and github.event.inputs.x to $GITHUB_PATH by ${{\n#   }}.\n# reason: whoever dispatches the workflow chooses the value, and the\n#   workflow does not tell who that is, so whether an attacker controls it\n#   is not known; nothing the rule could read is expected to tell it.\n# attack-value: inputs.x = \"x\\n/tmp/PWNED\"\n# attack-run-behavior: when an attacker with a credential whose only write\n#   access is to the permission Actions dispatches the workflow and gives the\n#   value as x, both expressions hold it, and the script writes the lines x,\n#   \"/tmp/PWNED x\" and /tmp/PWNED to $GITHUB_PATH; the steps after it get\n#   /tmp/PWNED first in PATH.\non:\n  workflow_dispatch:\n    inputs:\n      x: {}\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"${{ inputs.x }} ${{ github.event.inputs.x }}\" >> \"$GITHUB_PATH\"\n"
             }
           ]
         },
@@ -23755,7 +23755,7 @@
             {
               "input_kind": "workflow",
               "name": "input-call.yml",
-              "text": "# situation: the workflow is a reusable workflow (workflow_call) with the\n#   input x, and a step writes inputs.x to $GITHUB_PATH by ${{ }}.\n# reason: the value of inputs.x is what the caller gives, and no file read\n#   here calls this workflow, so whether an attacker controls it is not\n#   known.\n# cause: the rule reads what each caller among the files read gives\n#   inputs.x, and decides only when those are every caller: the files read\n#   are the whole repository and every call to this workflow is resolved.\n#   Here no file read calls it; a caller in another repository is never\n#   read.\n# attack-value: inputs.x = \"x\\n/tmp/PWNED\"\n# attack-run-behavior: when a caller gives x a value an attacker wrote, such\n#   as the body of an issue on issues, the script writes the lines v=x and\n#   /tmp/PWNED to $GITHUB_PATH, and the steps after it get /tmp/PWNED first\n#   in PATH.\non:\n  workflow_call:\n    inputs:\n      x:\n        type: string\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"v=${{ inputs.x }}\" >> \"$GITHUB_PATH\"\n"
+              "text": "# situation: the workflow is a reusable workflow (workflow_call) with the\n#   input x, and a step writes inputs.x to $GITHUB_PATH by ${{ }}.\n# reason: the value of inputs.x is what the caller gives, and no file read\n#   here calls this workflow, so whether an attacker controls it is not\n#   known.\n# cause: the rule reads what each caller among the files read gives\n#   inputs.x, and decides only when those are every caller: the files read\n#   are the whole repository and every call to this workflow is resolved.\n#   Here no file read calls it; a caller in another repository is never\n#   read.\n# attack-value: inputs.x = \"x\\n/tmp/PWNED\"\n# attack-run-behavior: when a caller gives x a value an attacker wrote, such\n#   as the body of an issue on issues, the script writes the lines x and\n#   /tmp/PWNED to $GITHUB_PATH, and the steps after it get /tmp/PWNED first\n#   in PATH.\non:\n  workflow_call:\n    inputs:\n      x:\n        type: string\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"${{ inputs.x }}\" >> \"$GITHUB_PATH\"\n"
             }
           ]
         },
@@ -23770,7 +23770,7 @@
             {
               "input_kind": "workflow",
               "name": "matrix.yml",
-              "text": "# situation: the matrix value v is ${{ vars.V }}, not written out in the\n#   workflow, and a step writes matrix.v to $GITHUB_PATH by ${{ }}.\n# reason: what the value holds is not known from the workflow, so whether an\n#   attacker controls it is not known.\n# attack-value: matrix.v = \"x\\n/tmp/PWNED\"\n# attack-run-behavior: when vars.V holds a value an attacker wrote, such as\n#   this one, the script writes the lines v=x and /tmp/PWNED to\n#   $GITHUB_PATH, and the steps after it get /tmp/PWNED first in PATH.\non: issues\njobs:\n  j:\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        include:\n          - v: ${{ vars.V }}\n    steps:\n      - run: echo \"v=${{ matrix.v }}\" >> \"$GITHUB_PATH\"\n"
+              "text": "# situation: the matrix value v is ${{ vars.V }}, not written out in the\n#   workflow, and a step writes matrix.v to $GITHUB_PATH by ${{ }}.\n# reason: what the value holds is not known from the workflow, so whether an\n#   attacker controls it is not known.\n# attack-value: matrix.v = \"x\\n/tmp/PWNED\"\n# attack-run-behavior: when vars.V holds a value an attacker wrote, such as\n#   this one, the script writes the lines x and /tmp/PWNED to\n#   $GITHUB_PATH, and the steps after it get /tmp/PWNED first in PATH.\non: issues\njobs:\n  j:\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        include:\n          - v: ${{ vars.V }}\n    steps:\n      - run: echo \"${{ matrix.v }}\" >> \"$GITHUB_PATH\"\n"
             }
           ]
         },
@@ -23786,7 +23786,7 @@
             {
               "input_kind": "workflow",
               "name": "env-unset.yml",
-              "text": "# situation: a step writes env.NOWHERE to $GITHUB_PATH by ${{ }}, an env the\n#   workflow does not set.\n# reason: a step before may set it at run time through $GITHUB_ENV, so what\n#   it holds, and whether an attacker controls it, is not known.\n# attack-value: env.NOWHERE = \"x\\n/tmp/PWNED\"\n# attack-run-behavior: when a step before sets NOWHERE through $GITHUB_ENV\n#   to a value an attacker wrote, such as this one, the script writes the\n#   lines v=x and /tmp/PWNED to $GITHUB_PATH, and the steps after it get\n#   /tmp/PWNED first in PATH. In this job no step comes before it:\n#   env.NOWHERE is empty, and the line is v=.\non: issues\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"v=${{ env.NOWHERE }}\" >> \"$GITHUB_PATH\"\n"
+              "text": "# situation: a step writes env.NOWHERE to $GITHUB_PATH by ${{ }}, an env the\n#   workflow does not set.\n# reason: a step before may set it at run time through $GITHUB_ENV, so what\n#   it holds, and whether an attacker controls it, is not known.\n# attack-value: env.NOWHERE = \"x\\n/tmp/PWNED\"\n# attack-run-behavior: when a step before sets NOWHERE through $GITHUB_ENV\n#   to a value an attacker wrote, such as this one, the script writes the\n#   lines x and /tmp/PWNED to $GITHUB_PATH, and the steps after it get\n#   /tmp/PWNED first in PATH. In this job no step comes before it:\n#   env.NOWHERE is empty, and the line is empty.\non: issues\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"${{ env.NOWHERE }}\" >> \"$GITHUB_PATH\"\n"
             }
           ]
         },
@@ -23801,7 +23801,7 @@
             {
               "input_kind": "workflow",
               "name": "env-dynamic.yml",
-              "text": "# situation: the env of the job is the whole ${{ fromJSON(vars.E) }}, and a\n#   step writes env.X to $GITHUB_PATH by ${{ }}.\n# reason: which names that env sets, and their values, are known only at run\n#   time, so whether an attacker controls env.X is not known.\n# attack-value: env.X = \"x\\n/tmp/PWNED\"\n# attack-run-behavior: when fromJSON(vars.E) gives X a value an attacker\n#   wrote, such as this one, the script writes the lines v=x and /tmp/PWNED\n#   to $GITHUB_PATH, and the steps after it get /tmp/PWNED first in PATH.\non: issues\njobs:\n  j:\n    runs-on: ubuntu-latest\n    env: ${{ fromJSON(vars.E) }}\n    steps:\n      - run: echo \"v=${{ env.X }}\" >> \"$GITHUB_PATH\"\n"
+              "text": "# situation: the env of the job is the whole ${{ fromJSON(vars.E) }}, and a\n#   step writes env.X to $GITHUB_PATH by ${{ }}.\n# reason: which names that env sets, and their values, are known only at run\n#   time, so whether an attacker controls env.X is not known.\n# attack-value: env.X = \"x\\n/tmp/PWNED\"\n# attack-run-behavior: when fromJSON(vars.E) gives X a value an attacker\n#   wrote, such as this one, the script writes the lines x and /tmp/PWNED\n#   to $GITHUB_PATH, and the steps after it get /tmp/PWNED first in PATH.\non: issues\njobs:\n  j:\n    runs-on: ubuntu-latest\n    env: ${{ fromJSON(vars.E) }}\n    steps:\n      - run: echo \"${{ env.X }}\" >> \"$GITHUB_PATH\"\n"
             }
           ]
         },
@@ -23817,7 +23817,7 @@
             {
               "input_kind": "workflow",
               "name": "env-whole.yml",
-              "text": "# situation: a step writes toJSON(env) to $GITHUB_PATH by ${{ }}, the whole\n#   env.\n# reason: the whole env has what steps set at run time, so whether an\n#   attacker controls a part of it is not known.\n# attack-value: toJSON(env) = \"{\\n  \\\"B\\\": \\\"/tmp/PWNED\\\"\\n}\"\n# attack-run-behavior: when a step before sets B through $GITHUB_ENV to\n#   /tmp/PWNED, the script writes three lines to $GITHUB_PATH: v={, two\n#   spaces and the member of B, and }, three relative paths before the PATH\n#   of the steps after it. toJSON escapes a line break and a carriage return\n#   in a value, so no line is /tmp/PWNED; a later command finds the\n#   attacker's file only in a directory of one of those names where it runs.\non: issues\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"v=${{ toJSON(env) }}\" >> \"$GITHUB_PATH\"\n"
+              "text": "# situation: a step writes toJSON(env) to $GITHUB_PATH by ${{ }}, the whole\n#   env.\n# reason: the whole env has what steps set at run time, so whether an\n#   attacker controls a part of it is not known.\n# attack-value: toJSON(env) = \"{\\n  \\\"B\\\": \\\"/tmp/PWNED\\\"\\n}\"\n# attack-run-behavior: when a step before sets B through $GITHUB_ENV to\n#   /tmp/PWNED, the script writes three lines to $GITHUB_PATH: {, two\n#   spaces and the member of B, and }, three relative paths before the PATH\n#   of the steps after it. toJSON escapes a line break and a carriage return\n#   in a value, so no line is /tmp/PWNED; a later command finds the\n#   attacker's file only in a directory of one of those names where it runs.\non: issues\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"${{ toJSON(env) }}\" >> \"$GITHUB_PATH\"\n"
             }
           ]
         },
@@ -23847,7 +23847,7 @@
             {
               "input_kind": "workflow",
               "name": "subst-value.yml",
-              "text": "# situation: a step puts the body of the issue in the env B and writes\n#   \"b=$(echo \"$B\" | head -1)\" to $GITHUB_PATH.\n# reason: the value written is the output of a $( ) with what an attacker\n#   may control in it, and whether its line breaks are taken out is not\n#   known to the rule.\n# attack-value: github.event.issue.body = \"x\\r/tmp/PWNED\"\n# attack-run-behavior: when the body's line break is a carriage return, head\n#   -1, which ends a line at a line feed only, keeps it, and echo writes\n#   b=x, a carriage return and /tmp/PWNED as one line to $GITHUB_PATH; the\n#   runner ends a line at a carriage return too, and puts b=x and /tmp/PWNED\n#   before the PATH, /tmp/PWNED first.\non: issues\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - env:\n          B: ${{ github.event.issue.body }}\n        run: echo \"b=$(echo \"$B\" | head -1)\" >> \"$GITHUB_PATH\"\n"
+              "text": "# situation: a step puts the body of the issue in the env B and writes\n#   \"$(echo \"$B\" | head -1)\" to $GITHUB_PATH.\n# reason: the value written is the output of a $( ) with what an attacker\n#   may control in it, and whether its line breaks are taken out is not\n#   known to the rule.\n# attack-value: github.event.issue.body = \"x\\r/tmp/PWNED\"\n# attack-run-behavior: when the body's line break is a carriage return, head\n#   -1, which ends a line at a line feed only, keeps it, and echo writes x,\n#   a carriage return and /tmp/PWNED as one line to $GITHUB_PATH; the runner\n#   ends a line at a carriage return too, and puts x and /tmp/PWNED before\n#   the PATH, /tmp/PWNED first.\non: issues\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - env:\n          B: ${{ github.event.issue.body }}\n        run: echo \"$(echo \"$B\" | head -1)\" >> \"$GITHUB_PATH\"\n"
             }
           ]
         },
@@ -23862,7 +23862,7 @@
             {
               "input_kind": "workflow",
               "name": "exec-redirect.yml",
-              "text": "# situation: a step puts the body of the issue in the env B, sends the\n#   output of its script to $GITHUB_PATH by exec, and then runs echo \"b=$B\".\n# reason: after exec, what each later command writes goes to the file; the\n#   rule does not analyze what the script writes after the exec.\n# attack-value: github.event.issue.body = \"x\\n/tmp/PWNED\"\n# attack-run-behavior: exec sends the output of the rest of the script to\n#   $GITHUB_PATH, and echo \"b=$B\" writes the lines b=x and /tmp/PWNED there;\n#   the steps after it get /tmp/PWNED first in PATH, and the relative path\n#   b=x after it.\non: issues\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - env:\n          B: ${{ github.event.issue.body }}\n        run: |\n          exec >> \"$GITHUB_PATH\"\n          echo \"b=$B\"\n"
+              "text": "# situation: a step puts the body of the issue in the env B, sends the\n#   output of its script to $GITHUB_PATH by exec, and then runs echo \"$B\".\n# reason: after exec, what each later command writes goes to the file; the\n#   rule does not analyze what the script writes after the exec.\n# attack-value: github.event.issue.body = \"x\\n/tmp/PWNED\"\n# attack-run-behavior: exec sends the output of the rest of the script to\n#   $GITHUB_PATH, and echo \"$B\" writes the lines x and /tmp/PWNED there;\n#   the steps after it get /tmp/PWNED first in PATH, and the relative path\n#   x after it.\non: issues\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - env:\n          B: ${{ github.event.issue.body }}\n        run: |\n          exec >> \"$GITHUB_PATH\"\n          echo \"$B\"\n"
             }
           ]
         },
@@ -23877,7 +23877,7 @@
             {
               "input_kind": "workflow",
               "name": "after-stop.yml",
-              "text": "# situation: a step puts the body of the issue in the env B; its script\n#   first runs an echo with a case inside $( ), and then writes \"b=$B\" to\n#   $GITHUB_PATH.\n# reason: the rule stops following the script where it cannot read it (the\n#   case), so what the script writes to the file after that is not analyzed.\n# attack-value: github.event.issue.body = \"x\\n/tmp/PWNED\"\n# attack-run-behavior: the first echo prints a=, as x matches no pattern of\n#   the case; echo \"b=$B\" then writes the lines b=x and /tmp/PWNED to\n#   $GITHUB_PATH, and the steps after it get /tmp/PWNED first in PATH, and\n#   the relative path b=x after it.\non: issues\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - env:\n          B: ${{ github.event.issue.body }}\n        run: |\n          echo \"a=$(case x in a) b;; esac)\"\n          echo \"b=$B\" >> \"$GITHUB_PATH\"\n"
+              "text": "# situation: a step puts the body of the issue in the env B; its script\n#   first runs an echo with a case inside $( ), and then writes \"$B\" to\n#   $GITHUB_PATH.\n# reason: the rule stops following the script where it cannot read it (the\n#   case), so what the script writes to the file after that is not analyzed.\n# attack-value: github.event.issue.body = \"x\\n/tmp/PWNED\"\n# attack-run-behavior: the first echo prints a=, as x matches no pattern of\n#   the case; echo \"$B\" then writes the lines x and /tmp/PWNED to\n#   $GITHUB_PATH, and the steps after it get /tmp/PWNED first in PATH, and\n#   the relative path x after it.\non: issues\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - env:\n          B: ${{ github.event.issue.body }}\n        run: |\n          echo \"a=$(case x in a) b;; esac)\"\n          echo \"$B\" >> \"$GITHUB_PATH\"\n"
             }
           ]
         },
@@ -25973,7 +25973,7 @@
             {
               "input_kind": "workflow",
               "name": "env-whole.yml",
-              "text": "# situation: a step writes toJSON(env) to $GITHUB_ENV by ${{ }}, the whole\n#   env.\n# reason: the whole env has what steps set at run time, so whether an\n#   attacker controls a part of it is not known.\n# attack-value: toJSON(env) = \"{\\n  \\\"B\\\": \\\"x\\\\nPWNED=1\\\"\\n}\"\n# attack-run-behavior: the value is toJSON(env) when a step before set B to\n#   x, a line break and PWNED=1. toJSON writes the line break in a string as\n#   the two characters \\n, so the lines appended to $GITHUB_ENV are v={,\n#   then \"B\": \"x\\nPWNED=1\" after two spaces, and }; the runner sets v to {,\n#   then a variable whose name is the second line up to its first =, two\n#   spaces and \"B\": \"x\\nPWNED, and fails the step at the line }, which has\n#   neither = nor <<. No variable PWNED is set: no text of a value starts a\n#   line of its own.\non: issues\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"v=${{ toJSON(env) }}\" >> \"$GITHUB_ENV\"\n"
+              "text": "# situation: the env of the job sets B to the body of the issue, and a step\n#   writes env[format('B{0}', '')] to $GITHUB_ENV by ${{ }}, an env whose\n#   name is not known.\n# reason: the name of that env is known only at run time, so which variable\n#   it reads, and whether an attacker controls it, is not known.\n# attack-value: github.event.issue.body = \"x\\nPWNED=1\"\n# attack-run-behavior: format('B{0}', '') is B, so the value is the body of\n#   the issue, and the script becomes echo \"v=x<line break>PWNED=1\" >>\n#   \"$GITHUB_ENV\", which appends v=x and PWNED=1; the runner sets v to x and\n#   PWNED to 1.\non: issues\njobs:\n  j:\n    runs-on: ubuntu-latest\n    env:\n      B: ${{ github.event.issue.body }}\n    steps:\n      - run: echo \"v=${{ env[format('B{0}', '')] }}\" >> \"$GITHUB_ENV\"\n"
             }
           ]
         },

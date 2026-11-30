@@ -5,12 +5,12 @@
 # attack-value: env.NOWHERE = "x\n/tmp/PWNED"
 # attack-run-behavior: when a step before sets NOWHERE through $GITHUB_ENV
 #   to a value an attacker wrote, such as this one, the script writes the
-#   lines v=x and /tmp/PWNED to $GITHUB_PATH, and the steps after it get
+#   lines x and /tmp/PWNED to $GITHUB_PATH, and the steps after it get
 #   /tmp/PWNED first in PATH. In this job no step comes before it:
-#   env.NOWHERE is empty, and the line is v=.
+#   env.NOWHERE is empty, and the line is empty.
 on: issues
 jobs:
   j:
     runs-on: ubuntu-latest
     steps:
-      - run: echo "v=${{ env.NOWHERE }}" >> "$GITHUB_PATH"
+      - run: echo "${{ env.NOWHERE }}" >> "$GITHUB_PATH"

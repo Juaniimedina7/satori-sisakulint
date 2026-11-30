@@ -3584,7 +3584,7 @@
 
 ### threat
 
-- precondition attacker-writes: the value is one an attacker writes: a title, a body, a comment, a commit message, a branch name
+- precondition attacker-writes: the value is one an attacker writes on an issue, a pull request, a comment, a commit or a branch: a title, a body, a comment, a commit message, a branch name; the title of a wiki page is not one of them and is covered by wiki-open
   - observed: 2026-09-25, runner 2.337.0: GitHub accepted a branch named with \$( ) and \${IFS}; written into run as github.head_ref, the command in it ran
   - cites:
     - <https://docs.github.com/en/actions/concepts/security/script-injections>
@@ -8518,7 +8518,7 @@
 
 ### threat
 
-- precondition attacker-writes: the value is one an attacker writes: a title, a body, a comment, a commit message, a branch name
+- precondition attacker-writes: the value is one an attacker writes on an issue, a pull request, a comment, a commit or a branch: a title, a body, a comment, a commit message, a branch name; the title of a wiki page is not one of them and is covered by wiki-open
   - observed: 2026-09-25, runner 2.337.0: GitHub accepted a branch named with \$( ) and \${IFS}; written into run as github.head_ref, the command in it ran
   - cites:
     - <https://docs.github.com/en/actions/concepts/security/script-injections>
@@ -32156,7 +32156,7 @@
   - cites:
     - <https://www.gnu.org/software/bash/manual/html_node/Shell-Operation.html>
     - <https://www.gnu.org/software/bash/manual/html_node/Bourne-Shell-Builtins.html>
-- precondition attacker-writes: the value is one an attacker writes: a title, a body, a comment, a commit message, a branch name
+- precondition attacker-writes: the value is one an attacker writes on an issue, a pull request, a comment, a commit or a branch: a title, a body, a comment, a commit message, a branch name; the title of a wiki page is not one of them and is covered by wiki-open
   - observed: 2026-09-25, runner 2.337.0: GitHub accepted a branch named with \$( ) and \${IFS}; written into run as github.head_ref, the command in it ran
   - cites:
     - <https://docs.github.com/en/actions/concepts/security/script-injections>
@@ -39386,9 +39386,9 @@
     #   $GITHUB_OUTPUT.
     # attack-value: steps.s.outputs.o = "x\n/tmp/PWNED"
     # attack-run-behavior: when the step s writes to o a value an attacker
-    #   wrote, such as this one, the script writes the lines v=x and /tmp/PWNED
+    #   wrote, such as this one, the script writes the lines x and /tmp/PWNED
     #   to $GITHUB_PATH, and the steps after it get /tmp/PWNED first in PATH. As
-    #   written, s writes o=x, and the line is v=x.
+    #   written, s writes o=x, and the line is x.
     on: issues
     jobs:
       j:
@@ -39396,7 +39396,7 @@
         steps:
           - id: s
             run: echo "o=x" >> "$GITHUB_OUTPUT"
-          - run: echo "v=${{ steps.s.outputs.o }}" >> "$GITHUB_PATH"
+          - run: echo "${{ steps.s.outputs.o }}" >> "$GITHUB_PATH"
     ```
 - step-output-local-action: the output of a step that uses a local action (./, in the workspace of the job, which is the repository that the job checks out; \$/, the repository of the action)
   - disposition: todo (needs: repo-file)
@@ -39413,7 +39413,7 @@
     # attack-value: steps.s.outputs.o = "x\n/tmp/PWNED"
     # attack-run-behavior: when ./.github/actions/a sets o from a value an
     #   attacker wrote, such as the issue's body, the script writes the lines
-    #   v=x and /tmp/PWNED to $GITHUB_PATH, and the steps after it get
+    #   x and /tmp/PWNED to $GITHUB_PATH, and the steps after it get
     #   /tmp/PWNED first in PATH.
     on: issues
     jobs:
@@ -39422,7 +39422,7 @@
         steps:
           - id: s
             uses: ./.github/actions/a
-          - run: echo "v=${{ steps.s.outputs.o }}" >> "$GITHUB_PATH"
+          - run: echo "${{ steps.s.outputs.o }}" >> "$GITHUB_PATH"
     ```
 - step-output-remote-action: the output of a step that uses an action of another repository
   - disposition: todo (needs: fact)
@@ -39437,7 +39437,7 @@
     #   as a fact.
     # attack-value: steps.s.outputs.o = "x\n/tmp/PWNED"
     # attack-run-behavior: when some/action@v1 sets o from a value an attacker
-    #   wrote, such as the issue's body, the script writes the lines v=x and
+    #   wrote, such as the issue's body, the script writes the lines x and
     #   /tmp/PWNED to $GITHUB_PATH, and the steps after it get /tmp/PWNED first
     #   in PATH.
     on: issues
@@ -39447,7 +39447,7 @@
         steps:
           - id: s
             uses: some/action@v1
-          - run: echo "v=${{ steps.s.outputs.o }}" >> "$GITHUB_PATH"
+          - run: echo "${{ steps.s.outputs.o }}" >> "$GITHUB_PATH"
     ```
 - step-output-docker: the output of a step that runs a Docker image (docker://), which the image writes at run time
   - disposition: limitation (decided by: run-time)
@@ -39461,7 +39461,7 @@
     # attack-value: steps.s.outputs.o = "x\n/tmp/PWNED"
     # attack-run-behavior: when the program of docker://alpine:3 writes to o a
     #   value an attacker wrote, such as this one, the script writes the lines
-    #   v=x and /tmp/PWNED to $GITHUB_PATH, and the steps after it get
+    #   x and /tmp/PWNED to $GITHUB_PATH, and the steps after it get
     #   /tmp/PWNED first in PATH.
     on: issues
     jobs:
@@ -39470,7 +39470,7 @@
         steps:
           - id: s
             uses: docker://alpine:3
-          - run: echo "v=${{ steps.s.outputs.o }}" >> "$GITHUB_PATH"
+          - run: echo "${{ steps.s.outputs.o }}" >> "$GITHUB_PATH"
     ```
 - job-output: the output of another job of the workflow (needs.&lt;id>.outputs)
   - disposition: todo (needs: same-file)
@@ -39486,9 +39486,9 @@
     #   of a file.
     # attack-value: needs.a.outputs.o = "x\n/tmp/PWNED"
     # attack-run-behavior: when the step s writes to o a value an attacker
-    #   wrote, such as this one, the script of b writes the lines v=x and
+    #   wrote, such as this one, the script of b writes the lines x and
     #   /tmp/PWNED to $GITHUB_PATH, and the steps after it get /tmp/PWNED first
-    #   in PATH. As written, s writes o=x, and the line is v=x.
+    #   in PATH. As written, s writes o=x, and the line is x.
     on: issues
     jobs:
       a:
@@ -39502,7 +39502,7 @@
         needs: a
         runs-on: ubuntu-latest
         steps:
-          - run: echo "v=${{ needs.a.outputs.o }}" >> "$GITHUB_PATH"
+          - run: echo "${{ needs.a.outputs.o }}" >> "$GITHUB_PATH"
     ```
 - job-output-local-call: the output of a job that calls a reusable workflow of the same repository
   - disposition: todo (needs: repo-file)
@@ -39520,7 +39520,7 @@
     # attack-value: needs.a.outputs.o = "x\n/tmp/PWNED"
     # attack-run-behavior: when ./.github/workflows/w.yml sets o from a value an
     #   attacker wrote, such as the issue's body, the script writes the lines
-    #   v=x and /tmp/PWNED to $GITHUB_PATH, and the steps after it get
+    #   x and /tmp/PWNED to $GITHUB_PATH, and the steps after it get
     #   /tmp/PWNED first in PATH.
     on: issues
     jobs:
@@ -39530,7 +39530,7 @@
         needs: a
         runs-on: ubuntu-latest
         steps:
-          - run: echo "v=${{ needs.a.outputs.o }}" >> "$GITHUB_PATH"
+          - run: echo "${{ needs.a.outputs.o }}" >> "$GITHUB_PATH"
     ```
 - job-output-remote-call: the output of a job that calls a reusable workflow of another repository
   - disposition: todo (needs: fact)
@@ -39546,7 +39546,7 @@
     # attack-value: needs.a.outputs.o = "x\n/tmp/PWNED"
     # attack-run-behavior: when some/repo/.github/workflows/w.yml@v1 sets o from
     #   a value an attacker wrote, such as the issue's body, the script writes
-    #   the lines v=x and /tmp/PWNED to $GITHUB_PATH, and the steps after it get
+    #   the lines x and /tmp/PWNED to $GITHUB_PATH, and the steps after it get
     #   /tmp/PWNED first in PATH.
     on: issues
     jobs:
@@ -39556,7 +39556,7 @@
         needs: a
         runs-on: ubuntu-latest
         steps:
-          - run: echo "v=${{ needs.a.outputs.o }}" >> "$GITHUB_PATH"
+          - run: echo "${{ needs.a.outputs.o }}" >> "$GITHUB_PATH"
     ```
 - input-dispatch: an input of workflow_dispatch (inputs, github.event.inputs): whoever dispatches the workflow chooses the value of the input. A credential whose only write access is to the permission Actions can dispatch the workflow, and the credential premise keeps the holder of such a credential as a possible attacker; the linter does not know whether such a credential exists or who holds it. The rule reports the value in a job with an environment that has required reviewers too, where a required reviewer of the environment can stop the run
   - disposition: limitation (decided by: dispatcher)
@@ -39571,7 +39571,7 @@
     # attack-value: inputs.x = "x\n/tmp/PWNED"
     # attack-run-behavior: when an attacker with a credential whose only write
     #   access is to the permission Actions dispatches the workflow and gives the
-    #   value as x, both expressions hold it, and the script writes the lines v=x,
+    #   value as x, both expressions hold it, and the script writes the lines x,
     #   "/tmp/PWNED x" and /tmp/PWNED to $GITHUB_PATH; the steps after it get
     #   /tmp/PWNED first in PATH.
     on:
@@ -39582,7 +39582,7 @@
       j:
         runs-on: ubuntu-latest
         steps:
-          - run: echo "v=${{ inputs.x }} ${{ github.event.inputs.x }}" >> "$GITHUB_PATH"
+          - run: echo "${{ inputs.x }} ${{ github.event.inputs.x }}" >> "$GITHUB_PATH"
     ```
 - input-call: an input of a reusable workflow or a composite action (inputs), which the caller gives
   - disposition: todo (needs: repo-file, fact)
@@ -39600,7 +39600,7 @@
     #   read.
     # attack-value: inputs.x = "x\n/tmp/PWNED"
     # attack-run-behavior: when a caller gives x a value an attacker wrote, such
-    #   as the body of an issue on issues, the script writes the lines v=x and
+    #   as the body of an issue on issues, the script writes the lines x and
     #   /tmp/PWNED to $GITHUB_PATH, and the steps after it get /tmp/PWNED first
     #   in PATH.
     on:
@@ -39612,7 +39612,7 @@
       j:
         runs-on: ubuntu-latest
         steps:
-          - run: echo "v=${{ inputs.x }}" >> "$GITHUB_PATH"
+          - run: echo "${{ inputs.x }}" >> "$GITHUB_PATH"
     ```
 - matrix: a value of a matrix that is not written out in the workflow, in a matrix where a \${{ }} gives values (a matrix value written out of letters, digits and -\_.,:/@+= alone is no code)
   - disposition: todo (needs: same-file)
@@ -39624,7 +39624,7 @@
     #   attacker controls it is not known.
     # attack-value: matrix.v = "x\n/tmp/PWNED"
     # attack-run-behavior: when vars.V holds a value an attacker wrote, such as
-    #   this one, the script writes the lines v=x and /tmp/PWNED to
+    #   this one, the script writes the lines x and /tmp/PWNED to
     #   $GITHUB_PATH, and the steps after it get /tmp/PWNED first in PATH.
     on: issues
     jobs:
@@ -39635,7 +39635,7 @@
             include:
               - v: ${{ vars.V }}
         steps:
-          - run: echo "v=${{ matrix.v }}" >> "$GITHUB_PATH"
+          - run: echo "${{ matrix.v }}" >> "$GITHUB_PATH"
     ```
 - env-unset: an env the workflow does not set, which a step before may set at run time (\$GITHUB_ENV)
   - disposition: todo (needs: same-file, fact)
@@ -39648,15 +39648,15 @@
     # attack-value: env.NOWHERE = "x\n/tmp/PWNED"
     # attack-run-behavior: when a step before sets NOWHERE through $GITHUB_ENV
     #   to a value an attacker wrote, such as this one, the script writes the
-    #   lines v=x and /tmp/PWNED to $GITHUB_PATH, and the steps after it get
+    #   lines x and /tmp/PWNED to $GITHUB_PATH, and the steps after it get
     #   /tmp/PWNED first in PATH. In this job no step comes before it:
-    #   env.NOWHERE is empty, and the line is v=.
+    #   env.NOWHERE is empty, and the line is empty.
     on: issues
     jobs:
       j:
         runs-on: ubuntu-latest
         steps:
-          - run: echo "v=${{ env.NOWHERE }}" >> "$GITHUB_PATH"
+          - run: echo "${{ env.NOWHERE }}" >> "$GITHUB_PATH"
     ```
 - env-dynamic: a variable of the env of the workflow, a job or a step, where the whole env of the workflow, the job or the step is one \${{ }}
   - disposition: todo (needs: same-file)
@@ -39668,7 +39668,7 @@
     #   time, so whether an attacker controls env.X is not known.
     # attack-value: env.X = "x\n/tmp/PWNED"
     # attack-run-behavior: when fromJSON(vars.E) gives X a value an attacker
-    #   wrote, such as this one, the script writes the lines v=x and /tmp/PWNED
+    #   wrote, such as this one, the script writes the lines x and /tmp/PWNED
     #   to $GITHUB_PATH, and the steps after it get /tmp/PWNED first in PATH.
     on: issues
     jobs:
@@ -39676,7 +39676,7 @@
         runs-on: ubuntu-latest
         env: ${{ fromJSON(vars.E) }}
         steps:
-          - run: echo "v=${{ env.X }}" >> "$GITHUB_PATH"
+          - run: echo "${{ env.X }}" >> "$GITHUB_PATH"
     ```
 - env-whole: the whole env (toJSON(env)), or an env whose name is not known, which has what steps set at run time
   - disposition: todo (needs: same-file, fact)
@@ -39688,7 +39688,7 @@
     #   attacker controls a part of it is not known.
     # attack-value: toJSON(env) = "{\n  \"B\": \"/tmp/PWNED\"\n}"
     # attack-run-behavior: when a step before sets B through $GITHUB_ENV to
-    #   /tmp/PWNED, the script writes three lines to $GITHUB_PATH: v={, two
+    #   /tmp/PWNED, the script writes three lines to $GITHUB_PATH: {, two
     #   spaces and the member of B, and }, three relative paths before the PATH
     #   of the steps after it. toJSON escapes a line break and a carriage return
     #   in a value, so no line is /tmp/PWNED; a later command finds the
@@ -39698,7 +39698,7 @@
       j:
         runs-on: ubuntu-latest
         steps:
-          - run: echo "v=${{ toJSON(env) }}" >> "$GITHUB_PATH"
+          - run: echo "${{ toJSON(env) }}" >> "$GITHUB_PATH"
     ```
 - writer-unknown: what a command other than echo, printf and cat writes to the environment file, with what an attacker may control in the arguments of the command or in what a pipe gives the command; and also what the echo of dash writes of a value, what printf writes of a value split into more arguments, a write inside a case statement of the shell, and a write to the environment file that the script names in a way the rule does not read
   - disposition: todo (needs: same-file)
@@ -39727,16 +39727,16 @@
   - example: subst-value.yml (workflow, inconclusive)
     ```yaml
     # situation: a step puts the body of the issue in the env B and writes
-    #   "b=$(echo "$B" | head -1)" to $GITHUB_PATH.
+    #   "$(echo "$B" | head -1)" to $GITHUB_PATH.
     # reason: the value written is the output of a $( ) with what an attacker
     #   may control in it, and whether its line breaks are taken out is not
     #   known to the rule.
     # attack-value: github.event.issue.body = "x\r/tmp/PWNED"
     # attack-run-behavior: when the body's line break is a carriage return, head
-    #   -1, which ends a line at a line feed only, keeps it, and echo writes
-    #   b=x, a carriage return and /tmp/PWNED as one line to $GITHUB_PATH; the
-    #   runner ends a line at a carriage return too, and puts b=x and /tmp/PWNED
-    #   before the PATH, /tmp/PWNED first.
+    #   -1, which ends a line at a line feed only, keeps it, and echo writes x,
+    #   a carriage return and /tmp/PWNED as one line to $GITHUB_PATH; the runner
+    #   ends a line at a carriage return too, and puts x and /tmp/PWNED before
+    #   the PATH, /tmp/PWNED first.
     on: issues
     jobs:
       j:
@@ -39744,21 +39744,21 @@
         steps:
           - env:
               B: ${{ github.event.issue.body }}
-            run: echo "b=$(echo "$B" | head -1)" >> "$GITHUB_PATH"
+            run: echo "$(echo "$B" | head -1)" >> "$GITHUB_PATH"
     ```
 - exec-redirect: what the script writes after exec sends its output to the environment file
   - disposition: todo (needs: same-file)
   - example: exec-redirect.yml (workflow, inconclusive)
     ```yaml
     # situation: a step puts the body of the issue in the env B, sends the
-    #   output of its script to $GITHUB_PATH by exec, and then runs echo "b=$B".
+    #   output of its script to $GITHUB_PATH by exec, and then runs echo "$B".
     # reason: after exec, what each later command writes goes to the file; the
     #   rule does not analyze what the script writes after the exec.
     # attack-value: github.event.issue.body = "x\n/tmp/PWNED"
     # attack-run-behavior: exec sends the output of the rest of the script to
-    #   $GITHUB_PATH, and echo "b=$B" writes the lines b=x and /tmp/PWNED there;
+    #   $GITHUB_PATH, and echo "$B" writes the lines x and /tmp/PWNED there;
     #   the steps after it get /tmp/PWNED first in PATH, and the relative path
-    #   b=x after it.
+    #   x after it.
     on: issues
     jobs:
       j:
@@ -39768,22 +39768,22 @@
               B: ${{ github.event.issue.body }}
             run: |
               exec >> "$GITHUB_PATH"
-              echo "b=$B"
+              echo "$B"
     ```
 - after-stop: what the script writes to the environment file after the point where the rule stops following the script
   - disposition: todo (needs: same-file)
   - example: after-stop.yml (workflow, inconclusive)
     ```yaml
     # situation: a step puts the body of the issue in the env B; its script
-    #   first runs an echo with a case inside $( ), and then writes "b=$B" to
+    #   first runs an echo with a case inside $( ), and then writes "$B" to
     #   $GITHUB_PATH.
     # reason: the rule stops following the script where it cannot read it (the
     #   case), so what the script writes to the file after that is not analyzed.
     # attack-value: github.event.issue.body = "x\n/tmp/PWNED"
     # attack-run-behavior: the first echo prints a=, as x matches no pattern of
-    #   the case; echo "b=$B" then writes the lines b=x and /tmp/PWNED to
+    #   the case; echo "$B" then writes the lines x and /tmp/PWNED to
     #   $GITHUB_PATH, and the steps after it get /tmp/PWNED first in PATH, and
-    #   the relative path b=x after it.
+    #   the relative path x after it.
     on: issues
     jobs:
       j:
@@ -39793,7 +39793,7 @@
               B: ${{ github.event.issue.body }}
             run: |
               echo "a=$(case x in a) b;; esac)"
-              echo "b=$B" >> "$GITHUB_PATH"
+              echo "$B" >> "$GITHUB_PATH"
     ```
 - call-body-unknown: a call of a function after the rule has read the bodies of the functions at 4,096 calls in the script, such as a call after a chain of functions in which each function calls the next function twice (f1() { f0; f0; }; ... f13() { f12; f12; }; f13; w): the rule does not read the bodies of the functions at the calls past the 4,096 calls, so the rule does not decide the assignments, the writes, the prints and the requests in the bodies of the functions at the calls past the 4,096 calls
   - disposition: todo (needs: same-file)
@@ -40415,7 +40415,7 @@
 - precondition attacker-executable: an executable of the attacker's is in the directory: the tree of a pull request checked out, an artifact, a cache; the rule does not look for it, and reports the write alone
   - cites:
     - <https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target>
-- precondition attacker-writes: the value is one an attacker writes: a title, a body, a comment, a commit message, a branch name
+- precondition attacker-writes: the value is one an attacker writes on an issue, a pull request, a comment, a commit or a branch: a title, a body, a comment, a commit message, a branch name; the title of a wiki page is not one of them and is covered by wiki-open
   - observed: 2026-09-25, runner 2.337.0: GitHub accepted a branch named with \$( ) and \${IFS}; written into run as github.head_ref, the command in it ran
   - cites:
     - <https://docs.github.com/en/actions/concepts/security/script-injections>
@@ -43077,25 +43077,24 @@
   - disposition: todo (needs: same-file, fact)
   - example: env-whole.yml (workflow, inconclusive)
     ```yaml
-    # situation: a step writes toJSON(env) to $GITHUB_ENV by ${{ }}, the whole
-    #   env.
-    # reason: the whole env has what steps set at run time, so whether an
-    #   attacker controls a part of it is not known.
-    # attack-value: toJSON(env) = "{\n  \"B\": \"x\\nPWNED=1\"\n}"
-    # attack-run-behavior: the value is toJSON(env) when a step before set B to
-    #   x, a line break and PWNED=1. toJSON writes the line break in a string as
-    #   the two characters \n, so the lines appended to $GITHUB_ENV are v={,
-    #   then "B": "x\nPWNED=1" after two spaces, and }; the runner sets v to {,
-    #   then a variable whose name is the second line up to its first =, two
-    #   spaces and "B": "x\nPWNED, and fails the step at the line }, which has
-    #   neither = nor <<. No variable PWNED is set: no text of a value starts a
-    #   line of its own.
+    # situation: the env of the job sets B to the body of the issue, and a step
+    #   writes env[format('B{0}', '')] to $GITHUB_ENV by ${{ }}, an env whose
+    #   name is not known.
+    # reason: the name of that env is known only at run time, so which variable
+    #   it reads, and whether an attacker controls it, is not known.
+    # attack-value: github.event.issue.body = "x\nPWNED=1"
+    # attack-run-behavior: format('B{0}', '') is B, so the value is the body of
+    #   the issue, and the script becomes echo "v=x<line break>PWNED=1" >>
+    #   "$GITHUB_ENV", which appends v=x and PWNED=1; the runner sets v to x and
+    #   PWNED to 1.
     on: issues
     jobs:
       j:
         runs-on: ubuntu-latest
+        env:
+          B: ${{ github.event.issue.body }}
         steps:
-          - run: echo "v=${{ toJSON(env) }}" >> "$GITHUB_ENV"
+          - run: echo "v=${{ env[format('B{0}', '')] }}" >> "$GITHUB_ENV"
     ```
 - writer-unknown: what a command other than echo, printf and cat writes to the environment file, with what an attacker may control in the arguments of the command or in what a pipe gives the command; and also what the echo of dash writes of a value, what printf writes of a value split into more arguments, a write inside a case statement of the shell, and a write to the environment file that the script names in a way the rule does not read
   - disposition: todo (needs: same-file)

@@ -7,7 +7,7 @@
 # attack-value: inputs.x = "x\n/tmp/PWNED"
 # attack-run-behavior: when an attacker with a credential whose only write
 #   access is to the permission Actions dispatches the workflow and gives the
-#   value as x, both expressions hold it, and the script writes the lines v=x,
+#   value as x, both expressions hold it, and the script writes the lines x,
 #   "/tmp/PWNED x" and /tmp/PWNED to $GITHUB_PATH; the steps after it get
 #   /tmp/PWNED first in PATH.
 on:
@@ -18,4 +18,4 @@ jobs:
   j:
     runs-on: ubuntu-latest
     steps:
-      - run: echo "v=${{ inputs.x }} ${{ github.event.inputs.x }}" >> "$GITHUB_PATH"
+      - run: echo "${{ inputs.x }} ${{ github.event.inputs.x }}" >> "$GITHUB_PATH"

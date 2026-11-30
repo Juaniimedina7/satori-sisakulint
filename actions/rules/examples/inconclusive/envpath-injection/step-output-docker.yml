@@ -6,7 +6,7 @@
 # attack-value: steps.s.outputs.o = "x\n/tmp/PWNED"
 # attack-run-behavior: when the program of docker://alpine:3 writes to o a
 #   value an attacker wrote, such as this one, the script writes the lines
-#   v=x and /tmp/PWNED to $GITHUB_PATH, and the steps after it get
+#   x and /tmp/PWNED to $GITHUB_PATH, and the steps after it get
 #   /tmp/PWNED first in PATH.
 on: issues
 jobs:
@@ -15,4 +15,4 @@ jobs:
     steps:
       - id: s
         uses: docker://alpine:3
-      - run: echo "v=${{ steps.s.outputs.o }}" >> "$GITHUB_PATH"
+      - run: echo "${{ steps.s.outputs.o }}" >> "$GITHUB_PATH"

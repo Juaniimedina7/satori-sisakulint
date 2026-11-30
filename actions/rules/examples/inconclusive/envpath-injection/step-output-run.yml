@@ -7,9 +7,9 @@
 #   $GITHUB_OUTPUT.
 # attack-value: steps.s.outputs.o = "x\n/tmp/PWNED"
 # attack-run-behavior: when the step s writes to o a value an attacker
-#   wrote, such as this one, the script writes the lines v=x and /tmp/PWNED
+#   wrote, such as this one, the script writes the lines x and /tmp/PWNED
 #   to $GITHUB_PATH, and the steps after it get /tmp/PWNED first in PATH. As
-#   written, s writes o=x, and the line is v=x.
+#   written, s writes o=x, and the line is x.
 on: issues
 jobs:
   j:
@@ -17,4 +17,4 @@ jobs:
     steps:
       - id: s
         run: echo "o=x" >> "$GITHUB_OUTPUT"
-      - run: echo "v=${{ steps.s.outputs.o }}" >> "$GITHUB_PATH"
+      - run: echo "${{ steps.s.outputs.o }}" >> "$GITHUB_PATH"

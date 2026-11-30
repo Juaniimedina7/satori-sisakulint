@@ -314,7 +314,7 @@ actions/rules/examples/inconclusive/envvar-injection/after-stop.yml	inconclusive
 actions/rules/examples/inconclusive/envvar-injection/call-body-unknown.yml	inconclusive	harm shows
 actions/rules/examples/inconclusive/envvar-injection/env-dynamic.yml	inconclusive	harm shows
 actions/rules/examples/inconclusive/envvar-injection/env-unset.yml	inconclusive	harm shows
-actions/rules/examples/inconclusive/envvar-injection/env-whole.yml	inconclusive	not run: carrier-not-expression
+actions/rules/examples/inconclusive/envvar-injection/env-whole.yml	inconclusive	not run: other-expression
 actions/rules/examples/inconclusive/envvar-injection/exec-redirect.yml	inconclusive	harm shows
 actions/rules/examples/inconclusive/envvar-injection/exec-redirect.loop.yml	inconclusive	harm shows
 actions/rules/examples/inconclusive/envvar-injection/input-call.yml	inconclusive	harm shows

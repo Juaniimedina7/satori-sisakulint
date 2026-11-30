@@ -4,7 +4,7 @@
 #   attacker controls it is not known.
 # attack-value: matrix.v = "x\n/tmp/PWNED"
 # attack-run-behavior: when vars.V holds a value an attacker wrote, such as
-#   this one, the script writes the lines v=x and /tmp/PWNED to
+#   this one, the script writes the lines x and /tmp/PWNED to
 #   $GITHUB_PATH, and the steps after it get /tmp/PWNED first in PATH.
 on: issues
 jobs:
@@ -15,4 +15,4 @@ jobs:
         include:
           - v: ${{ vars.V }}
     steps:
-      - run: echo "v=${{ matrix.v }}" >> "$GITHUB_PATH"
+      - run: echo "${{ matrix.v }}" >> "$GITHUB_PATH"

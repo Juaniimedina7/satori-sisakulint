@@ -10,7 +10,7 @@
 #   read.
 # attack-value: inputs.x = "x\n/tmp/PWNED"
 # attack-run-behavior: when a caller gives x a value an attacker wrote, such
-#   as the body of an issue on issues, the script writes the lines v=x and
+#   as the body of an issue on issues, the script writes the lines x and
 #   /tmp/PWNED to $GITHUB_PATH, and the steps after it get /tmp/PWNED first
 #   in PATH.
 on:
@@ -22,4 +22,4 @@ jobs:
   j:
     runs-on: ubuntu-latest
     steps:
-      - run: echo "v=${{ inputs.x }}" >> "$GITHUB_PATH"
+      - run: echo "${{ inputs.x }}" >> "$GITHUB_PATH"

@@ -8,7 +8,7 @@
 # attack-value: needs.a.outputs.o = "x\n/tmp/PWNED"
 # attack-run-behavior: when some/repo/.github/workflows/w.yml@v1 sets o from
 #   a value an attacker wrote, such as the issue's body, the script writes
-#   the lines v=x and /tmp/PWNED to $GITHUB_PATH, and the steps after it get
+#   the lines x and /tmp/PWNED to $GITHUB_PATH, and the steps after it get
 #   /tmp/PWNED first in PATH.
 on: issues
 jobs:
@@ -18,4 +18,4 @@ jobs:
     needs: a
     runs-on: ubuntu-latest
     steps:
-      - run: echo "v=${{ needs.a.outputs.o }}" >> "$GITHUB_PATH"
+      - run: echo "${{ needs.a.outputs.o }}" >> "$GITHUB_PATH"

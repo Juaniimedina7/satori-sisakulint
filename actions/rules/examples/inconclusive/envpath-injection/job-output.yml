@@ -8,9 +8,9 @@
 #   of a file.
 # attack-value: needs.a.outputs.o = "x\n/tmp/PWNED"
 # attack-run-behavior: when the step s writes to o a value an attacker
-#   wrote, such as this one, the script of b writes the lines v=x and
+#   wrote, such as this one, the script of b writes the lines x and
 #   /tmp/PWNED to $GITHUB_PATH, and the steps after it get /tmp/PWNED first
-#   in PATH. As written, s writes o=x, and the line is v=x.
+#   in PATH. As written, s writes o=x, and the line is x.
 on: issues
 jobs:
   a:
@@ -24,4 +24,4 @@ jobs:
     needs: a
     runs-on: ubuntu-latest
     steps:
-      - run: echo "v=${{ needs.a.outputs.o }}" >> "$GITHUB_PATH"
+      - run: echo "${{ needs.a.outputs.o }}" >> "$GITHUB_PATH"

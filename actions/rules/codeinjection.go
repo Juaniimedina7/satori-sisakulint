@@ -295,7 +295,7 @@ func withEnvVariableKinds(forms []lint.FalsePositiveForm) []lint.FalsePositiveFo
 // no line break.
 var attackerWritesPre = lint.Precondition{
 	ID:   attackerWrites,
-	Text: "the value is one an attacker writes: a title, a body, a comment, a commit message, a branch name",
+	Text: "the value is one an attacker writes on an issue, a pull request, a comment, a commit or a branch: a title, a body, a comment, a commit message, a branch name; the title of a wiki page is not one of them and is covered by wiki-open",
 	Observed: []lint.Observation{
 		{Date: observedInjection, Runner: runner, What: "GitHub accepted a branch named with $( ) and ${IFS}; written into run as github.head_ref, the command in it ran"},
 	},
