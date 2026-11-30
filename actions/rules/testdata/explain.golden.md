@@ -59814,7 +59814,7 @@
         steps:
           - run: echo
     ```
-- runs-on-expr: a label of runs-on with a \${{ }} that refers to no input of workflow_dispatch and that the rule does not read as values written in the matrix, such as an input of workflow_call, fromJSON, or a value of the matrix in a string with other text
+- runs-on-expr: a label of runs-on with a \${{ }} that refers to no input of workflow_dispatch and that the rule does not read as values written in the matrix, such as an input of workflow_call, a value of the matrix in a string with other text, or a value of the matrix that is itself a \${{ }}
   - disposition: todo (needs: same-file)
   - example: runs-on-expr.yml (workflow, inconclusive)
     ```yaml

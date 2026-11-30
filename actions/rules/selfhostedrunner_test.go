@@ -58,6 +58,8 @@ func TestSelfHostedRunner(t *testing.T) {
 		{"list unmatched", "[self-hosted, ' x']", "", 0, 0, ""},
 		{"mapping spaces", "{labels: [' self-hosted ']}", "", 1, 0, ""},
 		{"matrix spaces", "${{ matrix.os }}", "    strategy:\n      matrix: {os: [' self-hosted']}\n", 0, 0, ""},
+		{"matrix same label twice", "${{ matrix.os }}", "    strategy:\n      matrix: {v: [1, 2], os: [self-hosted], include: [{v: 3, os: self-hosted}]}\n", 1, 0, ""},
+		{"matrix property", "${{ matrix.cfg.runner }}", "    strategy:\n      matrix:\n        include: [{cfg: {runner: self-hosted}}]\n", 1, 0, ""},
 	} {
 		src := "on: push\njobs:\n  a:\n    runs-on: " + c.runsOn + "\n" + c.strategy + "    steps:\n      - run: echo\n"
 		rep, _, _ := checkRules(t, []lint.Rule{SelfHostedRunner}, wfFile(src), exposureFacts{})

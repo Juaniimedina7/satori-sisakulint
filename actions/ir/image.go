@@ -63,7 +63,8 @@ func (x *IR) allImageSites() []*ImageSite {
 
 // containerSite is the summary of c, the container or the service named
 // service of the job j: the image written, the values of the matrix a
-// whole ${{ matrix.<name> }} takes, or an image not read. A container
+// whole ${{ }} gives for each of the values LiteralValues reads, or an
+// image not read. A container
 // without an image is none.
 func (x *IR) containerSite(j workflow.Job, c workflow.Container, kind analysis.ImageSiteKind, service string) *ImageSite {
 	if c.Image.Status != workflow.Present {
@@ -78,18 +79,20 @@ func (x *IR) containerSite(j workflow.Job, c workflow.Container, kind analysis.I
 		}
 		return s
 	}
-	vals, ok := job.MatrixValues(j, img)
-	if !ok {
-		s.inconclusiveImages = append(s.inconclusiveImages, InconclusiveImage{Text: img.Text(), Dispatch: job.DispatchInputs(x.workflow, img), At: x.handleOf(img.Base)})
+	vals, ok := job.LiteralValues(x.workflow, j, img)
+	if !ok || !allStrings(vals) {
+		s.inconclusiveImages = append(s.inconclusiveImages, InconclusiveImage{Text: img.Text(), Dispatch: job.DispatchValue(x.workflow, j, img), At: x.handleOf(img.Base)})
 		return s
 	}
+	seen := map[string]bool{}
 	for _, v := range vals {
-		if v.Parts != nil {
-			s.inconclusiveImages = append(s.inconclusiveImages, InconclusiveImage{Text: v.Text(), Dispatch: job.DispatchInputs(x.workflow, v), At: x.handleOf(v.Base)})
-			continue
+		text, _ := v.Str()
+		if seen[text] {
+			continue // another value gave the same image at img
 		}
-		if ref, ok := workflow.ImageReferenceOf(v); ok {
-			s.images = x.appendImage(s.images, ref, v, v.Text(), true)
+		seen[text] = true
+		if ref, ok := workflow.ParseImageReference(text); ok {
+			s.images = x.appendImage(s.images, ref, img, text, true)
 		}
 	}
 	return s

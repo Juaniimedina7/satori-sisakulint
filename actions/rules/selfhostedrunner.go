@@ -217,7 +217,7 @@ var selfHostedRunnerMeta = lint.Meta{
 	}),
 	InconclusiveKinds: withRemoteCalleeUnknown([]lint.InconclusiveKind{
 		{ID: inputDispatch, Text: "a label of runs-on with a ${{ }} that refers to an input of workflow_dispatch (inputs, github.event.inputs), alone or in a string with other text: " + dispatcherChooses, Disposition: lint.Limitation(lint.DeciderDispatcher)},
-		{ID: runsOnExpr, Text: "a label of runs-on with a ${{ }} that refers to no input of workflow_dispatch and that the rule does not read as values written in the matrix, such as an input of workflow_call, fromJSON, or a value of the matrix in a string with other text", Disposition: lint.Todo(lint.NeedSameFile)},
+		{ID: runsOnExpr, Text: "a label of runs-on with a ${{ }} that refers to no input of workflow_dispatch and that the rule does not read as values written in the matrix, such as an input of workflow_call, a value of the matrix in a string with other text, or a value of the matrix that is itself a ${{ }}", Disposition: lint.Todo(lint.NeedSameFile)},
 	}),
 	FalsePositiveForms: []lint.FalsePositiveForm{
 		{ID: lint.MustFalsePositiveFormID("group-access"), Text: "a job whose labels only self-hosted runners of the organization have, where all those runners are in runner groups that do not allow public repositories: GitHub does not let a public repository use any runner of such a runner group, and a runner group does not allow public repositories by default", FindingKinds: []lint.FindingKindID{kindSelfHostedRunnerPublic}, Disposition: lint.Todo(lint.NeedFact)},

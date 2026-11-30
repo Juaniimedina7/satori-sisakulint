@@ -37,10 +37,19 @@ jobs:
       credentials: {username: u, password: '${{ env.PW }}'}
     steps:
       - run: echo
+  d:
+    runs-on: x
+    container: ${{ matrix.image }}
+    strategy:
+      matrix:
+        image: [node:18, 'node@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef', node:18]
+    steps:
+      - run: echo
 `
 
-// TestImageSiteProjection: every place, the matrix's
-// values one by one, an image not read, and an image whose digest docker
+// TestImageSiteProjection: every place, the values of the matrix one by
+// one and each once, a matrix with a value not written out as an image not
+// read, an image not read, and an image whose digest docker
 // refuses, which is none.
 func TestImageSiteProjection(t *testing.T) {
 	x := newIR(t, imageWF)
@@ -61,8 +70,9 @@ func TestImageSiteProjection(t *testing.T) {
 		{"jobs.a.services.db", analysis.ImageSiteKindService, "db", []img{{"postgres@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "", true, false}}, 0},
 		{"jobs.a.steps[0].uses", analysis.ImageSiteKindStep, "", []img{{"alpine:3", "3", false, false}}, 0},
 		{"jobs.a.steps[2].uses", analysis.ImageSiteKindStep, "", nil, 0},
-		{"jobs.b.container", analysis.ImageSiteKindContainer, "", []img{{"node:18", "18", false, true}, {"node@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "", true, true}}, 1},
+		{"jobs.b.container", analysis.ImageSiteKindContainer, "", nil, 1},
 		{"jobs.c.container", analysis.ImageSiteKindContainer, "", nil, 1},
+		{"jobs.d.container", analysis.ImageSiteKindContainer, "", []img{{"node:18", "18", false, true}, {"node@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "", true, true}}, 0},
 	}
 	got := x.allImageSites()
 	if len(got) != len(want) {
@@ -117,6 +127,7 @@ func TestRegistryCredentialsProjection(t *testing.T) {
 	}{
 		{"jobs.a.container", "container", PasswordFormLiteral},
 		{"jobs.a.services.db", "services.db", PasswordFormSecret},
+		{"jobs.b.container", "container", PasswordFormOther},
 		{"jobs.c.container", "container", PasswordFormOther},
 	}
 	if len(got) != len(want) {

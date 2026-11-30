@@ -1,16 +1,15 @@
 package job
 
 import (
-	"strconv"
 	"strings"
 
 	"github.com/gh-intel/sisakulint/actions/expr"
 	"github.com/gh-intel/sisakulint/actions/workflow"
-	cst "github.com/gh-intel/sisakulint/yaml/cst/v1"
 )
 
-// RunnerLabel is a label of runs-on: as written, or a value of the matrix that
-// a whole ${{ matrix.<name> }} takes (Matrix). At is where it is written. A
+// RunnerLabel is a label of runs-on: as written, or a label a whole ${{ }}
+// gives for a value LiteralValues reads (Matrix). At is where it is written:
+// the ${{ }} for a Matrix label. A
 // label no runner can have is no RunnerLabel.
 //
 // With are the other labels of the same runs-on that the analysis knows a
@@ -26,8 +25,9 @@ type RunnerLabel struct {
 }
 
 // InconclusiveLabel is a label of runs-on that is a ${{ }} the analysis cannot read as
-// values written in the matrix, or such a value. Dispatch is whether the
-// ${{ }} has an input of workflow_dispatch (DispatchInputs): whoever
+// values written in the matrix (LiteralValues). Dispatch is whether the
+// ${{ }}, or a value of the matrix it reads, has an input of
+// workflow_dispatch (DispatchValue): whoever
 // dispatches the workflow chooses the label.
 type InconclusiveLabel struct {
 	Text     string
@@ -40,12 +40,12 @@ type InconclusiveLabel struct {
 // Dispatch.
 func runnerLabelsOf(w *workflow.Workflow, j workflow.Job) ([]RunnerLabel, []InconclusiveLabel) {
 	gap := func(s workflow.String) InconclusiveLabel {
-		return InconclusiveLabel{Text: s.Text(), At: s.Base, Dispatch: DispatchInputs(w, s)}
+		return InconclusiveLabel{Text: s.Text(), At: s.Base, Dispatch: DispatchValue(w, j, s)}
 	}
 	switch j.RunsOn.Status {
 	case workflow.Dynamic:
 		if j.RunsOn.Expr != nil {
-			if rs, ok := evaluatedLabels(j, *j.RunsOn.Expr); ok {
+			if rs, ok := evaluatedLabels(w, j, *j.RunsOn.Expr); ok {
 				return rs, nil
 			}
 			return nil, []InconclusiveLabel{gap(*j.RunsOn.Expr)}
@@ -57,8 +57,8 @@ func runnerLabelsOf(w *workflow.Workflow, j workflow.Job) ([]RunnerLabel, []Inco
 	}
 	var rs []RunnerLabel
 	var gs []InconclusiveLabel
+	taken := map[string]bool{} // the labels a ${{ }} gave, with their With
 	trim := j.RunsOnForm != workflow.RunsOnFormSequence
-	seen := map[place]bool{} // the values of the matrix taken
 	for _, l := range j.RunsOn.Value.Items {
 		if l.Parts == nil {
 			r, ok := runnerLabel(l, false, trim)
@@ -68,31 +68,16 @@ func runnerLabelsOf(w *workflow.Workflow, j workflow.Job) ([]RunnerLabel, []Inco
 			rs = append(rs, r)
 			continue
 		}
-		vals, ok := MatrixValues(j, l)
-		if !ok {
-			if ers, ok := evaluatedLabels(j, l); ok {
-				rs = append(rs, ers...)
-				continue
+		if ers, ok := evaluatedLabels(w, j, l); ok {
+			for _, r := range ers {
+				if k := labelsKey(append([]workflow.RunnerLabelName{r.Label}, r.With...)); !taken[k] {
+					taken[k] = true // another ${{ }} may give the same labels
+					rs = append(rs, r)
+				}
 			}
-			gs = append(gs, gap(l))
 			continue
 		}
-		for _, v := range vals {
-			if k := placeOf(v.Base); seen[k] {
-				continue // another label took the same values
-			} else {
-				seen[k] = true
-			}
-			if v.Parts != nil {
-				gs = append(gs, gap(v))
-				continue
-			}
-			r, ok := runnerLabel(v, true, false)
-			if !ok {
-				continue // that value's job runs on no runner
-			}
-			rs = append(rs, r)
-		}
+		gs = append(gs, gap(l))
 	}
 	var written []workflow.RunnerLabelName // the labels as written, which every runner of the job has
 	for _, r := range rs {
@@ -117,100 +102,32 @@ func others(ls []workflow.RunnerLabelName, l workflow.RunnerLabelName) []workflo
 	return out
 }
 
-// maxCombinations bounds the combinations of matrix values evaluatedLabels
-// tries: past it, the runs-on stays inconclusive.
+// maxCombinations bounds the combinations of matrix values LiteralValues
+// tries: past it, the value stays inconclusive.
 const maxCombinations = 256
 
-// evaluatedLabels are the labels of s, a whole ${{ }} of runs-on, that
-// reads no context but matrix variables whose values are all written: s is
-// evaluated (expr.Partial) for each combination of the values of the
-// variables it reads, which takes in every combination the matrix makes,
-// and must give a string or an array of strings each time. The labels are
-// Matrix, at s. ok is false when s reads anything else, or a combination
-// gives another value.
-func evaluatedLabels(j workflow.Job, s workflow.String) ([]RunnerLabel, bool) {
-	if !s.IsExpr() {
-		return nil, false // text beside the ${{ }}
-	}
-	var tree expr.Node
-	for _, p := range s.Parts {
-		if p.Expr {
-			tree = p.Tree
-		}
-	}
-	if tree == nil {
+// evaluatedLabels are the labels of s, a whole ${{ }} of runs-on of j, a
+// job of w, for each of the values LiteralValues gives: a string or an
+// array of strings each time. The labels are Matrix, at s; a set of labels another value gives too
+// is taken once. ok
+// is false when LiteralValues gives none, or a value of another type.
+func evaluatedLabels(w *workflow.Workflow, j workflow.Job, s workflow.String) ([]RunnerLabel, bool) {
+	vals, ok := LiteralValues(w, j, s)
+	if !ok {
 		return nil, false
-	}
-	// the matrix variables s reads, each with its values
-	var vars []workflow.MatrixVariable
-	var values [][]expr.Value
-	readsOther := false
-	expr.Partial(tree, func(path []expr.PathElem) (expr.Value, bool) {
-		v, ok := matrixVariable(j, path)
-		if !ok {
-			readsOther = true
-			return expr.Value{}, false
-		}
-		for _, w := range vars {
-			if expr.EqualName(w.Name, v.Name) {
-				return expr.Value{}, false
-			}
-		}
-		vs, ok := scalarValues(v)
-		if !ok {
-			readsOther = true
-			return expr.Value{}, false
-		}
-		vars, values = append(vars, v), append(values, vs)
-		return expr.Value{}, false
-	})
-	if readsOther || len(vars) == 0 {
-		return nil, false
-	}
-	n := 1
-	for _, vs := range values {
-		n *= len(vs)
-		if n > maxCombinations || n == 0 {
-			return nil, false
-		}
 	}
 	var rs []RunnerLabel
 	seen := map[string]bool{}
-	pick := make([]int, len(vars))
-	for c := 0; c < n; c++ {
-		k := c
-		for i := range pick {
-			pick[i] = k % len(values[i])
-			k /= len(values[i])
-		}
-		v := expr.Partial(tree, func(path []expr.PathElem) (expr.Value, bool) {
-			mv, ok := matrixVariable(j, path)
-			if !ok {
-				return expr.Value{}, false
-			}
-			for i, w := range vars {
-				if expr.EqualName(w.Name, mv.Name) {
-					return values[i][pick[i]], true
-				}
-			}
-			return expr.Value{}, false
-		})
+	for _, v := range vals {
 		set, ok := labelSet(v)
 		if !ok {
 			return nil, false
 		}
-		if set == nil {
-			continue // a label no runner has: that combination's job runs on none
+		k := labelsKey(set)
+		if set == nil || seen[k] {
+			continue // no runner, or another value gave the same labels
 		}
-		var key strings.Builder
-		for _, l := range set {
-			key.WriteString(strings.ToLower(l.String()))
-			key.WriteByte(0)
-		}
-		if seen[key.String()] {
-			continue
-		}
-		seen[key.String()] = true
+		seen[k] = true
 		for _, l := range set {
 			rs = append(rs, RunnerLabel{Label: l, HasSelfHostedLabel: l.Equal(workflow.SelfHostedLabel), Matrix: true, With: others(set, l), At: s.Base})
 		}
@@ -218,63 +135,22 @@ func evaluatedLabels(j workflow.Job, s workflow.String) ([]RunnerLabel, bool) {
 	return rs, true
 }
 
-// matrixVariable is the variable of the matrix of j that path, a whole
-// matrix.<name>, names.
-func matrixVariable(j workflow.Job, path []expr.PathElem) (workflow.MatrixVariable, bool) {
-	if j.Matrix.Status != workflow.Present || len(path) != 2 || !expr.HasPrefix(path, "matrix") || path[1].Name == "" {
-		return workflow.MatrixVariable{}, false
+// labelsKey is ls as a key of a map, ignoring case.
+func labelsKey(ls []workflow.RunnerLabelName) string {
+	var key strings.Builder
+	for _, l := range ls {
+		key.WriteString(strings.ToLower(l.String()))
+		key.WriteByte(0)
 	}
-	for _, v := range j.MatrixVariables {
-		if expr.EqualName(v.Name, path[1].Name) {
-			return v, true
-		}
-	}
-	return workflow.MatrixVariable{}, false
-}
-
-// scalarValues are the values of v as an expression reads them; ok is
-// false when they are not all written, or one is not a null, a boolean, a
-// number or a string.
-func scalarValues(v workflow.MatrixVariable) ([]expr.Value, bool) {
-	if !v.Known || len(v.Types) != len(v.Values) || len(v.Values) == 0 {
-		return nil, false
-	}
-	out := make([]expr.Value, len(v.Values))
-	for i, s := range v.Values {
-		if s.Parts != nil {
-			return nil, false
-		}
-		text := s.AsString()
-		switch v.Types[i] {
-		case expr.ValueString:
-			out[i] = expr.String(text)
-		case expr.ValueNull:
-			out[i] = expr.Null()
-		case expr.ValueBoolean:
-			b, err := strconv.ParseBool(text)
-			if err != nil {
-				return nil, false
-			}
-			out[i] = expr.Bool(b)
-		case expr.ValueNumber:
-			f, err := strconv.ParseFloat(text, 64)
-			if err != nil {
-				return nil, false
-			}
-			out[i] = expr.Number(f)
-		default:
-			return nil, false
-		}
-	}
-	return out, true
+	return key.String()
 }
 
 // labelSet is the labels of v, the value of a whole ${{ }} of runs-on: a
-// string (trimmed, as GitHub trims a runs-on string) or an array of
-// strings. It is nil, with ok, when no runner has a label of it.
+// string or an array of strings, not trimmed, as a value of the matrix
+// a runs-on takes is not. It is nil, with ok, when no runner has a label of it.
 func labelSet(v expr.Value) ([]workflow.RunnerLabelName, bool) {
 	if s, ok := v.Str(); ok {
-		l, err := workflow.ParseRunnerLabelName(strings.TrimSpace(s))
+		l, err := workflow.ParseRunnerLabelName(s)
 		if err != nil {
 			return nil, true
 		}
@@ -311,45 +187,4 @@ func runnerLabel(s workflow.String, matrix, trim bool) (RunnerLabel, bool) {
 		return RunnerLabel{}, false
 	}
 	return RunnerLabel{Label: l, HasSelfHostedLabel: l.Equal(workflow.SelfHostedLabel), Matrix: matrix, At: s.Base}, true
-}
-
-// MatrixValues are the values of the matrix that s, a whole
-// ${{ matrix.<name> }}, takes; ok is false when s is another value, or they
-// are not all written. The runs-on of a job and the image of its container
-// and services read them.
-func MatrixValues(j workflow.Job, s workflow.String) ([]workflow.String, bool) {
-	if !s.IsExpr() || j.Matrix.Status != workflow.Present {
-		return nil, false
-	}
-	var tree expr.Node
-	for _, p := range s.Parts {
-		if p.Expr {
-			tree = p.Tree
-		}
-	}
-	if tree == nil {
-		return nil, false
-	}
-	path, ok := expr.AccessPath(tree)
-	if !ok || len(path) != 2 || !expr.HasPrefix(path, "matrix") || path[1].Name == "" {
-		return nil, false
-	}
-	for _, v := range j.MatrixVariables {
-		if expr.EqualName(v.Name, path[1].Name) {
-			return v.Values, v.Known
-		}
-	}
-	return nil, false
-}
-
-// place is where a value is written: its node, and the outermost alias it
-// is reached through, which tells apart the places an anchor is used.
-type place struct{ node, via cst.Node }
-
-func placeOf(b workflow.Base) place {
-	p := place{node: b.Node}
-	if len(b.Via) > 0 {
-		p.via = b.Via[0]
-	}
-	return p
 }

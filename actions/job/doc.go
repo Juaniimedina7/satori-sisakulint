@@ -29,9 +29,8 @@
 //	secretuse.go the reads of the secrets context that name no secret, and
 //	             the values taken out of a secret by fromJSON
 //	runners.go   the labels of runs-on, with the other labels of the same
-//	             runs-on (RunnerLabel.With), the values of the matrix a value
-//	             takes (MatrixValues), and the labels a whole ${{ }} that
-//	             reads only the matrix gives for each combination of its values
+//	             runs-on (RunnerLabel.With), and the labels a whole ${{ }}
+//	             gives for each of its values LiteralValues reads
 //	literal.go   the values a whole ${{ }} that reads only matrix.<key> and
 //	             its properties gives (LiteralValues)
 //	hosted.go    whether a job runs on a runner GitHub hosts (Hosted,

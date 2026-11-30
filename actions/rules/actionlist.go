@@ -76,12 +76,9 @@ func (actionList) Check(ctx context.Context, c *lint.RuleContext, v ir.ActionLis
 			switch {
 			case !unlisted(uses):
 			case site == analysis.ImageSiteKindService:
-				// the image of a service may be a value of the matrix that
-				// the container or another service names too: the anchor
-				// tells the findings at that value apart
-				report(lint.FindingDraft{Location: c.At(img.At), Anchor: "service " + s.ServiceName(), Args: ActionListUnlistedService{Uses: uses, Service: s.ServiceName()}})
+				report(lint.FindingDraft{Location: c.At(img.At), Anchor: matrixImageAnchor("service "+s.ServiceName(), img), Args: ActionListUnlistedService{Uses: uses, Service: s.ServiceName()}})
 			default:
-				report(lint.FindingDraft{Location: c.At(img.At), Args: ActionListUnlistedImage{Uses: uses}})
+				report(lint.FindingDraft{Location: c.At(img.At), Anchor: matrixImageAnchor("", img), Args: ActionListUnlistedImage{Uses: uses}})
 			}
 		}
 		for _, g := range s.InconclusiveImages() {

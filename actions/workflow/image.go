@@ -63,6 +63,12 @@ func imageReference(v string, at int) (ImageReference, bool) {
 	return r, true
 }
 
+// ParseImageReference reads v, a value an expression gives, as an image;
+// the spans are in v. It is false when v is not one.
+func ParseImageReference(v string) (ImageReference, bool) {
+	return imageReference(v, 0)
+}
+
 // ImageReferenceOf reads s, the image of a job's container or of a
 // service, as an image; false when it has a ${{ }} or is not one.
 func ImageReferenceOf(s String) (ImageReference, bool) {

@@ -30,9 +30,9 @@ func TestUnpinnedImages(t *testing.T) {
 			[]lint.FindingArgs{UnpinnedImagesMutable{Image: "node:18", Tag: "18", Site: analysis.ImageSiteKindContainer}}, 0},
 		{"input", "    container: ${{ inputs.image }}\n", nil, 1},
 		// the container and two services that name the same value of the
-		// matrix: a finding each (the anchor of a service)
+		// matrix: a finding each, at its ${{ }} (the anchor of a service)
 		{"shared matrix value", "    container: ${{ matrix.img }}\n    services:\n      s1:\n        image: ${{ matrix.img }}\n      s2:\n        image: ${{ matrix.img }}\n    strategy:\n      matrix: {img: ['busybox:1.36']}\n",
-			[]lint.FindingArgs{UnpinnedImagesService{Image: "busybox:1.36", Tag: "1.36", Service: "s1"}, UnpinnedImagesMutable{Image: "busybox:1.36", Tag: "1.36", Site: analysis.ImageSiteKindContainer}, UnpinnedImagesService{Image: "busybox:1.36", Tag: "1.36", Service: "s2"}}, 0},
+			[]lint.FindingArgs{UnpinnedImagesMutable{Image: "busybox:1.36", Tag: "1.36", Site: analysis.ImageSiteKindContainer}, UnpinnedImagesService{Image: "busybox:1.36", Tag: "1.36", Service: "s1"}, UnpinnedImagesService{Image: "busybox:1.36", Tag: "1.36", Service: "s2"}}, 0},
 	} {
 		src := "on: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n" + c.job + "    steps:\n      - run: echo\n"
 		rep, _, _ := checkRules(t, []lint.Rule{UnpinnedImages}, wfFile(src), nil)

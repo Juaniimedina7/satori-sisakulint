@@ -55,6 +55,33 @@ func refersToInputs(on workflow.On, n expr.Node) bool {
 	return false
 }
 
+// DispatchValue is whether s, a value of j, a job of w, refers to an input
+// of workflow_dispatch (DispatchInputs), itself or through a value written
+// for a key of the matrix it reads (matrix.<key>) that does.
+func DispatchValue(w *workflow.Workflow, j workflow.Job, s workflow.String) bool {
+	if DispatchInputs(w, s) {
+		return true
+	}
+	found := false
+	for _, p := range s.Parts {
+		if !p.Expr || p.Tree == nil {
+			continue
+		}
+		expr.Partial(p.Tree, func(path []expr.PathElem) (expr.Value, bool) {
+			if len(path) < 2 || !expr.HasPrefix(path, "matrix") || path[1].Name == "" {
+				return expr.Value{}, false
+			}
+			for _, v := range j.MatrixVariables {
+				if expr.EqualName(v.Name, path[1].Name) && slices.ContainsFunc(v.Values, func(x workflow.String) bool { return DispatchInputs(w, x) }) {
+					found = true
+				}
+			}
+			return expr.Value{}, false
+		})
+	}
+	return found
+}
+
 // inputName is the name of the input at p[i], empty when the path ends
 // there or the element is not a name (a star, an index not known).
 func inputName(p []expr.PathElem, i int) string {

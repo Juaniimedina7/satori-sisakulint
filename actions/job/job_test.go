@@ -168,6 +168,10 @@ func TestRunners(t *testing.T) {
 		{"matrix spaces", "${{ matrix.os }}", "    strategy:\n      matrix: {os: [' self-hosted', ubuntu-latest]}\n", 0, 0},
 		{"matrix unmatched one", "${{ matrix.os }}", "    strategy:\n      matrix: {os: [self-hosted, ' x']}\n", 1, 0},
 		{"matrix upper", "${{ matrix.os }}", "    strategy:\n      matrix: {os: [SELF-HOSTED]}\n", 1, 0},
+		{"matrix property", "${{ matrix.cfg.runner }}", "    strategy:\n      matrix:\n        include: [{cfg: {runner: self-hosted}}, {cfg: {runner: ubuntu-latest}}]\n", 1, 0},
+		{"matrix array value", "${{ matrix.os }}", "    strategy:\n      matrix: {os: [[self-hosted, linux], [ubuntu-latest]]}\n", 1, 0},
+		{"matrix same label", "${{ matrix.os }}", "    strategy:\n      matrix: {v: [1, 2], os: [self-hosted], include: [{v: 3, os: self-hosted}]}\n", 1, 0},
+		{"matrix list item", "['${{ matrix.os }}', linux]", "    strategy:\n      matrix: {os: [self-hosted, self-hosted]}\n", 1, 0},
 		{"hosted", "ubuntu-latest", "", 0, 0},
 		{"custom", "[linux, gpu]", "", 0, 0},
 		{"group", "{group: big}", "", 0, 0},
@@ -253,33 +257,6 @@ func TestRunnersOnce(t *testing.T) {
 	j := one(t, "on: push\njobs:\n  a:\n    runs-on: ['${{ matrix.os }}', '${{ matrix.os }}']\n    strategy:\n      matrix: {os: [self-hosted]}\n    steps:\n      - run: echo\n")
 	if len(j.RunnerLabels) != 1 {
 		t.Errorf("%+v", j.RunnerLabels)
-	}
-}
-
-// TestMatrixValues: a whole ${{ matrix.<name> }} takes the values written
-// for the name; another value, or values not all written, are false.
-func TestMatrixValues(t *testing.T) {
-	for _, c := range []struct {
-		value, matrix, want string
-		ok                  bool
-	}{
-		{"${{ matrix.image }}", "{image: [a, 'b:1']}", "a,b:1", true},
-		{"${{ matrix.image }}", "{v: [1], include: [{image: c}]}", "c", true},
-		{"${{ matrix.nope }}", "{image: [a]}", "", false},
-		{"x-${{ matrix.image }}", "{image: [a]}", "", false},
-		{"${{ matrix.image }}", "{image: '${{ fromJSON(inputs.i) }}'}", "", false},
-		{"${{ inputs.image }}", "{image: [a]}", "", false},
-	} {
-		w := parse(t, "on: push\njobs:\n  a:\n    runs-on: x\n    container: '"+c.value+"'\n    strategy:\n      matrix: "+c.matrix+"\n    steps:\n      - run: echo\n")
-		j := w.Jobs.Value.Entries[0].Value.Value
-		vals, ok := MatrixValues(j, j.Container.Value.Image.Value)
-		var got []string
-		for _, v := range vals {
-			got = append(got, v.Text())
-		}
-		if ok != c.ok || ok && strings.Join(got, ",") != c.want {
-			t.Errorf("%s %s: %v %v", c.value, c.matrix, got, ok)
-		}
 	}
 }
 

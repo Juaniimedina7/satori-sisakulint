@@ -35,12 +35,9 @@ func (unpinnedImages) Check(_ context.Context, c *lint.RuleContext, v ir.Unpinne
 			if img.Pinned {
 				continue
 			}
-			d := lint.FindingDraft{Location: c.At(img.At), Args: UnpinnedImagesMutable{Image: img.Text, Tag: img.Tag, Site: s.Site()}}
+			d := lint.FindingDraft{Location: c.At(img.At), Anchor: matrixImageAnchor("", img), Args: UnpinnedImagesMutable{Image: img.Text, Tag: img.Tag, Site: s.Site()}}
 			if s.Site() == analysis.ImageSiteKindService {
-				// the image of a service may be a value of the matrix that
-				// the container or another service names too: the anchor
-				// tells the findings at that value apart
-				d.Anchor, d.Args = "service "+s.ServiceName(), UnpinnedImagesService{Image: img.Text, Tag: img.Tag, Service: s.ServiceName()}
+				d.Anchor, d.Args = matrixImageAnchor("service "+s.ServiceName(), img), UnpinnedImagesService{Image: img.Text, Tag: img.Tag, Service: s.ServiceName()}
 			}
 			c.Report(d)
 		}
@@ -207,4 +204,17 @@ var unpinnedImagesMeta = lint.Meta{
 		{ID: lint.MustFalsePositiveFormID("matrix-exclude"), Text: "an image of a matrix that its exclude takes out, so no job runs it", FindingKinds: []lint.FindingKindID{kindUnpinnedImagesMutable}, Disposition: lint.Todo(lint.NeedSameFile)},
 		{ID: lint.MustFalsePositiveFormID("immutable-tag"), Text: "a tag the registry keeps from moving, such as one of a repository of Amazon ECR with tag immutability: the setting is not read", FindingKinds: []lint.FindingKindID{kindUnpinnedImagesMutable, kindUnpinnedImagesService}, Disposition: lint.Todo(lint.NeedFact)},
 	},
+}
+
+// matrixImageAnchor is anchor, and the image of img when it is a value a
+// whole ${{ }} gives (Matrix): the anchor tells apart the images one ${{ }}
+// gives for the combinations of the matrix.
+func matrixImageAnchor(anchor string, img ir.Image) string {
+	if !img.Matrix {
+		return anchor
+	}
+	if anchor != "" {
+		anchor += " "
+	}
+	return anchor + "image " + img.Text
 }

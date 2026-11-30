@@ -50,7 +50,7 @@ func (x *IR) allRegistryCredentials() []*RegistryCredentials {
 				}
 				j := je.Value.Value
 				if j.Container.Status == workflow.Present {
-					if e, ok := wholeExpr(j, j.Container.Value); ok {
+					if e, ok := wholeExpr(w, j, j.Container.Value); ok {
 						other(e, "container")
 					} else {
 						add(j.Container.Value, "container")
@@ -65,7 +65,7 @@ func (x *IR) allRegistryCredentials() []*RegistryCredentials {
 							continue
 						}
 						name := "services." + se.Key.AsString()
-						if e, ok := wholeExpr(j, se.Value.Value); ok {
+						if e, ok := wholeExpr(w, j, se.Value.Value); ok {
 							other(e, name)
 						} else {
 							add(se.Value.Value, name)
@@ -81,17 +81,27 @@ func (x *IR) allRegistryCredentials() []*RegistryCredentials {
 
 // wholeExpr is c, a container or a service written as a whole ${{ }},
 // when its value may be a mapping with credentials: not when it is the
-// values of the matrix, all strings. A scalar with text outside its ${{ }}
+// values LiteralValues reads, all strings. A scalar with text outside its ${{ }}
 // is a string, the image name, and never a mapping.
-func wholeExpr(j workflow.Job, c workflow.Container) (workflow.String, bool) {
+func wholeExpr(w *workflow.Workflow, j workflow.Job, c workflow.Container) (workflow.String, bool) {
 	img := c.Image.Value
 	if c.Image.Status != workflow.Present || img.Parts == nil || c.Node != img.Node || !img.IsExpr() {
 		return workflow.String{}, false
 	}
-	if _, ok := job.MatrixValues(j, img); ok {
+	if vals, ok := job.LiteralValues(w, j, img); ok && allStrings(vals) {
 		return workflow.String{}, false
 	}
 	return img, true
+}
+
+// allStrings is whether every value of vs is a string.
+func allStrings(vs []expr.Value) bool {
+	for _, v := range vs {
+		if _, ok := v.Str(); !ok {
+			return false
+		}
+	}
+	return true
 }
 
 // passwordFormOf is how s gives a password. GitHub evaluates ${{ }} alone
