@@ -696,7 +696,7 @@ type failure uint8
 const (
 	failureNever   failure = iota // the continue-on-error of the step, or of the wait or wait-all that waits for it, is true
 	failureAt                     // the failure fails the job from a step on
-	failureUnknown                // a continue-on-error with a ${{ }}
+	failureUnknown                // a continue-on-error with a ${{ }}, or a background step that a cancel step stops
 )
 
 // failsAt is how the failure of the step at k of steps, in the order
@@ -707,12 +707,18 @@ const (
 // the implicit wait-all does), unless the continue-on-error of the step,
 // or of the wait or wait-all, is true or has a ${{ }}
 // (https://github.com/github/docs/blob/404a5f4de6cd5311e3ce2d5c076571291e0107d6/content/actions/reference/workflows-and-actions/workflow-syntax.md,
-// background steps, wait and wait-all).
+// background steps, wait and wait-all). The failure of a background step
+// that a cancel step stops before the wait fails the job only when the step
+// fails before the cancellation takes effect (StepOrder.Canceled), so how
+// is failureUnknown then.
 func failsAt(steps []workflow.Step, order workflow.StepOrder, k int) (int, failure) {
 	how := failureOf(steps[k].ContinueOnError)
 	at, wait, waited := order.DoneAt(k)
 	if waited && how == failureAt {
 		how = failureOf(steps[wait].ContinueOnError)
+	}
+	if how == failureAt && order.Canceled(k) {
+		how = failureUnknown
 	}
 	return at, how
 }

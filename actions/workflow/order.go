@@ -6,9 +6,10 @@ import "github.com/gh-intel/sisakulint/actions/expr"
 // run alongside others: the steps of a parallel group and background
 // steps. OrderOf makes it.
 type StepOrder struct {
-	doneAt []int // the order of the first step that runs after the step is done and its outputs and env are applied
-	waitOf []int // the order of the wait or wait-all step that waits for the step; -1 for none
-	long   []int // the steps done after the next step starts: those of groups, background ones
+	doneAt []int  // the order of the first step that runs after the step is done and its outputs and env are applied
+	waitOf []int  // the order of the wait or wait-all step that waits for the step; -1 for none
+	long   []int  // the steps done after the next step starts: those of groups, background ones
+	cancel []bool // a cancel step stops the step before a wait or wait-all waits for it
 }
 
 // OrderOf is the order of steps, a list of Step.Order 0, 1, ...
@@ -38,7 +39,7 @@ func OrderOf(steps []Step) StepOrder {
 		}
 		i = end
 	}
-	o := StepOrder{doneAt: make([]int, n), waitOf: make([]int, n)}
+	o := StepOrder{doneAt: make([]int, n), waitOf: make([]int, n), cancel: make([]bool, n)}
 	pending := map[string][]int{} // background steps not in a group, by expr.FoldName of their id, not waited for yet
 	var anon []int                // those without an id, which only wait-all waits for
 	for i, s := range steps {
@@ -63,6 +64,11 @@ func OrderOf(steps []Step) StepOrder {
 					o.doneAt[j], o.waitOf[j] = after[i], i
 				}
 				delete(pending, f)
+			}
+		case s.Cancel.Status == Present:
+			// the step goes on being waited for by the wait or wait-all after
+			for _, j := range pending[expr.FoldName(s.Cancel.Value.AsString())] {
+				o.cancel[j] = true
 			}
 		}
 		switch _, inGroup := s.Place.Parallel(); {
@@ -115,3 +121,10 @@ func (o StepOrder) DoneAt(i int) (at, wait int, waited bool) {
 // MayRunAfter is whether step j may run after step i has started, and so
 // see what i wrote to files.
 func (o StepOrder) MayRunAfter(i, j int) bool { return i != j && !o.DoneBefore(j, i) }
+
+// Canceled is whether a cancel step stops the background step i before a
+// wait or wait-all waits for it: its failure then fails the job only when
+// the step fails before the cancellation takes effect
+// (https://github.com/actions/runner/blob/397b032cbf865e9c3ddfab89d533ec19325e1273/src/Runner.Worker/BackgroundStepCoordinator.cs,
+// lines 117 to 121), which depends on a time the rules do not know.
+func (o StepOrder) Canceled(i int) bool { return o.cancel[i] }

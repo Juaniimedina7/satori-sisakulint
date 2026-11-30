@@ -55,7 +55,8 @@
 //	permissions.go Permissions
 //	step.go       Step, StepPlace: the steps of a job and of the runs of a composite action, a
 //	              parallel group's in its place
-//	order.go      StepOrder: when steps that run alongside others are done
+//	order.go      StepOrder: when steps that run alongside others are done, and the background
+//	              steps a cancel step stops before a wait (Canceled)
 //	uses.go       Uses, Piece: the forms of uses
 //	if.go         If: the forms of if, which differ in an action.yml, and whether an if is
 //	              a folded ${{ 'x' }} (Folded)
@@ -88,7 +89,7 @@
 //	                has none
 //	exprkeys_test.go the keys the quality rule expression reads, the types of the matrix's values
 //	permissions_test.go  the forms of permissions and the access of scopes
-//	order_test.go   DoneBefore, MayRunAfter and DoneAt for groups, background steps and waits; a
+//	order_test.go   DoneBefore, MayRunAfter, DoneAt and Canceled for groups, background steps, waits and cancels; a
 //	                parallel group's steps
 //	step_test.go    kinds of step, fields, with, script, run positions, aliases
 //	uses_test.go    each form of uses and where its pieces are, $/path

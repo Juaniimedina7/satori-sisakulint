@@ -111,3 +111,22 @@ func TestStepDoneAt(t *testing.T) {
 		}
 	}
 }
+
+func TestStepCanceled(t *testing.T) {
+	for _, tt := range []struct {
+		name, steps string
+		want        []bool
+	}{
+		{"cancel before wait-all", "      - id: a\n        run: a\n        background: true\n      - cancel: a\n      - wait-all: true\n", []bool{true, false, false}},
+		{"cancel of another", "      - id: a\n        run: a\n        background: true\n      - id: b\n        run: b\n        background: true\n      - cancel: B\n      - wait-all: true\n", []bool{false, true, false, false}},
+		{"cancel after wait", "      - id: a\n        run: a\n        background: true\n      - wait: a\n      - cancel: a\n", []bool{false, false, false}},
+	} {
+		w, _, _ := parse(t, "on: push\njobs:\n  a:\n    runs-on: x\n    steps:\n"+tt.steps)
+		o := OrderOf(w.Jobs.Value.Entries[0].Value.Value.Steps.Value.Items)
+		for i, want := range tt.want {
+			if got := o.Canceled(i); got != want {
+				t.Errorf("%s: Canceled(%d) = %v, want %v", tt.name, i, got, want)
+			}
+		}
+	}
+}

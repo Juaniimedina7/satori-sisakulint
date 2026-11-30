@@ -389,6 +389,8 @@ func TestStepAfterFailure(t *testing.T) {
 		// a background step fails the job at the next wait or wait-all that includes it
 		{"failure() after a background step that runs the code", "", inPR + "      - background: true\n        run: ./pr/build.sh\n", "failure()", baseMayStep},
 		{"failure() after a background step that runs the code and a wait-all", "", inPR + "      - background: true\n        run: ./pr/build.sh\n      - wait-all: true\n", "failure()", baseStep},
+		{"failure() after a background step that runs the code, a cancel of it and a wait-all", "", inPR + "      - id: b\n        background: true\n        run: ./pr/build.sh\n      - cancel: b\n      - wait-all: true\n", "failure()", baseMayStep},
+		{"failure() after a background step that runs the code, a cancel of another and a wait-all", "", inPR + "      - id: b\n        background: true\n        run: ./pr/build.sh\n      - id: c\n        background: true\n        run: sleep 60\n      - cancel: c\n      - wait-all: true\n", "failure()", baseStep},
 		{"failure() after a background step that runs the code and a wait for it", "", inPR + "      - id: b\n        background: true\n        run: ./pr/build.sh\n      - wait: [b]\n", "failure()", baseStep},
 		{"no if after a background checkout that fails", "", strings.Replace(guarded, "      - uses", "      - background: true\n        uses", 1), "", baseStep},
 		{"failure() after a background checkout that fails", "", strings.Replace(guarded, "      - uses", "      - background: true\n        uses", 1), "failure()", baseMayStep},
