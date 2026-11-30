@@ -20,27 +20,30 @@ func TestLineGuard(t *testing.T) {
 		{"if ! ! [[ \"$T\" =~ ^[1-9][0-9]*$ ]]; then exit 1; fi" + w, false}, // negated twice
 		{"! [[ $T =~ ^[0-9]+$ ]] || exit 1" + w, false},
 		{"[[ $T =~ ^[0-9]+$ ]] && exit 1" + w, false},
-		{"if ! [[ $T =~ ^[0-9]+$ ]]; then echo bad; fi" + w, false},         // no exit
-		{"if ! [[ $T =~ ^[0-9]+$ ]]; then exit 1; else :; fi" + w, false},   // an else
-		{"if ! [[ $T =~ ^[0-9]+$ ]]; then (exit 1); fi" + w, false},         // exit in a subshell
-		{"[[ $T =~ ^[0-9]+$ ]] || exit 1 &" + w, false},                     // in the background
-		{"[[ $T =~ ^[0-9]+ ]] || exit 1" + w, false},                        // not anchored at the end
-		{"[[ $T =~ [0-9]+$ ]] || exit 1" + w, false},                        // not anchored at the start
-		{"[[ $T =~ ^a|b$ ]] || exit 1" + w, false},                          // | outside a group
-		{"[[ $T =~ ^.+$ ]] || exit 1" + w, false},                           // . matches a line break
-		{"[[ $T =~ ^[^x]+$ ]] || exit 1" + w, false},                        // negated bracket
-		{"[[ $T =~ ^[[:space:]a]+$ ]] || exit 1" + w, false},                // [[:space:]]
-		{"[[ $T =~ ^\\s+$ ]] || exit 1" + w, false},                         // \s
-		{"[[ $T =~ ^[0-9]+\\$ ]] || exit 1" + w, false},                     // the $ escaped
-		{"[[ $T =~ \"^[0-9]+$\" ]] || exit 1" + w, false},                   // quoted: matched as a string
-		{"[[ $T =~ $re ]] || exit 1" + w, false},                            // not written out
-		{"[[ $T =~ ^[0-9]+$ && -n $U ]] || exit 1" + w, false},              // not alone
-		{"[[ $U =~ ^[0-9]+$ ]] || exit 1" + w, false},                       // another variable
-		{"[[ $T =~ ^[0-9]+$ ]] || exit 1\nT=$'1\\nX=1'" + w, false},         // set again
-		{"[[ $T =~ ^[0-9]+$ ]] || exit 1\nread -r T < f" + w, false},        // read again
-		{"[[ $T =~ ^[0-9]+$ ]] || exit 1\neval \"$C\"" + w, false},          // eval
-		{"f() { T=$'\\n'; }\n[[ $T =~ ^[0-9]+$ ]] || exit 1\nf" + w, false}, // a function sets it
-		{"trap 'T=x' DEBUG\n[[ $T =~ ^[0-9]+$ ]] || exit 1" + w, false},     // a trap
+		{"if ! [[ $T =~ ^[0-9]+$ ]]; then echo bad; fi" + w, false},                             // no exit
+		{"if ! [[ $T =~ ^[0-9]+$ ]]; then exit 1; else :; fi" + w, false},                       // an else
+		{"if ! [[ $T =~ ^[0-9]+$ ]]; then (exit 1); fi" + w, false},                             // exit in a subshell
+		{"[[ $T =~ ^[0-9]+$ ]] || exit 1 &" + w, false},                                         // in the background
+		{"[[ $T =~ ^[0-9]+ ]] || exit 1" + w, false},                                            // not anchored at the end
+		{"[[ $T =~ [0-9]+$ ]] || exit 1" + w, false},                                            // not anchored at the start
+		{"[[ $T =~ ^a|b$ ]] || exit 1" + w, false},                                              // | outside a group
+		{"[[ $T =~ ^.+$ ]] || exit 1" + w, false},                                               // . matches a line break
+		{"[[ $T =~ ^[^x]+$ ]] || exit 1" + w, false},                                            // negated bracket
+		{"[[ $T =~ ^[[:space:]a]+$ ]] || exit 1" + w, false},                                    // [[:space:]]
+		{"[[ $T =~ ^\\s+$ ]] || exit 1" + w, false},                                             // \s
+		{"[[ $T =~ ^[0-9]+\\$ ]] || exit 1" + w, false},                                         // the $ escaped
+		{"[[ $T =~ \"^[0-9]+$\" ]] || exit 1" + w, false},                                       // quoted: matched as a string
+		{"[[ $T =~ $re ]] || exit 1" + w, false},                                                // not written out
+		{"[[ $T =~ ^[0-9]+$ && -n $U ]] || exit 1" + w, false},                                  // not alone
+		{"[[ $U =~ ^[0-9]+$ ]] || exit 1" + w, false},                                           // another variable
+		{"[[ $T =~ ^[0-9]+$ ]] || exit 1\nT=$'1\\nX=1'" + w, false},                             // set again
+		{"[[ $T =~ ^[0-9]+$ ]] || exit 1\nread -r T < f" + w, false},                            // read again
+		{"[[ $T =~ ^[0-9]+$ ]] || exit 1\neval \"$C\"" + w, false},                              // eval
+		{"f() { T=$'\\n'; }\n[[ $T =~ ^[0-9]+$ ]] || exit 1\nf" + w, false},                     // a function sets it
+		{"trap 'T=x' DEBUG\n[[ $T =~ ^[0-9]+$ ]] || exit 1" + w, false},                         // a trap
+		{"exit() { :; }\nif ! [[ $T =~ ^[0-9]+$ ]]; then\nexit 1\nfi" + w, false},               // exit a function
+		{"function exit { :; }\n[[ $T =~ ^[0-9]+$ ]] || exit 1" + w, false},                     // exit a function
+		{"shopt -s expand_aliases\nalias exit=true\n[[ $T =~ ^[0-9]+$ ]] || exit 1" + w, false}, // an alias
 		{"[[ $T =~ ^[0-9]+$ ]] || exit 1\necho \"t=${T:-$'\\n'}\" >> \"$GITHUB_OUTPUT\"", false},
 	} {
 		s := Parse(tc.script)

@@ -21,17 +21,23 @@ type LineGuard struct {
 
 // LineGuards are the guards among the commands of list, a script's list.
 // A guard whose variable a function or a trap may set is none: the call or
-// the trap may run after it.
+// the trap may run after it. A script that defines a function exit, or
+// names alias anywhere (alias exit=true with expand_aliases), has none
+// either: exit in the guard may not end the script.
 func LineGuards(script string, list []Command) []LineGuard {
 	var out []LineGuard
 	var funcs []Span
+	exitDef := false
 	Walk(script, list, Enclosing{}, Visitor{Command: func(c Command, _ Enclosing) bool {
 		if f, ok := c.(*FuncDef); ok {
 			funcs = append(funcs, f.Span())
+			if n, ok := Literal(script, f.Name); !ok || n == "exit" {
+				exitDef = true
+			}
 		}
 		return true
 	}})
-	trap := len(bareWords(script, "trap", 0)) > 0
+	trap := len(bareWords(script, "trap", 0)) > 0 || len(bareWords(script, "alias", 0)) > 0 || exitDef
 	for i, c := range list {
 		name, ok := guardOf(script, c)
 		if !ok || trap {
