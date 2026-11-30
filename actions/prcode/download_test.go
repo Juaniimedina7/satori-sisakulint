@@ -293,6 +293,10 @@ const (
 	srUpload   = "      - uses: actions/upload-artifact@v4\n        with:\n          name: out\n          path: out\n"
 	srDownload = "      - uses: actions/download-artifact@v4\n        with:\n          name: out\n"
 	srNeeds    = "    needs: build\n"
+	// srUploadID is srUpload with the id up, whose artifact-id srOutputID
+	// gives as the output id of the job
+	srUploadID = "      - uses: actions/upload-artifact@v4\n        id: up\n        with:\n          name: out\n          path: out\n"
+	srOutputID = "    outputs:\n      id: ${{ steps.up.outputs.artifact-id }}\n"
 	// srCheckoutPR checks out the pull request's head into the directory pr
 	srCheckoutPR = "      - uses: actions/checkout@v4.2.2\n        with:\n          ref: ${{ github.event.pull_request.head.sha }}\n          path: pr\n"
 )
@@ -332,6 +336,12 @@ func TestSameRunUploads(t *testing.T) {
 		{"upload of the workspace", "pull_request_target", "", srCheckoutPR + srUploadPath("."), srNeeds, srDownload, []string{"jobs.build"}, []string{"pull_request_target"}},
 		{"code runs", "pull_request_target", "", srCheckoutPR + "      - run: ./pr/build.sh\n" + srUploadPath("number.txt"), srNeeds, srDownload, []string{"jobs.build"}, []string{"pull_request_target"}},
 		{"upload path expression", "pull_request_target", "", srCheckoutPR + srUploadPath("${{ inputs.dir }}"), srNeeds, srDownload, []string{"jobs.build"}, []string{"pull_request_target"}},
+		{"empty name pattern", "pull_request_target", "", srCheckout + srUpload, srNeeds, "      - uses: actions/download-artifact@v4\n        with: {name: '', pattern: 'o*'}\n", []string{"jobs.build"}, []string{"pull_request_target"}},
+		{"empty name other pattern", "pull_request_target", "", srCheckout + srUpload, srNeeds, "      - uses: actions/download-artifact@v4\n        with: {name: '', pattern: 'x*'}\n", nil, nil},
+		{"artifact-ids of the upload", "pull_request_target", srOutputID, srCheckout + srUploadID, srNeeds, "      - uses: actions/download-artifact@v4\n        with: {artifact-ids: '${{ needs.build.outputs.id }}', pattern: 'x*'}\n", []string{"jobs.build"}, []string{"pull_request_target"}},
+		{"artifact-ids written", "pull_request_target", srOutputID, srCheckout + srUploadID, srNeeds, "      - uses: actions/download-artifact@v4\n        with: {artifact-ids: '123', pattern: 'o*'}\n", nil, nil},
+		{"artifact-ids empty", "pull_request_target", srOutputID, srCheckout + srUploadID, srNeeds, "      - uses: actions/download-artifact@v4\n        with: {artifact-ids: ' ', pattern: 'o*'}\n", []string{"jobs.build"}, []string{"pull_request_target"}},
+		{"v3 pattern", "pull_request_target", "", srCheckout + strings.Replace(srUpload, "@v4", "@v3", 1), srNeeds, "      - uses: actions/download-artifact@v3\n        with: {pattern: 'x*'}\n", []string{"jobs.build"}, []string{"pull_request_target"}},
 		{"label approval", "\n  pull_request_target:\n    types: [labeled]", "    if: github.event.label.name == 'safe to test'\n", srCheckout + srUpload, srNeeds, srDownload, []string{"jobs.build"}, []string{"pull_request_target"}},
 	}
 	for _, tc := range cases {

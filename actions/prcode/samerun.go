@@ -9,6 +9,7 @@ import (
 	"github.com/gh-intel/sisakulint/actions/analysis"
 	"github.com/gh-intel/sisakulint/actions/attacker"
 	"github.com/gh-intel/sisakulint/actions/calls"
+	"github.com/gh-intel/sisakulint/actions/expr"
 	"github.com/gh-intel/sisakulint/actions/job"
 	"github.com/gh-intel/sisakulint/actions/shell"
 	"github.com/gh-intel/sisakulint/actions/taint"
@@ -35,6 +36,7 @@ type SameRunUpload struct {
 
 	job     string                   // the ID of the job that uploads, in lower case (GitHub reads the IDs of jobs without case)
 	name    string                   // the input name, defaultArtifactName when the upload has none
+	stepID  string                   // the id of the upload step in the job, in lower case; empty when it has none or it is not read
 	anyName bool                     // the name is a ${{ }}, which may be any name
 	before4 bool                     // the release is v1 to v3, whose artifact only actions/download-artifact v1 to v3 takes during the run
 	events  []analysis.EventActivity // the events on which the checkout brings the code of the pull request and the upload runs
@@ -105,6 +107,9 @@ func sameRunUploads(t *taint.Callers, w *workflow.Workflow, checkouts []Checkout
 			}
 			u := SameRunUpload{job: strings.ToLower(id), Text: "jobs." + id, Checkout: c.Step.Base, Upload: s.Base, Unless: unless, before4: uploadBefore4(s.Uses.Value), events: evs}
 			u.name, u.anyName = inputName(s.With, defaultArtifactName)
+			if s.ID.Status == workflow.Present && s.ID.Value.Parts == nil {
+				u.stepID = strings.ToLower(s.ID.Value.AsString())
+			}
 			out = append(out, u)
 		}
 	}
@@ -630,10 +635,7 @@ func (s *DownloadSite) sameRun(w *workflow.Workflow, ups []upload) {
 	}
 	var on []analysis.EventActivity
 	for _, u := range ups {
-		takes, known := true, true
-		if !u.anyName {
-			takes, known = s.takesName(u.name)
-		}
+		takes, known, by := s.takesUpload(w, u.SameRunUpload)
 		if !needed[u.job] || !takes && known {
 			continue
 		}
@@ -648,11 +650,7 @@ func (s *DownloadSite) sameRun(w *workflow.Workflow, ups []upload) {
 			addUnknown(u.cause)
 			continue
 		case !known:
-			p, ok := s.input("name")
-			if !ok {
-				p, _ = s.input("pattern")
-			}
-			addUnknown(p.Value)
+			addUnknown(by)
 			continue
 		}
 		s.SameRunUploads = append(s.SameRunUploads, u.SameRunUpload)
@@ -694,6 +692,111 @@ func neededJobs(w *workflow.Workflow, id string) map[string]bool {
 	return seen
 }
 
+// takesUpload is whether the download s takes the artifact of the upload
+// u, as the release of s reads its inputs, and whether that is known; by is
+// the input that leaves it not known. actions/download-artifact reads an
+// empty name as no name (!!inputs.name); with artifact-ids, it takes the
+// artifacts of those ids and does not read pattern; v1 to v3 have only the
+// inputs name and path, so they read neither pattern nor artifact-ids.
+func (s DownloadSite) takesUpload(w *workflow.Workflow, u SameRunUpload) (takes, known bool, by workflow.String) {
+	if s.action == downloaderArtifact {
+		if name, ok := s.input("name"); ok && name.Status == workflow.Present && name.Value.Parts == nil && jsTrim(name.Value.AsString()) == "" {
+			// no name: the artifact-ids or the pattern decide
+		} else if ok {
+			return s.takesName(u)
+		}
+		if s.release() == releaseBefore {
+			return true, true, workflow.String{} // every artifact
+		}
+		if ids, ok := s.input("artifact-ids"); ok && (ids.Status != workflow.Present || ids.Value.Parts != nil || jsTrim(ids.Value.AsString()) != "") {
+			takes, known := s.idsTake(w, ids, u)
+			return takes, known, ids.Value
+		}
+	}
+	return s.takesName(u)
+}
+
+// idsTake is whether the artifact-ids ids of s name the artifact of u, and
+// whether that is known. An id written as it is names an artifact made
+// before the run; ${{ needs.<job>.outputs.<o> }}, whose output is
+// ${{ steps.<id>.outputs.artifact-id }}, and ${{ steps.<id>.outputs.artifact-id }}
+// name the artifact of that step; any other expression may name any
+// artifact.
+func (s DownloadSite) idsTake(w *workflow.Workflow, ids workflow.Field[workflow.String], u SameRunUpload) (takes, known bool) {
+	if ids.Status != workflow.Present {
+		return true, false
+	}
+	known = true
+	for _, p := range ids.Value.Parts {
+		if !p.Expr {
+			continue
+		}
+		job, step, ok := artifactIDStep(w, s.Job, p)
+		switch {
+		case !ok:
+			known = false
+		case u.stepID != "" && job == u.job && step == u.stepID:
+			return true, true
+		}
+	}
+	return !known, known
+}
+
+// artifactIDStep is the job and the step, in lower case, whose artifact-id
+// output the expression p is, directly or through an output of a job that
+// j needs.
+func artifactIDStep(w *workflow.Workflow, j *workflow.Job, p workflow.Part) (job, step string, ok bool) {
+	path, ok := namePath(p.Tree)
+	if !ok || j == nil {
+		return "", "", false
+	}
+	if len(path) == 4 && path[0] == "steps" && path[2] == "outputs" && path[3] == "artifact-id" {
+		return strings.ToLower(j.ID.AsString()), path[1], true
+	}
+	if len(path) != 4 || path[0] != "needs" || path[2] != "outputs" || w == nil {
+		return "", "", false
+	}
+	for _, je := range w.Jobs.Value.Entries {
+		n := je.Value.Value
+		if strings.ToLower(n.ID.AsString()) != path[1] || n.Outputs.Status != workflow.Present {
+			continue
+		}
+		for _, o := range n.Outputs.Value.Entries {
+			if strings.ToLower(o.Key.AsString()) != path[3] || o.Value.Status != workflow.Present || !o.Value.Value.IsExpr() {
+				continue
+			}
+			for _, q := range o.Value.Value.Parts {
+				if q.Expr {
+					if op, ok := namePath(q.Tree); ok && len(op) == 4 && op[0] == "steps" && op[2] == "outputs" && op[3] == "artifact-id" {
+						return path[1], op[1], true
+					}
+				}
+			}
+		}
+	}
+	return "", "", false
+}
+
+// namePath is the access path of n in lower case, when every part of it is
+// a name.
+func namePath(n expr.Node) ([]string, bool) {
+	if n == nil {
+		return nil, false
+	}
+	p, ok := expr.AccessPath(n)
+	if !ok {
+		return nil, false
+	}
+	var out []string
+	for _, e := range p {
+		if e.Star || e.Dynamic != nil {
+			return nil, false
+		}
+		out = append(out, strings.ToLower(e.Name))
+	}
+	return out, true
+}
+
 // takesName is whether the download s takes an artifact uploaded with the
 // name upload: a download with neither name nor pattern, or with an empty
 // pattern, takes every artifact; a pattern takes the names minimatch
@@ -702,29 +805,37 @@ func neededJobs(w *workflow.Workflow, id string) map[string]bool {
 // a regular expression may name any artifact. Which artifacts a name or a
 // pattern with a ${{ }} names depends on its value, as for the pattern of a
 // merge (mergeTakes): it may take the upload, and known is false.
-func (s DownloadSite) takesName(upload string) (takes, known bool) {
+func (s DownloadSite) takesName(u SameRunUpload) (takes, known bool, by workflow.String) {
+	if u.anyName {
+		return true, true, by
+	}
+	upload := u.name
 	if re, ok := s.input("name_is_regexp"); ok && s.action == downloaderDawidd6 && (re.Status != workflow.Present || re.Value.Parts != nil || strings.EqualFold(strings.TrimSpace(re.Value.AsString()), "true")) {
-		return true, true
+		return true, true, by
 	}
 	name, nameOK := s.input("name")
+	if nameOK && s.action == downloaderArtifact && name.Status == workflow.Present && name.Value.Parts == nil && jsTrim(name.Value.AsString()) == "" {
+		nameOK = false // !!inputs.name: an empty name is no name
+	}
 	pattern, patternOK := s.input("pattern")
 	switch {
 	case nameOK && name.Status == workflow.Present && name.Value.Parts != nil:
-		return true, false
+		return true, false, name.Value
 	case nameOK && name.Status != workflow.Present:
-		return true, true
+		return true, true, by
 	case nameOK:
-		return strings.EqualFold(jsTrim(name.Value.AsString()), upload), true
+		return strings.EqualFold(jsTrim(name.Value.AsString()), upload), true, by
 	case patternOK && pattern.Status == workflow.Present && pattern.Value.Parts != nil:
-		return true, false
+		return true, false, pattern.Value
 	case patternOK && pattern.Status != workflow.Present:
-		return true, true
+		return true, true, by
 	case patternOK:
 		p := jsTrim(pattern.Value.AsString())
 		if p == "" {
-			return true, true // download-artifact filters by a pattern only when it is not empty
+			return true, true, by // download-artifact filters by a pattern only when it is not empty
 		}
-		return matchArtifactName(p, upload)
+		takes, known = matchArtifactName(p, upload)
+		return takes, known, pattern.Value
 	}
-	return true, true
+	return true, true, by
 }
