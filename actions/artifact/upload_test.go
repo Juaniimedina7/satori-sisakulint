@@ -14,6 +14,10 @@ func job(steps string) string {
 	return "on: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n" + steps
 }
 
+func selfHosted(steps string) string {
+	return strings.Replace(job(steps), "ubuntu-latest", "self-hosted", 1)
+}
+
 const (
 	co     = "      - uses: actions/checkout@v4\n"
 	upDot  = "      - uses: actions/upload-artifact@v4\n        with: {path: ., include-hidden-files: true}\n"
@@ -115,6 +119,10 @@ func TestGapFiles(t *testing.T) {
 		{"home path, checkout", job(co + upPath("~/.cargo/bin/cross")), nil},
 		{"work dir, checkout", job(co + upPath("/home/runner/work")), [][]analysis.CredentialFile{{git}}},
 		{"home, checkout", job(co + upPath("~/")), [][]analysis.CredentialFile{{git}}},
+		{"self-hosted home path, checkout", selfHosted(co + upPath("~/actions-runner/_work/r/r/.git/config")), [][]analysis.CredentialFile{{git}}},
+		{"self-hosted absolute path, checkout", selfHosted(co + upPath("/opt/runner/_work/_temp/creds.json")), [][]analysis.CredentialFile{{git}}},
+		{"runner group absolute path, checkout", strings.Replace(job(co+upPath("/tmp/x")), "runs-on: ubuntu-latest", "runs-on: {group: g}", 1), [][]analysis.CredentialFile{{git}}},
+		{"runs-on expr absolute path, checkout", strings.Replace(job(co+upPath("/tmp/x")), "ubuntu-latest", "${{ inputs.r }}", 1), [][]analysis.CredentialFile{{git}}},
 	} {
 		us, _ := Analyze(parse(t, c.src), nil)
 		if len(us) != 1 {

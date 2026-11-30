@@ -7,6 +7,7 @@ import (
 	"github.com/gh-intel/sisakulint/actions/analysis"
 	"github.com/gh-intel/sisakulint/actions/calls"
 	jobs "github.com/gh-intel/sisakulint/actions/job" // the test helper job takes the name
+	runner "github.com/gh-intel/sisakulint/actions/job"
 	"github.com/gh-intel/sisakulint/actions/prcode"
 	"github.com/gh-intel/sisakulint/actions/workflow"
 )
@@ -108,9 +109,10 @@ func uploads(j *workflow.Job, steps []workflow.Step, writes analysis.TokenWrite,
 	var leavers []leaver
 	var ups []upload
 	fileIDs := map[string]int{}
+	hosted := j != nil && runner.Hosted(*j) == analysis.RunnerHostingGitHub
 	for i := range steps {
 		s := &steps[i]
-		if u, ok := uploadOf(*s); ok {
+		if u, ok := uploadOf(*s, hosted); ok {
 			ups = append(ups, u)
 			continue
 		}
@@ -266,8 +268,10 @@ func exprPattern(l string) string {
 }
 
 // uploadOf reads s as a step of actions/upload-artifact (the action
-// itself, not one under it such as merge).
-func uploadOf(s workflow.Step) (upload, bool) {
+// itself, not one under it such as merge). hosted is whether its job runs on
+// a GitHub-hosted runner, whose work directory is one of runnerWorkRoots; a
+// self-hosted one puts it anywhere (<runner directory>/_work by default).
+func uploadOf(s workflow.Step, hosted bool) (upload, bool) {
 	act, ref := actionOf(s)
 	if act != actionUpload {
 		return upload{}, false
@@ -313,7 +317,7 @@ func uploadOf(s workflow.Step) (upload, bool) {
 				u.exprs = append(u.exprs, exprLine{pattern: p, glob: parseLines([]string{p}), gap: g})
 			}
 			continue
-		case !ok && outsideRunnerDirs(l):
+		case !ok && hosted && outsideRunnerDirs(l):
 			continue // a literal file or directory that neither is nor holds the workspace or RUNNER_TEMP: it takes no credential
 		case !ok || strings.Contains(l, "\\"):
 			u.gaps = append(u.gaps, inputGap{gap: g})
