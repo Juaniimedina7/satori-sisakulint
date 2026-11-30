@@ -159,7 +159,10 @@ func (x *IR) allAgentSteps() []*AgentStep {
 // input of a composite action. The ifs of the composite steps keep both.
 func (x *IR) remoteAgentSteps(j *workflow.Job, steps []workflow.Step, at int, evs []analysis.EventActivity, with withValues, ifs ...attacker.PlacedIf) []*AgentStep {
 	s := &steps[at]
-	if x.composites == nil || s.Uses.Status != workflow.Present {
+	if x.composites == nil || s.Uses.Status != workflow.Present || s.Uses.Value.HasLocalPath {
+		// a composite action of the inputs that the step names by a path
+		// reports the agent steps that its own steps run, at the place
+		// nearest to them: the step gives them once, not at each caller
 		return nil
 	}
 	var out []*AgentStep
@@ -228,10 +231,6 @@ func (x *IR) remoteAgentSteps(j *workflow.Job, steps []workflow.Step, at int, ev
 		var composite []EveryRunRef
 		var withOn []analysis.EventActivity
 		switch {
-		case s.Uses.Value.HasLocalPath:
-			// a composite action of the repository between the step and the
-			// action reads its own with with its callers (its own IR), so the
-			// with of the step gives nothing here
 		case len(in.Chain) > 1:
 			// the agent's step is in an action that the action the step uses
 			// runs: which input of the step's action reaches it is not read
