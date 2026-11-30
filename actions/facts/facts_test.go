@@ -130,7 +130,7 @@ func TestKinds(t *testing.T) {
 	for _, k := range Kinds() {
 		names = append(names, k.Kind.String())
 	}
-	if got := strings.Join(names, " "); got != "action.definition action.runs-using checkout.executed dependabot.version-updates download.executed git.commit-contains git.commit-ref git.commit-tags git.ref-commit package.advisories renovate.manager-enabled repo.action-list repo.allow-forking repo.allowed-actions repo.archived repo.configuration-variables repo.default-token-write repo.environment-configuration-variables repo.environment-protected repo.fork-pr-app-checks repo.fork-pr-run-workflows repo.fork-pr-secrets repo.fork-pr-write-tokens repo.merge-commit-app-checks repo.public repo.pull-request-target-allowed repo.runner-label-trusted repo.wiki-open request.destination-trusted test.commit test.flag test.list test.repo-flag test.text workflow.definition" {
+	if got := strings.Join(names, " "); got != "action.definition action.runs-using checkout.executed dependabot.version-updates download.executed git.commit-contains git.commit-ref git.commit-tags git.ref-commit input.repository package.advisories renovate.manager-enabled repo.action-list repo.allow-forking repo.allowed-actions repo.archived repo.configuration-variables repo.default-token-write repo.environment-configuration-variables repo.environment-protected repo.fork-pr-app-checks repo.fork-pr-run-workflows repo.fork-pr-secrets repo.fork-pr-write-tokens repo.merge-commit-app-checks repo.public repo.pull-request-target-allowed repo.runner-label-trusted repo.wiki-open request.destination-trusted test.commit test.flag test.list test.repo-flag test.text workflow.definition" {
 		t.Errorf("Kinds = %s", got)
 	}
 }

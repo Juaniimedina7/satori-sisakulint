@@ -115,9 +115,11 @@ func ApplyFixes(ctx context.Context, in Inputs, reg *Registry, r facts.Resolver,
 	if err != nil {
 		return Applied{}, fmt.Errorf("the facts of the report cannot be read again: %w", err)
 	}
-	asked, err := replayOf(rep.Facts, facts.First(store, r))
-	if err != nil {
-		return Applied{}, err
+	var asked facts.Resolver // nil when r is: a run without a Resolver asks nothing
+	if r != nil {
+		if asked, err = replayOf(rep.Facts, facts.First(store, r)); err != nil {
+			return Applied{}, err
+		}
 	}
 	again := Run(ctx, after, reg, asked)
 	if len(again.Errors) > 0 {

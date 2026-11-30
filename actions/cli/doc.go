@@ -58,7 +58,8 @@
 //	input.go    which inputs are read, under an os.Root, and which are reported (--read-all)
 //	selection.go --rule and --skip-rule: the rules that run
 //	facts.go    where the answers come from: --fact, --facts, --online or offline; --write-facts
-//	fact.go     --fact: KIND[ARG=VALUE,...]=VALUE
+//	fact.go     --fact: KIND[ARG=VALUE,...]=VALUE; bindRepo: a repo.* fact of the repository of
+//	            input.repository, which --repo, the key repo and --remote also answer
 //	runsusing.go the runs.using of an action's metadata, which --online answers action.runs-using with
 //	fix.go      --fix: the fixes applied, checked, and written; what came of it; --dry-run
 //	diff.go     the diff of --dry-run, as git diff writes it

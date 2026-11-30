@@ -36,8 +36,9 @@ func TestParseFact(t *testing.T) {
 			`{"kind":"request.destination-trusted","secret":"UPLOAD_TOKEN","destination":"${{ secrets.upload_api }}"}`, "true"},
 		{`git.ref-commit[repo=actions/checkout,ref=v4]={"sha":"11bd71901bbe5b1630ceea73d27597364c9af683","ref":"refs/tags/v4"}`, facts.Repo{},
 			`{"kind":"git.ref-commit","repo":"actions/checkout","ref":"v4"}`, `{"sha":"11bd71901bbe5b1630ceea73d27597364c9af683","ref":"refs/tags/v4"}`},
+		{`input.repository="O/R"`, facts.Repo{}, `{"kind":"input.repository"}`, `"O/R"`},
 	} {
-		e, err := parseFact(c.in, c.repo)
+		e, err := parseBound(c.in, c.repo)
 		if err != nil {
 			t.Errorf("%s: %v", c.in, err)
 			continue
@@ -62,11 +63,23 @@ func TestParseFact(t *testing.T) {
 		{"repo.public[repo=x/y]=true", or},
 		{"repo.public[repo=x/y]=true", facts.Repo{}},
 		{"repo.public[name=x]=true", facts.Repo{}},
+		{"input.repository=o/r", facts.Repo{}}, // not JSON
+		{`input.repository="o"`, facts.Repo{}},
 	} {
-		if _, err := parseFact(c.in, c.repo); err == nil {
+		if _, err := parseBound(c.in, c.repo); err == nil {
 			t.Errorf("%s (--repo %q): no error", c.in, c.repo)
 		}
 	}
+}
+
+// parseBound is parseFact of s, with the repository of the inputs repo
+// (bindRepo).
+func parseBound(s string, repo facts.Repo) (facts.Entry, error) {
+	e, err := parseFact(s)
+	if err == nil {
+		e.Query, err = bindRepo(e.Query, repo)
+	}
+	return e, err
 }
 
 // selfHostedRepo is a repository whose job runs on a self-hosted runner.

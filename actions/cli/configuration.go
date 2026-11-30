@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/gh-intel/sisakulint/actions/facts"
@@ -64,8 +65,9 @@ type configurationKey struct {
 	read func(o *options, k *configurationKey, value string, from valueOrigin) error
 }
 
-// configurationKeys are the keys, in the order their values are read:
-// repo before fact, since a repo.* fact is of the repository of repo.
+// configurationKeys are the keys, in the order their values are read. repo
+// and fact both give facts (repo gives input.repository); bindFacts gives
+// the repo.* facts the repository of the inputs after all are read.
 var configurationKeys = []configurationKey{
 	{
 		name:      "exclude",
@@ -135,23 +137,22 @@ var configurationKeys = []configurationKey{
 	{
 		name:         "repo",
 		form:         formOne,
-		help:         "the repository the inputs are of, owner/name: the rules name it in the facts about the repository, which --online then asks the API",
+		help:         "the repository the inputs are of, owner/name: answers the fact input.repository, as --fact input.repository=OWNER/NAME does. The rules name it in the facts about the repository, which --online then asks the API",
 		flagNote:     " (in a workflow, --repo \"$GITHUB_REPOSITORY\")",
 		templateNote: " The value in this configuration file is not expanded: $GITHUB_REPOSITORY in the value is not replaced by the name of the repository. In a workflow, give --repo \"$GITHUB_REPOSITORY\" on the command line instead.",
 		merge:        mergeReplace,
-		read: func(o *options, _ *configurationKey, s string, _ valueOrigin) error {
+		read: func(o *options, k *configurationKey, s string, from valueOrigin) error {
 			r, err := facts.ParseRepo(s)
 			if err != nil {
 				return err
 			}
-			o.repo = r
-			return nil
+			return o.addFact(givenFact{inputRepositoryEntry(r), from, k.name, s})
 		},
 	},
 	{
 		name:  "fact",
 		form:  formList,
-		help:  "answer a fact, as KIND=VALUE or KIND[ARG=VALUE,...]=VALUE with the value as JSON (repo.public=false), before the file of facts and GitHub. A repo.* fact is of the repository of --repo",
+		help:  "answer a fact, as KIND=VALUE or KIND[ARG=VALUE,...]=VALUE with the value as JSON (repo.public=false), before the file of facts and GitHub. input.repository=\"OWNER/NAME\" names the repository of the inputs, as --repo does; a repo.* fact without repo is of that repository",
 		merge: mergeUnion,
 		read:  readFact,
 	},
@@ -222,28 +223,99 @@ func nonEmpty(to *string, s string) error {
 	return nil
 }
 
-// readFact reads a value of fact. A fact given on the command line
-// replaces the same fact given in the configuration file; a fact given
-// twice from the same place is an error.
-func readFact(o *options, _ *configurationKey, s string, from valueOrigin) error {
-	e, err := parseFact(s, o.repo)
+// givenFact is a fact given by a value of the key key (fact, or repo for
+// input.repository), as written: a repo.* fact is not yet of the
+// repository of the inputs (bindFacts).
+type givenFact struct {
+	facts.Entry
+	from valueOrigin
+	key  string
+	text string
+}
+
+// readFact reads a value of fact.
+func readFact(o *options, k *configurationKey, s string, from valueOrigin) error {
+	e, err := parseFact(s)
 	if err != nil {
 		return err
 	}
 	if _, err := facts.Arguments([]facts.Entry{e}); err != nil {
 		return err
 	}
-	for i, g := range o.given {
-		if g.Query != e.Query {
+	return o.addFact(givenFact{e, from, k.name, s})
+}
+
+// addFact adds g to the facts given. A fact given on the command line
+// replaces the same fact given in the configuration file; a fact given
+// twice from the same place is an error, except input.repository given
+// the same value by repo and by fact.
+func (o *options) addFact(g givenFact) error {
+	for i, w := range o.written {
+		if w.Query != g.Query {
 			continue
 		}
-		if o.givenFrom[i] == from {
-			return fmt.Errorf("%s: the fact is given twice", s)
+		if w.from == g.from {
+			if _, ok := g.Query.(facts.InputRepository); ok && w.key != g.key && repoOf(w.Entry) == repoOf(g.Entry) {
+				return nil
+			}
+			if _, ok := g.Query.(facts.InputRepository); ok {
+				return fmt.Errorf("%s: input.repository is given twice (by --repo or the key repo, and by fact): %s and %s", g.text, repoOf(w.Entry), repoOf(g.Entry))
+			}
+			return fmt.Errorf("%s: the fact is given twice", g.text)
 		}
-		o.given[i], o.givenFrom[i] = e, from
+		if g.from == originCommandLine {
+			o.written[i] = g
+		}
 		return nil
 	}
-	o.given, o.givenFrom = append(o.given, e), append(o.givenFrom, from)
+	o.written = append(o.written, g)
+	return nil
+}
+
+// bindFacts sets the repository of the inputs, and the facts given with
+// their repo.* facts of that repository: the answer of input.repository
+// given on the command line or in the configuration file, else file, the
+// answer of a file of facts (the zero Repo when it has none). A fact that
+// names a repository that is not that one is an error of its value.
+func (o *options) bindFacts(file facts.Repo) error {
+	o.repo = file
+	for _, w := range o.written {
+		if _, ok := w.Query.(facts.InputRepository); ok {
+			o.repo = repoOf(w.Entry)
+		}
+	}
+	o.given, o.givenFrom, o.arguments = nil, nil, nil
+	for _, w := range o.written {
+		q, err := bindRepo(w.Query, o.repo)
+		if err != nil {
+			err = fmt.Errorf("%s: %w", w.text, err)
+			if w.from == originFile {
+				return configurationError{fmt.Errorf("%s: %w", w.key, err)}
+			}
+			return usageError{fmt.Errorf("--%s: %w", w.key, err)}
+		}
+		e := facts.Entry{Query: q, RawAnswer: w.RawAnswer}
+		i := slices.IndexFunc(o.given, func(g facts.Entry) bool { return g.Query == q })
+		switch {
+		case i < 0:
+			o.given, o.givenFrom = append(o.given, e), append(o.givenFrom, w.from)
+		case o.givenFrom[i] == w.from:
+			err := fmt.Errorf("%s: the fact is given twice, with and without repo", w.text)
+			if w.from == originFile {
+				return configurationError{fmt.Errorf("%s: %w", w.key, err)}
+			}
+			return usageError{fmt.Errorf("--%s: %w", w.key, err)}
+		case w.from == originCommandLine:
+			o.given[i], o.givenFrom[i] = e, w.from
+		}
+	}
+	if len(o.given) > 0 {
+		a, err := facts.Arguments(o.given)
+		if err != nil {
+			return usageError{fmt.Errorf("the facts given: %w", err)} // addFact checks each fact, and that none is given twice
+		}
+		o.arguments = a
+	}
 	return nil
 }
 
@@ -320,14 +392,7 @@ func applyValues(o *options, values []keyValue) error {
 		}
 		return usageError{fmt.Errorf("%s do not go together: give the rules to run, or those to leave out", flagNames("and", selectionKey))}
 	}
-	if len(o.given) > 0 {
-		a, err := facts.Arguments(o.given)
-		if err != nil {
-			return usageError{fmt.Errorf("the facts given: %w", err)} // readFact checks each fact, and that none is given twice
-		}
-		o.arguments = a
-	}
-	return nil
+	return o.bindFacts(facts.Repo{})
 }
 
 // readConfigurationFile reads the configuration file p: a YAML mapping of

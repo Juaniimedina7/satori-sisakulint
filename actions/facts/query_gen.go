@@ -19,6 +19,7 @@ const (
 	KindGitCommitRef
 	KindGitCommitTags
 	KindGitRefCommit
+	KindInputRepository
 	KindPackageAdvisories
 	KindRenovateManagerEnabled
 	KindRepoActionList
@@ -47,7 +48,7 @@ const (
 	KindWorkflowDefinition
 )
 
-var kindNames = [...]string{"", "action.definition", "action.runs-using", "checkout.executed", "dependabot.version-updates", "download.executed", "git.commit-contains", "git.commit-ref", "git.commit-tags", "git.ref-commit", "package.advisories", "renovate.manager-enabled", "repo.action-list", "repo.allow-forking", "repo.allowed-actions", "repo.archived", "repo.configuration-variables", "repo.default-token-write", "repo.environment-configuration-variables", "repo.environment-protected", "repo.fork-pr-app-checks", "repo.fork-pr-run-workflows", "repo.fork-pr-secrets", "repo.fork-pr-write-tokens", "repo.merge-commit-app-checks", "repo.public", "repo.pull-request-target-allowed", "repo.runner-label-trusted", "repo.wiki-open", "request.destination-trusted", "test.commit", "test.flag", "test.list", "test.repo-flag", "test.text", "workflow.definition"}
+var kindNames = [...]string{"", "action.definition", "action.runs-using", "checkout.executed", "dependabot.version-updates", "download.executed", "git.commit-contains", "git.commit-ref", "git.commit-tags", "git.ref-commit", "input.repository", "package.advisories", "renovate.manager-enabled", "repo.action-list", "repo.allow-forking", "repo.allowed-actions", "repo.archived", "repo.configuration-variables", "repo.default-token-write", "repo.environment-configuration-variables", "repo.environment-protected", "repo.fork-pr-app-checks", "repo.fork-pr-run-workflows", "repo.fork-pr-secrets", "repo.fork-pr-write-tokens", "repo.merge-commit-app-checks", "repo.public", "repo.pull-request-target-allowed", "repo.runner-label-trusted", "repo.wiki-open", "request.destination-trusted", "test.commit", "test.flag", "test.list", "test.repo-flag", "test.text", "workflow.definition"}
 
 // ActionDefinition is the fact action.definition: The file that defines the action that the runner runs for uses: <repo>/<path>@<ref> (without path, the action at the root of repo), as the archive of the commit that the runner downloads has it. The ref is read as the fact kind git.ref-commit reads it, the tag when a tag and a branch have the same name. In the directory, action.yml when it is a file or a symlink to a file, else action.yaml, else a Dockerfile (or dockerfile). Absent when the archive has none of these there; unknown when the archive cannot be read.
 type ActionDefinition struct {
@@ -233,6 +234,23 @@ func (q GitRefCommit) Ask(ctx context.Context, r Resolver) Answer[RefCommit] {
 
 func (q GitRefCommit) encodeJSON() ([]byte, error) {
 	return encodeFields("git.ref-commit", field{"repo", q.Repo}, field{"ref", q.Ref})
+}
+
+// InputRepository is the fact input.repository: The repository the inputs are of, owner/name: the one source of the argument repo of the repo.* facts that the rules ask. --repo X and the key repo of a configuration file answer it X, as --fact input.repository=X does, and --remote answers it with the repository it reads. A file of facts may answer it too; a value given on the command line or in a configuration file wins over the file. When nothing answers it, the inputs are of a repository without a name, and the rules ask the repo.* facts without repo.
+type InputRepository struct {
+}
+
+func (InputRepository) Kind() Kind { return KindInputRepository }
+
+func (InputRepository) query() {}
+
+// Ask asks r about q.
+func (q InputRepository) Ask(ctx context.Context, r Resolver) Answer[Repo] {
+	return ask[Repo](ctx, r, q)
+}
+
+func (q InputRepository) encodeJSON() ([]byte, error) {
+	return encodeFields("input.repository")
 }
 
 // PackageAdvisories is the fact package.advisories: The advisories of the GitHub Advisory Database, of the actions ecosystem, reviewed or malware and not withdrawn, that affect the package package; with version, those GitHub says affect that version (GET /advisories, affects=package@version). One member for each vulnerability of the package: an advisory with several ranges of it has one member for each, not all of whose ranges have the version. Empty when there is none.
@@ -779,6 +797,7 @@ var kinds = []KindInfo{
 	{Kind: KindGitCommitRef, Provider: ProviderGitHub, Permission: Permission{scope: "contents", write: false}, Description: "A branch or a tag of repo that has the commit sha: its full name. Absent when no branch and no tag of repo has it, as for a commit only in a fork of repo, or a sha that is nowhere. When several have it: the first, in the order of their names, of those that point to sha, else of those whose history has it. A file of facts that has git.ref-commit of repo at sha, found as a branch or a tag, answers it with that ref."},
 	{Kind: KindGitCommitTags, Provider: ProviderGitHub, Permission: Permission{scope: "contents", write: false}, Description: "The tags of repo that point to the commit sha: their full names, refs/tags/<name>, in the order of their names. An annotated tag is compared by the commit it points to. Empty when no tag points to it."},
 	{Kind: KindGitRefCommit, Provider: ProviderGitHub, Permission: Permission{scope: "contents", write: false}, Description: "The commit the runner runs for uses: <repo>@<ref>, and the tag or the branch it is found as: the tag named ref if there is one, else the branch, else the commit when ref is its full SHA (with no ref). Absent when none of these is there (a shortened SHA is not resolved: the runner refuses it)."},
+	{Kind: KindInputRepository, Provider: ProviderUserSupplied, Permission: Permission{}, Description: "The repository the inputs are of, owner/name: the one source of the argument repo of the repo.* facts that the rules ask. --repo X and the key repo of a configuration file answer it X, as --fact input.repository=X does, and --remote answers it with the repository it reads. A file of facts may answer it too; a value given on the command line or in a configuration file wins over the file. When nothing answers it, the inputs are of a repository without a name, and the rules ask the repo.* facts without repo."},
 	{Kind: KindPackageAdvisories, Provider: ProviderGitHub, Permission: Permission{}, Description: "The advisories of the GitHub Advisory Database, of the actions ecosystem, reviewed or malware and not withdrawn, that affect the package package; with version, those GitHub says affect that version (GET /advisories, affects=package@version). One member for each vulnerability of the package: an advisory with several ranges of it has one member for each, not all of whose ranges have the version. Empty when there is none."},
 	{Kind: KindRenovateManagerEnabled, Provider: ProviderRepoFile, Permission: Permission{}, Description: "Whether the configuration of Renovate in the repository enables the manager and has the manager update the file input_path. Renovate reads the first of these files that is there: renovate.json, renovate.jsonc, renovate.json5, the same three under .github/, .renovaterc, .renovaterc.json, .renovaterc.jsonc, .renovaterc.json5, and package.json when package.json has the key renovate. False when none of these files is there. A configuration from outside the repository (a global configuration, an inherited configuration) is not read."},
 	{Kind: KindRepoActionList, Provider: ProviderUserSupplied, Permission: Permission{}, Description: "The patterns of the uses that the repository that the linter checks allows its workflows and action metadata files to use: the repository's own policy, which a user writes in a file of facts, in --fact, or in the facts or fact of a configuration file. A uses of another repository or of a Docker image (docker://) that matches no pattern, or matches a pattern that starts with !, is not allowed; a uses of ./ or $/ is always allowed. The fact is not GitHub's setting of allowed actions, and --online never asks GitHub for the fact. The fact has no argument repo: the fact is always about the repository that the linter checks, so --repo does not change the fact. An empty list allows no uses of another repository and no Docker image. When the repository has no policy, do not answer the fact: leave repo.action-list out of the file of facts and out of --fact."},
@@ -829,6 +848,8 @@ func kindOf(q Query) (Kind, bool) {
 		return KindGitCommitTags, true
 	case GitRefCommit:
 		return KindGitRefCommit, true
+	case InputRepository:
+		return KindInputRepository, true
 	case PackageAdvisories:
 		return KindPackageAdvisories, true
 	case RenovateManagerEnabled:
@@ -950,6 +971,7 @@ var normalizers = map[Kind]func([]byte) ([]byte, error){
 	KindGitCommitRef:                          normalize[RefName],
 	KindGitCommitTags:                         normalize[[]RefName],
 	KindGitRefCommit:                          normalize[RefCommit],
+	KindInputRepository:                       normalize[Repo],
 	KindPackageAdvisories:                     normalize[[]Advisory],
 	KindRenovateManagerEnabled:                normalize[bool],
 	KindRepoActionList:                        normalize[[]ActionPattern],
@@ -1071,6 +1093,14 @@ var decoders = map[Kind]func([]byte) (Query, error){
 			return nil, err
 		}
 		return GitRefCommit(v), nil
+	},
+	KindInputRepository: func(b []byte) (Query, error) {
+		var v struct {
+		}
+		if err := json.Unmarshal(b, &v); err != nil {
+			return nil, err
+		}
+		return InputRepository(v), nil
 	},
 	KindPackageAdvisories: func(b []byte) (Query, error) {
 		var v struct {

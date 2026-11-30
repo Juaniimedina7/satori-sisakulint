@@ -351,6 +351,17 @@
       "x-provider": "github",
       "x-permission": "contents: read"
     },
+    "input.repository": {
+      "description": "The repository the inputs are of, owner/name: the one source of the argument repo of the repo.* facts that the rules ask. --repo X and the key repo of a configuration file answer it X, as --fact input.repository=X does, and --remote answers it with the repository it reads. A file of facts may answer it too; a value given on the command line or in a configuration file wins over the file. When nothing answers it, the inputs are of a repository without a name, and the rules ask the repo.* facts without repo.",
+      "type": "object",
+      "properties": {
+        "kind": {"const": "input.repository"}
+      },
+      "required": ["kind"],
+      "additionalProperties": false,
+      "x-value": {"$ref": "#/$defs/repo"},
+      "x-provider": "user-supplied"
+    },
     "package.advisories": {
       "description": "The advisories of the GitHub Advisory Database, of the actions ecosystem, reviewed or malware and not withdrawn, that affect the package package; with version, those GitHub says affect that version (GET /advisories, affects=package@version). One member for each vulnerability of the package: an advisory with several ranges of it has one member for each, not all of whose ranges have the version. Empty when there is none.",
       "type": "object",
@@ -680,6 +691,7 @@
         {"$ref": "#/$defs/git.commit-ref"},
         {"$ref": "#/$defs/git.commit-tags"},
         {"$ref": "#/$defs/git.ref-commit"},
+        {"$ref": "#/$defs/input.repository"},
         {"$ref": "#/$defs/package.advisories"},
         {"$ref": "#/$defs/renovate.manager-enabled"},
         {"$ref": "#/$defs/repo.action-list"},

@@ -56,7 +56,10 @@ func initLegacy(ctx context.Context, e Env, reg *lint.Registry, o options) int {
 	left = append(left, legacyOtherNotes(c, o.legacyPath)...)
 	left = append(left, inputNotes...)
 	for _, f := range imported {
-		written, err := parseFact(f.factText(), o.repo)
+		written, err := parseFact(f.factText())
+		if err == nil {
+			written.Query, err = bindRepo(written.Query, o.repo)
+		}
 		if err != nil {
 			panic(err) // a fact made from parsed values
 		}

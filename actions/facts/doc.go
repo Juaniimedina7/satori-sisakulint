@@ -14,7 +14,10 @@
 // draft 2020-12) is where they are defined, for this package and for the
 // systems that read what sisakulint writes; query_gen.go is made from
 // it by go generate (internal/factsgen). The kinds of the domain test. are
-// only for tests.
+// only for tests. input.repository is the name of the repository of the
+// inputs: the one source of the repo of the repo.* facts that the rules
+// ask (--repo answers it). It is not derived from another fact, and no fact
+// is derived from it (derive.go).
 //
 // This package does not depend on actions/workflow, actions/lint or yaml/.
 // The code that holds a token is github/ (and actions/remote, which reads

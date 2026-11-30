@@ -1,6 +1,7 @@
 package lint
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -71,9 +72,11 @@ type Inputs struct {
 	// checkout may fetch, and the run did not read it. Lookup is
 	// LookupUnknown under them, as under Excluded.
 	Submodules []facts.InputPath
-	// Repo is the repository the inputs are of (--repo): the rules name it
-	// in the facts about the repository they ask. The zero Repo is none,
-	// and those facts name none.
+	// Repo is the repository the inputs are of: the rules name it in the
+	// facts about the repository they ask. A run sets it to the answer of
+	// the fact input.repository when the Resolver answers that fact
+	// (withInputRepository). The zero Repo is none, and those facts name
+	// none.
 	Repo facts.Repo
 	// Root is the repository the inputs were read from when they are the
 	// whole of it (EnumerateExcept): the analysis reads files of it that
@@ -506,3 +509,26 @@ func linkUnknown(fsys fs.FS, p string, inputs []Input, links, unread []string) (
 
 // under is whether the path p is d or under it; every path is under ".".
 func under(p, d string) bool { return d == "." || p == d || strings.HasPrefix(p, d+"/") }
+
+// withInputRepository is in with Repo the answer of the fact
+// input.repository, the one name of the repository of the inputs, when r
+// answers it. It is asked of rec, so that the report has the answer when
+// it is found (inputRepositoryUnfound leaves out the other answers). When
+// r does not answer it, or r is nil, in.Repo stays as it is.
+func withInputRepository(ctx context.Context, in Inputs, rec *facts.Recorder, r facts.Resolver) Inputs {
+	if r == nil {
+		return in
+	}
+	if a := (facts.InputRepository{}).Ask(ctx, rec); a.State == facts.StateFound {
+		in.Repo = a.Value
+	}
+	return in
+}
+
+// inputRepositoryUnfound is whether e is input.repository not found: the
+// run asks it whatever the rules ask, and a report does not list it when
+// nothing answers it.
+func inputRepositoryUnfound(e facts.Entry) bool {
+	_, ok := e.Query.(facts.InputRepository)
+	return ok && e.RawAnswer.State != facts.StateFound
+}

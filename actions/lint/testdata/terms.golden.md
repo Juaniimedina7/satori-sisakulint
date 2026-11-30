@@ -257,6 +257,10 @@ How readily a finding's threat comes about, for the table of severity: the ease 
   - provider: github: A GitHub API.
   - --online answers the facts of the kind
   - answer that removes the finding: none
+- input.repository: The repository the inputs are of, owner/name: the one source of the argument repo of the repo.\* facts that the rules ask. --repo X and the key repo of a configuration file answer it X, as --fact input.repository=X does, and --remote answers it with the repository it reads. A file of facts may answer it too; a value given on the command line or in a configuration file wins over the file. When nothing answers it, the inputs are of a repository without a name, and the rules ask the repo.\* facts without repo.
+  - provider: user-supplied: Given by the user.
+  - --online does not answer the facts of the kind
+  - answer that removes the finding: none
 - package.advisories: The advisories of the GitHub Advisory Database, of the actions ecosystem, reviewed or malware and not withdrawn, that affect the package package; with version, those GitHub says affect that version (GET /advisories, affects=package@version). One member for each vulnerability of the package: an advisory with several ranges of it has one member for each, not all of whose ranges have the version. Empty when there is none.
   - provider: github: A GitHub API.
   - --online answers the facts of the kind

@@ -66,9 +66,10 @@ type options struct {
 	remote            *remoteTarget        // --remote; nil reads --root
 	snapshotDir       string               // --write-snapshot
 	pullRequestHead   facts.SHA            // --pull-request-head; zero is any head
-	repo              facts.Repo           // --repo; the zero Repo when not given
+	repo              facts.Repo           // the answer of input.repository (bindFacts); the zero Repo when none
 	arguments         facts.Resolver       // --fact; nil when none
-	given             []facts.Entry        // --fact, as entries
+	written           []givenFact          // --fact and --repo, as written
+	given             []facts.Entry        // --fact and --repo, as entries of the repository of the inputs
 	givenFrom         []valueOrigin        // where each of given was given
 	fix               fixFlag
 	dryRun            bool         // --dry-run
@@ -265,6 +266,16 @@ func Main(ctx context.Context, e Env) int {
 	r, src, err := resolver(o, e.Getenv, fsys) // before Select: a DefaultRun of facts reads src
 	if err != nil {
 		return fail(ExitNoInput, err)
+	}
+	if o.repo.IsZero() && o.factsIn != "" { // the file of facts names the repository of the inputs: --fact without repo is of it
+		if a := (facts.InputRepository{}).Ask(ctx, r); a.State == facts.StateFound {
+			if err := o.bindFacts(a.Value); err != nil {
+				return fail(ExitUsage, err)
+			}
+			if r, src, err = resolver(o, e.Getenv, fsys); err != nil {
+				return fail(ExitNoInput, err)
+			}
+		}
 	}
 	accepted, err := acceptances(o.acceptIn, reg) // before Select: an entry of a rule the run leaves out is read too
 	if err != nil {
@@ -645,8 +656,11 @@ func parseArgs(args []string, stderr io.Writer) (options, error) {
 			return o, errors.New("--remote reads a repository of GitHub; it takes no --root")
 		case set["stdin-name"]:
 			return o, errors.New("--remote reads a repository of GitHub; it takes no --stdin-name")
-		case slices.ContainsFunc(values, func(v keyValue) bool { return v.key.name == "repo" && v.from == originCommandLine }):
-			return o, errors.New("--remote names the repository; it takes no --repo")
+		case slices.ContainsFunc(o.written, func(g givenFact) bool {
+			_, named := g.Query.(facts.InputRepository)
+			return named && g.from == originCommandLine
+		}):
+			return o, errors.New("--remote names the repository; it takes no --repo and no --fact input.repository")
 		case o.fix.safety != lint.SafetyUnset && !snapshotDir.set && !o.dryRun:
 			return o, errors.New("--remote reads the files of GitHub and writes none; give --dry-run for the diff of the fixes, or --write-snapshot DIR to fix the files written there")
 		}
@@ -668,7 +682,13 @@ func parseArgs(args []string, stderr io.Writer) (options, error) {
 				return o, errors.New("--pull-request reports on the inputs the pull request changes; it takes no --read-all")
 			}
 		}
-		o.remote, o.repo = &t, t.repo
+		o.remote = &t
+		if err := o.addFact(givenFact{inputRepositoryEntry(t.repo), originCommandLine, "remote", remoteValue.value}); err != nil {
+			return o, err
+		}
+		if err := o.bindFacts(facts.Repo{}); err != nil {
+			return o, err
+		}
 	}
 	switch {
 	case snapshotDir.set && !remoteValue.set:

@@ -222,6 +222,7 @@ func RunWithBarriers(ctx context.Context, in Inputs, reg *Registry, r facts.Reso
 	in = withCallDiagnostics(in)
 	st := &runState{}
 	rec := facts.NewRecorder(r)
+	in = withInputRepository(ctx, in, rec, r)
 	rep := Report{Inputs: in.List, Complete: in.Complete, Excluded: in.Excluded, Reported: in.Reported, SkippedRules: reg.Skipped(), unreadCalls: unreadCallsOf(in), onCallPaths: onCallPathsOf(in)}
 	for _, rule := range reg.rules {
 		m := rule.Meta()
@@ -257,7 +258,7 @@ func RunWithBarriers(ctx context.Context, in Inputs, reg *Registry, r facts.Reso
 	addCallPaths(&rep, in, callers().Graph())
 	sortPlaces(&rep)
 	rep.UnreadUses = unreadUsesOf(in, rec)
-	rep.Facts = rec.Entries()
+	rep.Facts = slices.DeleteFunc(rec.Entries(), inputRepositoryUnfound)
 	rep.Errors = st.errors
 	return rep
 }

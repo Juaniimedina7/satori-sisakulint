@@ -128,13 +128,18 @@ func TestApplyFixesNeedsTheInputs(t *testing.T) {
 	}
 }
 
-// counting counts what it is asked, and answers every flag true.
+// counting counts what it is asked, and answers every flag true. It does
+// not count input.repository, which every run asks and which a report
+// does not keep unless found.
 type counting struct {
 	mu sync.Mutex
 	n  int
 }
 
 func (c *counting) Resolve(_ context.Context, q facts.Query) facts.RawAnswer {
+	if _, ok := q.(facts.InputRepository); ok {
+		return facts.RawAnswer{State: facts.StateUnknown, Reason: "not counted"}
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.n++

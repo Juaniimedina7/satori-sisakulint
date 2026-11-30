@@ -10,8 +10,7 @@ import (
 	"testing"
 )
 
-// TestConfigurationKeysOrder: the keys, in the order they are read (repo
-// before fact, whose repo.* facts are of the repository of repo).
+// TestConfigurationKeysOrder: the keys, in the order they are read.
 func TestConfigurationKeysOrder(t *testing.T) {
 	var names []string
 	for _, k := range configurationKeys {
