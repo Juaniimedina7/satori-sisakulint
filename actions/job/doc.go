@@ -32,6 +32,8 @@
 //	             runs-on (RunnerLabel.With), the values of the matrix a value
 //	             takes (MatrixValues), and the labels a whole ${{ }} that
 //	             reads only the matrix gives for each combination of its values
+//	literal.go   the values a whole ${{ }} that reads only matrix.<key> and
+//	             its properties gives (LiteralValues)
 //	hosted.go    whether a job runs on a runner GitHub hosts (Hosted,
 //	             HostedSudo), and the names of its services and labels
 //	needs.go     every job a job depends on through needs (Ancestors), and

@@ -1,8 +1,11 @@
 package job
 
 import (
+	"fmt"
 	"github.com/gh-intel/sisakulint/actions/attacker"
+	"github.com/gh-intel/sisakulint/actions/expr"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -337,4 +340,68 @@ func TestRunnersWith(t *testing.T) {
 			t.Errorf("%s: %d self-hosted, with %q, want %q", c.name, n, got, c.want)
 		}
 	}
+}
+
+// TestLiteralValues: a whole ${{ }} that reads only the matrix gives a
+// value for each combination of the values written, each value once.
+func TestLiteralValues(t *testing.T) {
+	big := "{a: [" + strings.Repeat("x,", 16) + "x], b: [" + strings.Repeat("y,", 15) + "y]}"
+	for _, c := range []struct {
+		name, value, matrix, want string
+		ok                        bool
+	}{
+		{"key", "${{ matrix.os }}", "{os: [a, b]}", `"a","b"`, true},
+		{"include adds", "${{ matrix.os }}", "{os: [a], include: [{os: c}, {v: 1}]}", `"a","c"`, true},
+		{"include only", "${{ matrix.os }}", "{v: [1], include: [{os: c}]}", `"c"`, true},
+		{"exclude", "${{ matrix.os }}", "{os: [a, b], exclude: [{os: a}]}", `"a","b"`, true},
+		{"other key expr", "${{ matrix.os }}", "{os: [a], v: '${{ fromJSON(inputs.v) }}'}", `"a"`, true},
+		{"property", "${{ matrix.cfg.os.name }}", "{cfg: [{os: {name: a}}, {os: {name: b}}, {v: 1}]}", `"a","b",null`, true},
+		{"types", "${{ matrix.v }}", "{v: [1, true, null, '1', [a, 1]]}", `1,true,null,"1",["a",1]`, true},
+		{"combination", "${{ format('{0}-{1}', matrix.a, matrix.b) }}", "{a: [x, y], b: [p, q]}", `"x-p","y-p","x-q","y-q"`, true},
+		{"duplicate", "${{ matrix.a == 'x' && 'p' || 'q' }}", "{a: [x, X]}", `"p"`, true},
+		{"limit", "${{ format('{0}{1}', matrix.a, matrix.b) }}", "{a: [" + strings.Repeat("x,", 15) + "x], b: [" + strings.Repeat("y,", 15) + "y]}", `"xy"`, true},
+		{"over limit", "${{ format('{0}{1}', matrix.a, matrix.b) }}", big, "", false},
+		{"key expr", "${{ matrix.os }}", "{os: '${{ fromJSON(inputs.os) }}'}", "", false},
+		{"include value expr", "${{ matrix.os }}", "{os: [a], include: [{os: '${{ inputs.os }}'}]}", "", false},
+		{"include expr", "${{ matrix.os }}", "{os: [a], include: '${{ fromJSON(inputs.i) }}'}", "", false},
+		{"include entry expr", "${{ matrix.os }}", "{os: [a], include: ['${{ fromJSON(inputs.i) }}']}", "", false},
+		{"matrix expr", "${{ matrix.os }}", "'${{ fromJSON(inputs.m) }}'", "", false},
+		{"other context", "${{ matrix.os || inputs.os }}", "{os: [a]}", "", false},
+		{"no key", "${{ matrix.nope }}", "{os: [a]}", "", false},
+		{"text beside", "x-${{ matrix.os }}", "{os: [a]}", "", false},
+		{"whole matrix", "${{ toJSON(matrix) }}", "{os: [a]}", "", false},
+	} {
+		w := parse(t, "on: push\njobs:\n  a:\n    runs-on: x\n    container: '"+strings.ReplaceAll(c.value, "'", "''")+"'\n    strategy:\n      matrix: "+c.matrix+"\n    steps:\n      - run: echo\n")
+		j := w.Jobs.Value.Entries[0].Value.Value
+		vals, ok := LiteralValues(w, j, j.Container.Value.Image.Value)
+		var got []string
+		for _, v := range vals {
+			got = append(got, literalText(v))
+		}
+		if ok != c.ok || ok && strings.Join(got, ",") != c.want {
+			t.Errorf("%s: %s %v", c.name, strings.Join(got, ","), ok)
+		}
+	}
+}
+
+func literalText(v expr.Value) string {
+	if s, ok := v.Str(); ok {
+		return strconv.Quote(s)
+	}
+	if es, ok := v.Elems(); ok {
+		var out []string
+		for _, e := range es {
+			out = append(out, literalText(e))
+		}
+		return "[" + strings.Join(out, ",") + "]"
+	}
+	switch {
+	case v.Truthy() == expr.TruthFalse && fmt.Sprint(v) == fmt.Sprint(expr.Null()):
+		return "null"
+	case fmt.Sprint(v) == fmt.Sprint(expr.Bool(true)):
+		return "true"
+	case fmt.Sprint(v) == fmt.Sprint(expr.Number(1)):
+		return "1"
+	}
+	return fmt.Sprint(v)
 }
