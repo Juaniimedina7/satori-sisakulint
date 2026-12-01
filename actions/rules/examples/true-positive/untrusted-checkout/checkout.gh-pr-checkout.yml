@@ -1,0 +1,24 @@
+# situation: on issue_comment, when the comment is on a pull request, a run
+#   checks out the pull request with gh pr checkout and the number of the
+#   issue written by ${{ }}; no later step is seen to run the tree.
+# reason: gh pr checkout switches the workspace to the head of the pull
+#   request, which its author, from a fork too, writes. The finding holds
+#   when a step after the checkout runs the files of the checkout (the fact
+#   checkout.executed true), and is conditional when no file of facts and no
+#   --fact answers the fact.
+# attack-value: the file package.json in the pull request's head = "{\"scripts\":{\"preinstall\":\"echo PWNED\"}}"
+# attack-run-behavior: gh pr checkout switches the workspace to the head of
+#   the pull request; a step that runs its files, as npm ci does, runs the
+#   author's code with the job's secrets.
+on:
+  issue_comment:
+    types: [created]
+jobs:
+  a:
+    if: github.event.issue.pull_request
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - env:
+          GH_TOKEN: ${{ secrets.BOT_TOKEN }}
+        run: gh pr checkout "${{ github.event.issue.number }}"

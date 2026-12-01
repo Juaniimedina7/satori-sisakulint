@@ -1,0 +1,30 @@
+# situation: on issue_comment, when the comment is on a pull request, a run
+#   checks out the pull request with gh pr checkout and the number of the
+#   issue written by ${{ }}, and a later step runs npm ci. galata-update.yml
+#   of jupyterlab/jupyterlab (commit
+#   362818faf8472179a3d0a87a58c3279efe003912, GHSL-2024-144) has the same
+#   form: gh pr checkout ${{ github.event.issue.number }} on issue_comment,
+#   then bash ./scripts/ci_install.sh of the pull request.
+# reason: anyone who can comment on the pull request starts the run, and gh
+#   pr checkout switches the workspace to the head of the pull request, which
+#   its author, from a fork too, writes; npm ci then runs its scripts with
+#   the job's secrets.
+# attack-value: the file package.json in the pull request's head = "{\"scripts\":{\"preinstall\":\"echo PWNED\"}}"
+# attack-run-behavior: gh pr checkout switches the workspace to the head of
+#   the pull request, and npm ci runs its preinstall, which prints PWNED,
+#   with BOT_TOKEN in the environment of the step before it and the
+#   GITHUB_TOKEN actions/checkout left in .git/config.
+# advisory: https://securitylab.github.com/advisories/GHSL-2024-144_JupyterLab/
+on:
+  issue_comment:
+    types: [created]
+jobs:
+  a:
+    if: github.event.issue.pull_request
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - env:
+          GH_TOKEN: ${{ secrets.BOT_TOKEN }}
+        run: gh pr checkout "${{ github.event.issue.number }}"
+      - run: npm ci

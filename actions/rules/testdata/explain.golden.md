@@ -70186,6 +70186,39 @@
                   sync-labels: true
                   repo-token: ${{ secrets.PAT }}
         ```
+    - executed.gh-pr-checkout.yml (workflow, true-positive)
+      ```yaml
+      # situation: on issue_comment, when the comment is on a pull request, a run
+      #   checks out the pull request with gh pr checkout and the number of the
+      #   issue written by ${{ }}, and a later step runs npm ci. galata-update.yml
+      #   of jupyterlab/jupyterlab (commit
+      #   362818faf8472179a3d0a87a58c3279efe003912, GHSL-2024-144) has the same
+      #   form: gh pr checkout ${{ github.event.issue.number }} on issue_comment,
+      #   then bash ./scripts/ci_install.sh of the pull request.
+      # reason: anyone who can comment on the pull request starts the run, and gh
+      #   pr checkout switches the workspace to the head of the pull request, which
+      #   its author, from a fork too, writes; npm ci then runs its scripts with
+      #   the job's secrets.
+      # attack-value: the file package.json in the pull request's head = "{\"scripts\":{\"preinstall\":\"echo PWNED\"}}"
+      # attack-run-behavior: gh pr checkout switches the workspace to the head of
+      #   the pull request, and npm ci runs its preinstall, which prints PWNED,
+      #   with BOT_TOKEN in the environment of the step before it and the
+      #   GITHUB_TOKEN actions/checkout left in .git/config.
+      # advisory: https://securitylab.github.com/advisories/GHSL-2024-144_JupyterLab/
+      on:
+        issue_comment:
+          types: [created]
+      jobs:
+        a:
+          if: github.event.issue.pull_request
+          runs-on: ubuntu-latest
+          steps:
+            - uses: actions/checkout@v4.2.2
+            - env:
+                GH_TOKEN: ${{ secrets.BOT_TOKEN }}
+              run: gh pr checkout "${{ github.event.issue.number }}"
+            - run: npm ci
+      ```
     - executed.ghsa-gvh4-93cq-5xxp.yml (workflow, true-positive)
       ```yaml
       # situation: on pull_request_target, a job checks out the head commit of the
@@ -71547,6 +71580,28 @@
                   sync-labels: true
                   repo-token: ${{ secrets.PAT }}
         ```
+    - executed.gh-pr-checkout-push.yml (workflow, true-negative)
+      ```yaml
+      # situation: on push, a run checks out a pull request with gh pr checkout and
+      #   ${{ github.event.pull_request.number }}, and a later step runs npm ci.
+      # reason: the payload of push has no pull request, so the number is empty
+      #   and no attacker chooses the pull request that gh checks out; the rule
+      #   reads the number only on the events whose payload has it.
+      # attack-value: the file package.json in the head of a pull request from a fork = "{\"scripts\":{\"preinstall\":\"echo PWNED\"}}"
+      # attack-run-behavior: a push to the repository needs write access, and gh
+      #   pr checkout with an empty number checks out no pull request of the
+      #   attacker, so the preinstall of the pull request does not run.
+      on: push
+      jobs:
+        a:
+          runs-on: ubuntu-latest
+          steps:
+            - uses: actions/checkout@v4.2.2
+            - env:
+                GH_TOKEN: ${{ secrets.BOT_TOKEN }}
+              run: gh pr checkout "${{ github.event.pull_request.number }}"
+            - run: npm ci
+      ```
     - executed.job-needs-result.yml (workflow, true-negative)
       ```yaml
       # situation: the workflow runs on pull_request_target; the job test needs
@@ -71878,6 +71933,33 @@
   - preconditions: privileged-event, pr-tree, no-guard, no-approval, runs-tree, callers-events, app-status-check
   - incidents: spotbugs-2024
   - true positives:
+    - checkout.gh-pr-checkout.yml (workflow, true-positive)
+      ```yaml
+      # situation: on issue_comment, when the comment is on a pull request, a run
+      #   checks out the pull request with gh pr checkout and the number of the
+      #   issue written by ${{ }}; no later step is seen to run the tree.
+      # reason: gh pr checkout switches the workspace to the head of the pull
+      #   request, which its author, from a fork too, writes. The finding holds
+      #   when a step after the checkout runs the files of the checkout (the fact
+      #   checkout.executed true), and is conditional when no file of facts and no
+      #   --fact answers the fact.
+      # attack-value: the file package.json in the pull request's head = "{\"scripts\":{\"preinstall\":\"echo PWNED\"}}"
+      # attack-run-behavior: gh pr checkout switches the workspace to the head of
+      #   the pull request; a step that runs its files, as npm ci does, runs the
+      #   author's code with the job's secrets.
+      on:
+        issue_comment:
+          types: [created]
+      jobs:
+        a:
+          if: github.event.issue.pull_request
+          runs-on: ubuntu-latest
+          steps:
+            - uses: actions/checkout@v4.2.2
+            - env:
+                GH_TOKEN: ${{ secrets.BOT_TOKEN }}
+              run: gh pr checkout "${{ github.event.issue.number }}"
+      ```
     - checkout.ghsa-g86g-chm8-7r2p.yml (workflow, true-positive)
       ```yaml
       # situation: on pull_request_target, actions/checkout checks out the merge
@@ -72134,7 +72216,7 @@
         call:
           uses: ./.github/workflows/called.yml
       ```
-- git-in-run: the code of a pull request fetched by git or gh in a run (git fetch origin pull/&lt;n>/head, gh pr checkout), not by actions/checkout
+- git-in-run: the code of a pull request fetched in a run, not by actions/checkout: by git (git fetch origin pull/&lt;n>/head), or by gh pr checkout whose number is not one whole \${{ }} of the number of a pull request (a number written out, a shell variable such as \$PR_NUMBER); untrusted-checkout reads gh pr checkout of one whole \${{ }}, such as \${{ github.event.issue.number }}, and untrusted-checkout-toctou does not read gh pr checkout
   - finding kinds: untrusted-checkout.executed, untrusted-checkout.checkout
   - disposition: todo (needs: same-file)
   - example: git-in-run.yml (workflow, undetected)
@@ -72186,10 +72268,12 @@
     #   d516cfa8fe73f31b7c788e6b182360b843d52587, GHSL-2020-317) runs git fetch
     #   and git checkout of github.event.pull_request.head.sha (lines 17-18);
     #   later steps run sbt and npm over the checkout.
-    # reason: the rule does not read gh or git in a run; reading gh pr checkout,
-    #   or git fetch and git checkout of the pull request, in the run step would
-    #   find the checkout of the pull request.
-    # cause: the rule reads checkouts by actions/checkout only.
+    # reason: the rule reads gh pr checkout only of one whole ${{ }} of the
+    #   number of a pull request, not of a shell variable such as $PR_NUMBER;
+    #   reading the value the script gives the variable would find the checkout
+    #   of the pull request.
+    # cause: the rule does not follow a shell variable of a run to the ${{ }}
+    #   its script assigns.
     # attack-value: the file .github/workflows/changelog.py in the pull request's head = "print(\"PWNED\")\n"
     # attack-run-behavior: when the author of a pull request from a fork opens
     #   the pull request, or comments @nf-core-bot changelog on the pull request,
@@ -75674,7 +75758,7 @@
         call:
           uses: ./.github/workflows/called.yml
       ```
-- git-in-run: the code of a pull request fetched by git or gh in a run (git fetch origin pull/&lt;n>/head, gh pr checkout), not by actions/checkout
+- git-in-run: the code of a pull request fetched in a run, not by actions/checkout: by git (git fetch origin pull/&lt;n>/head), or by gh pr checkout whose number is not one whole \${{ }} of the number of a pull request (a number written out, a shell variable such as \$PR_NUMBER); untrusted-checkout reads gh pr checkout of one whole \${{ }}, such as \${{ github.event.issue.number }}, and untrusted-checkout-toctou does not read gh pr checkout
   - finding kinds: untrusted-checkout-toctou.mutable-ref
   - disposition: todo (needs: same-file)
   - example: git-in-run.yml (workflow, undetected)

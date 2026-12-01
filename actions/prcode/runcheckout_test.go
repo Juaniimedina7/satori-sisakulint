@@ -2,6 +2,8 @@ package prcode
 
 import (
 	"testing"
+
+	"github.com/gh-intel/sisakulint/actions/calls"
 )
 
 // TestRunCheckouts: gh pr checkout of the number of a pull request, and
@@ -51,5 +53,35 @@ func TestRunCheckouts(t *testing.T) {
 	j := w.Jobs.Value.Entries[0].Value.Value
 	if got := RunCheckouts(w, &j, j.Steps.Value.Items[0], nil); len(got) != 0 {
 		t.Errorf("pwsh: %d sites", len(got))
+	}
+}
+
+// TestAnalyzeRunCheckouts: the events whose payload has the number, and
+// the steps after the command that run the workspace's tree.
+func TestAnalyzeRunCheckouts(t *testing.T) {
+	for _, c := range []struct {
+		on   string
+		want bool
+	}{
+		{"{issue_comment: {types: [created]}}", true},
+		{"[pull_request_target, issue_comment]", true}, // the issue's number is in issue_comment's payload only
+		{"push", false},
+	} {
+		w := mustWorkflow(t, "on: "+c.on+"\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: gh pr checkout ${{ github.event.issue.number }}\n      - run: npm ci\n")
+		got := AnalyzeRunCheckouts(nil, calls.Node{}, w, nil)
+		if !c.want {
+			if len(got) != 0 {
+				t.Errorf("%s: %d sites; want none", c.on, len(got))
+			}
+			continue
+		}
+		if len(got) != 1 || len(got[0].PRCodeOn) == 0 || len(got[0].CodeRunSteps) != 1 {
+			t.Fatalf("%s: %d sites", c.on, len(got))
+		}
+		for _, e := range got[0].PRCodeOn {
+			if e.Name().String() != "issue_comment" {
+				t.Errorf("%s: event %s", c.on, e.Name())
+			}
+		}
 	}
 }

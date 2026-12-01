@@ -22,10 +22,12 @@
 #   d516cfa8fe73f31b7c788e6b182360b843d52587, GHSL-2020-317) runs git fetch
 #   and git checkout of github.event.pull_request.head.sha (lines 17-18);
 #   later steps run sbt and npm over the checkout.
-# reason: the rule does not read gh or git in a run; reading gh pr checkout,
-#   or git fetch and git checkout of the pull request, in the run step would
-#   find the checkout of the pull request.
-# cause: the rule reads checkouts by actions/checkout only.
+# reason: the rule reads gh pr checkout only of one whole ${{ }} of the
+#   number of a pull request, not of a shell variable such as $PR_NUMBER;
+#   reading the value the script gives the variable would find the checkout
+#   of the pull request.
+# cause: the rule does not follow a shell variable of a run to the ${{ }}
+#   its script assigns.
 # attack-value: the file .github/workflows/changelog.py in the pull request's head = "print(\"PWNED\")\n"
 # attack-run-behavior: when the author of a pull request from a fork opens
 #   the pull request, or comments @nf-core-bot changelog on the pull request,

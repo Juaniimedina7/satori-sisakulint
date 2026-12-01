@@ -103,7 +103,45 @@ func (untrustedCheckout) Check(_ context.Context, c *lint.RuleContext, v ir.Untr
 		f.Fix, f.NoFix = fixOf(s.BaseCheckout())
 		c.Report(f)
 	}
+	for _, s := range v.RunCheckoutSites() {
+		reportRunCheckout(c, s)
+	}
 	return nil
+}
+
+// reportRunCheckout reports a gh pr checkout of the number of a pull
+// request: gh has no guard that refuses a fork's code, so only the
+// approval of the job and whether a step runs the tree decide.
+func reportRunCheckout(c *lint.RuleContext, s ir.UntrustedCheckoutOfRunCheckoutSite) {
+	auto := s.AutomaticApproval()
+	if s.Approval() == analysis.ApprovalLabel && !freeLabel(c, auto) {
+		return // a label a person adds approves the run
+	}
+	var approval *lint.Condition
+	switch {
+	case s.Approval() == analysis.ApprovalEnvironment:
+		approval = environmentCond(c, analysis.ApprovalEnvironment, s.Environment())
+	case s.Approval() == analysis.ApprovalLabel && auto.Environment != (facts.EnvironmentName{}) && !c.Barriers().Passes(analysis.BarrierLabelApproval):
+		approval = environmentCond(c, analysis.ApprovalEnvironment, auto.Environment)
+	}
+	f := lint.FindingDraft{Location: c.At(s.At())}
+	if runs := s.CodeRunSteps(); len(runs) > 0 {
+		f.Args = UntrustedCheckoutExecuted{Uses: s.Text(), CheckoutRef: s.NumberText(), PRCodeOn: eventsOf(s.PRCodeOn()), Runs: runNames(runs)}
+		f.Evidence = runEvidence(c, runs)
+		f.Condition = approval
+	} else {
+		executed := new(lint.FactUnasked(facts.KindCheckoutExecuted))
+		if q, ok := executedQuery(c, s.StepPath()); ok && !c.RemoteCalled() {
+			executed = factCond(q, true)
+		}
+		f.Args = UntrustedCheckoutCheckout{Uses: s.Text(), CheckoutRef: s.NumberText(), PRCodeOn: eventsOf(s.PRCodeOn())}
+		f.Condition = allOf(approval, executed)
+	}
+	if s.Approval() == analysis.ApprovalLabel {
+		f.Related = automaticLabelRelated(c, auto)
+	}
+	f.NoFix = &lint.NoFix{Reason: ir.NoFixReasonManual, Note: "check out the base's code in place of gh pr checkout, or read the pull request's code as data only"}
+	c.Report(f)
 }
 
 // checkoutBase is the CVSS of untrusted-checkout: the attacker's code runs

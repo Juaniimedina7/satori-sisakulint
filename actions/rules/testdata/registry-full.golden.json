@@ -195937,6 +195937,122 @@
             },
             {
               "input_kind": "workflow",
+              "name": "executed.gh-pr-checkout.yml",
+              "text": "# situation: on issue_comment, when the comment is on a pull request, a run\n#   checks out the pull request with gh pr checkout and the number of the\n#   issue written by ${{ }}, and a later step runs npm ci. galata-update.yml\n#   of jupyterlab/jupyterlab (commit\n#   362818faf8472179a3d0a87a58c3279efe003912, GHSL-2024-144) has the same\n#   form: gh pr checkout ${{ github.event.issue.number }} on issue_comment,\n#   then bash ./scripts/ci_install.sh of the pull request.\n# reason: anyone who can comment on the pull request starts the run, and gh\n#   pr checkout switches the workspace to the head of the pull request, which\n#   its author, from a fork too, writes; npm ci then runs its scripts with\n#   the job's secrets.\n# attack-value: the file package.json in the pull request's head = \"{\\\"scripts\\\":{\\\"preinstall\\\":\\\"echo PWNED\\\"}}\"\n# attack-run-behavior: gh pr checkout switches the workspace to the head of\n#   the pull request, and npm ci runs its preinstall, which prints PWNED,\n#   with BOT_TOKEN in the environment of the step before it and the\n#   GITHUB_TOKEN actions/checkout left in .git/config.\n# advisory: https://securitylab.github.com/advisories/GHSL-2024-144_JupyterLab/\non:\n  issue_comment:\n    types: [created]\njobs:\n  a:\n    if: github.event.issue.pull_request\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4.2.2\n      - env:\n          GH_TOKEN: ${{ secrets.BOT_TOKEN }}\n        run: gh pr checkout \"${{ github.event.issue.number }}\"\n      - run: npm ci\n",
+              "facts": [
+                {
+                  "query": {
+                    "kind": "action.definition",
+                    "repo": "actions/checkout",
+                    "ref": "11bd71901bbe5b1630ceea73d27597364c9af683"
+                  },
+                  "state": "found",
+                  "value": {
+                    "archive_substituted": false,
+                    "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                    "content": "runs:\n  using: node24\n  main: index.js\n",
+                    "file": "action.yml"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "action.definition",
+                    "repo": "actions/checkout",
+                    "ref": "v4.2.2"
+                  },
+                  "state": "found",
+                  "value": {
+                    "archive_substituted": false,
+                    "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                    "content": "runs:\n  using: node24\n  main: index.js\n",
+                    "file": "action.yml"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "action.runs-using",
+                    "repo": "actions/checkout",
+                    "ref": "v4.2.2"
+                  },
+                  "state": "found",
+                  "value": "node24"
+                },
+                {
+                  "query": {
+                    "kind": "dependabot.version-updates",
+                    "package_ecosystem": "github-actions",
+                    "input_path": "executed.gh-pr-checkout.yml"
+                  },
+                  "state": "found",
+                  "value": true
+                },
+                {
+                  "query": {
+                    "kind": "git.ref-commit",
+                    "repo": "actions/checkout",
+                    "ref": "v4.2.2"
+                  },
+                  "state": "found",
+                  "value": {
+                    "ref": "refs/tags/v4.2.2",
+                    "sha": "11bd71901bbe5b1630ceea73d27597364c9af683"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "package.advisories",
+                    "package": "actions/checkout"
+                  },
+                  "state": "found",
+                  "value": []
+                },
+                {
+                  "query": {
+                    "kind": "repo.action-list"
+                  },
+                  "state": "found",
+                  "value": [
+                    "*",
+                    "!untrusted/*",
+                    "!suspicious/*",
+                    "!tj-actions/changed-files@v39",
+                    "!docker://aquasec/trivy:*",
+                    "!example-org/unlisted-*",
+                    "!docker://example-org/unlisted-*",
+                    "!example-org/partly-listed/hidden@*"
+                  ]
+                },
+                {
+                  "query": {
+                    "kind": "repo.archived",
+                    "repo": "actions/checkout"
+                  },
+                  "state": "found",
+                  "value": false
+                },
+                {
+                  "query": {
+                    "kind": "repo.default-token-write"
+                  },
+                  "state": "found",
+                  "value": true
+                }
+              ],
+              "notes": {
+                "situation": "on issue_comment, when the comment is on a pull request, a run checks out the pull request with gh pr checkout and the number of the issue written by ${{ }}, and a later step runs npm ci. galata-update.yml of jupyterlab/jupyterlab (commit 362818faf8472179a3d0a87a58c3279efe003912, GHSL-2024-144) has the same form: gh pr checkout ${{ github.event.issue.number }} on issue_comment, then bash ./scripts/ci_install.sh of the pull request.",
+                "reason": "anyone who can comment on the pull request starts the run, and gh pr checkout switches the workspace to the head of the pull request, which its author, from a fork too, writes; npm ci then runs its scripts with the job's secrets.",
+                "attack_value": {
+                  "carrier": "the file package.json in the pull request's head",
+                  "value": "{\"scripts\":{\"preinstall\":\"echo PWNED\"}}"
+                },
+                "attack_run_behavior": "gh pr checkout switches the workspace to the head of the pull request, and npm ci runs its preinstall, which prints PWNED, with BOT_TOKEN in the environment of the step before it and the GITHUB_TOKEN actions/checkout left in .git/config.",
+                "advisories": [
+                  "https://securitylab.github.com/advisories/GHSL-2024-144_JupyterLab/"
+                ]
+              }
+            },
+            {
+              "input_kind": "workflow",
               "name": "executed.ghsa-gvh4-93cq-5xxp.yml",
               "text": "# situation: on pull_request_target, a job checks out the head commit of the\n#   pull request with actions/checkout v4.2.2, a release older than the first\n#   release of actions/checkout that refuses to check out the code of a pull\n#   request without the input allow-unsafe-pr-checkout, and runs npx\n#   markdownlint-cli. This is ci.yml of eigent-ai/eigent (commit\n#   2a406536e78b3cf50d9add8c3ef81a5b6d75db48, lines 4, 78 and 81).\n# reason: npx runs node_modules/.bin/markdownlint of the checkout when the\n#   checkout has the file, and the author of the pull request writes the file.\n# attack: the author of the pull request writes node_modules/.bin/markdownlint\n#   in the head commit.\n# attack-run-behavior: npx runs the file of the author.\n# advisory: https://github.com/eigent-ai/eigent/security/advisories/GHSA-gvh4-93cq-5xxp\non: pull_request_target\njobs:\n  lint:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2\n        with:\n          ref: ${{ github.event.pull_request.head.sha }}\n      - run: npx markdownlint-cli '**/*.md'\n",
               "facts": [
@@ -201406,6 +201522,119 @@
             },
             {
               "input_kind": "workflow",
+              "name": "executed.gh-pr-checkout-push.yml",
+              "text": "# situation: on push, a run checks out a pull request with gh pr checkout and\n#   ${{ github.event.pull_request.number }}, and a later step runs npm ci.\n# reason: the payload of push has no pull request, so the number is empty\n#   and no attacker chooses the pull request that gh checks out; the rule\n#   reads the number only on the events whose payload has it.\n# attack-value: the file package.json in the head of a pull request from a fork = \"{\\\"scripts\\\":{\\\"preinstall\\\":\\\"echo PWNED\\\"}}\"\n# attack-run-behavior: a push to the repository needs write access, and gh\n#   pr checkout with an empty number checks out no pull request of the\n#   attacker, so the preinstall of the pull request does not run.\non: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4.2.2\n      - env:\n          GH_TOKEN: ${{ secrets.BOT_TOKEN }}\n        run: gh pr checkout \"${{ github.event.pull_request.number }}\"\n      - run: npm ci\n",
+              "facts": [
+                {
+                  "query": {
+                    "kind": "action.definition",
+                    "repo": "actions/checkout",
+                    "ref": "11bd71901bbe5b1630ceea73d27597364c9af683"
+                  },
+                  "state": "found",
+                  "value": {
+                    "archive_substituted": false,
+                    "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                    "content": "runs:\n  using: node24\n  main: index.js\n",
+                    "file": "action.yml"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "action.definition",
+                    "repo": "actions/checkout",
+                    "ref": "v4.2.2"
+                  },
+                  "state": "found",
+                  "value": {
+                    "archive_substituted": false,
+                    "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                    "content": "runs:\n  using: node24\n  main: index.js\n",
+                    "file": "action.yml"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "action.runs-using",
+                    "repo": "actions/checkout",
+                    "ref": "v4.2.2"
+                  },
+                  "state": "found",
+                  "value": "node24"
+                },
+                {
+                  "query": {
+                    "kind": "dependabot.version-updates",
+                    "package_ecosystem": "github-actions",
+                    "input_path": "executed.gh-pr-checkout-push.yml"
+                  },
+                  "state": "found",
+                  "value": true
+                },
+                {
+                  "query": {
+                    "kind": "git.ref-commit",
+                    "repo": "actions/checkout",
+                    "ref": "v4.2.2"
+                  },
+                  "state": "found",
+                  "value": {
+                    "ref": "refs/tags/v4.2.2",
+                    "sha": "11bd71901bbe5b1630ceea73d27597364c9af683"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "package.advisories",
+                    "package": "actions/checkout"
+                  },
+                  "state": "found",
+                  "value": []
+                },
+                {
+                  "query": {
+                    "kind": "repo.action-list"
+                  },
+                  "state": "found",
+                  "value": [
+                    "*",
+                    "!untrusted/*",
+                    "!suspicious/*",
+                    "!tj-actions/changed-files@v39",
+                    "!docker://aquasec/trivy:*",
+                    "!example-org/unlisted-*",
+                    "!docker://example-org/unlisted-*",
+                    "!example-org/partly-listed/hidden@*"
+                  ]
+                },
+                {
+                  "query": {
+                    "kind": "repo.archived",
+                    "repo": "actions/checkout"
+                  },
+                  "state": "found",
+                  "value": false
+                },
+                {
+                  "query": {
+                    "kind": "repo.default-token-write"
+                  },
+                  "state": "found",
+                  "value": true
+                }
+              ],
+              "notes": {
+                "situation": "on push, a run checks out a pull request with gh pr checkout and ${{ github.event.pull_request.number }}, and a later step runs npm ci.",
+                "reason": "the payload of push has no pull request, so the number is empty and no attacker chooses the pull request that gh checks out; the rule reads the number only on the events whose payload has it.",
+                "attack_value": {
+                  "carrier": "the file package.json in the head of a pull request from a fork",
+                  "value": "{\"scripts\":{\"preinstall\":\"echo PWNED\"}}"
+                },
+                "attack_run_behavior": "a push to the repository needs write access, and gh pr checkout with an empty number checks out no pull request of the attacker, so the preinstall of the pull request does not run."
+              }
+            },
+            {
+              "input_kind": "workflow",
               "name": "executed.job-needs-result.yml",
               "text": "# situation: the workflow runs on pull_request_target; the job test needs\n#   the job build, has the if needs.build.result == 'failure', checks out the\n#   head of the pull request, and runs npm ci.\n# reason: GitHub evaluates the if of the job test, which calls no status\n#   function, only when the job build succeeded, where needs.build.result is\n#   success, so the if is false; when the job build fails or is skipped,\n#   GitHub skips the job test; so the job test does not run\n#   (https://github.com/github/docs/blob/404a5f4de6cd5311e3ce2d5c076571291e0107d6/content/actions/reference/workflows-and-actions/expressions.md,\n#   status check functions).\n# attack-value: the file package.json in the pull request's head = \"{\\\"scripts\\\":{\\\"preinstall\\\":\\\"echo PWNED\\\"}}\"\n# attack-run-behavior: the attacker opens a pull request from a fork; GitHub\n#   runs the job build, and the if of the job test is false, so the job test\n#   does not run.\non: pull_request_target\npermissions: {}\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo built\n  test:\n    needs: build\n    if: needs.build.result == 'failure'\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4.2.2\n        with:\n          ref: ${{ github.event.pull_request.head.sha }}\n      - run: npm ci\n",
               "facts": [
@@ -202715,6 +202944,128 @@
           "true_positives": [
             {
               "input_kind": "workflow",
+              "name": "checkout.gh-pr-checkout.yml",
+              "text": "# situation: on issue_comment, when the comment is on a pull request, a run\n#   checks out the pull request with gh pr checkout and the number of the\n#   issue written by ${{ }}; no later step is seen to run the tree.\n# reason: gh pr checkout switches the workspace to the head of the pull\n#   request, which its author, from a fork too, writes. The finding holds\n#   when a step after the checkout runs the files of the checkout (the fact\n#   checkout.executed true), and is conditional when no file of facts and no\n#   --fact answers the fact.\n# attack-value: the file package.json in the pull request's head = \"{\\\"scripts\\\":{\\\"preinstall\\\":\\\"echo PWNED\\\"}}\"\n# attack-run-behavior: gh pr checkout switches the workspace to the head of\n#   the pull request; a step that runs its files, as npm ci does, runs the\n#   author's code with the job's secrets.\non:\n  issue_comment:\n    types: [created]\njobs:\n  a:\n    if: github.event.issue.pull_request\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4.2.2\n      - env:\n          GH_TOKEN: ${{ secrets.BOT_TOKEN }}\n        run: gh pr checkout \"${{ github.event.issue.number }}\"\n",
+              "facts": [
+                {
+                  "query": {
+                    "kind": "action.definition",
+                    "repo": "actions/checkout",
+                    "ref": "11bd71901bbe5b1630ceea73d27597364c9af683"
+                  },
+                  "state": "found",
+                  "value": {
+                    "archive_substituted": false,
+                    "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                    "content": "runs:\n  using: node24\n  main: index.js\n",
+                    "file": "action.yml"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "action.definition",
+                    "repo": "actions/checkout",
+                    "ref": "v4.2.2"
+                  },
+                  "state": "found",
+                  "value": {
+                    "archive_substituted": false,
+                    "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                    "content": "runs:\n  using: node24\n  main: index.js\n",
+                    "file": "action.yml"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "action.runs-using",
+                    "repo": "actions/checkout",
+                    "ref": "v4.2.2"
+                  },
+                  "state": "found",
+                  "value": "node24"
+                },
+                {
+                  "query": {
+                    "kind": "checkout.executed",
+                    "input_path": "checkout.gh-pr-checkout.yml",
+                    "step": "jobs.a.steps[1]"
+                  },
+                  "state": "found",
+                  "value": true
+                },
+                {
+                  "query": {
+                    "kind": "dependabot.version-updates",
+                    "package_ecosystem": "github-actions",
+                    "input_path": "checkout.gh-pr-checkout.yml"
+                  },
+                  "state": "found",
+                  "value": true
+                },
+                {
+                  "query": {
+                    "kind": "git.ref-commit",
+                    "repo": "actions/checkout",
+                    "ref": "v4.2.2"
+                  },
+                  "state": "found",
+                  "value": {
+                    "ref": "refs/tags/v4.2.2",
+                    "sha": "11bd71901bbe5b1630ceea73d27597364c9af683"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "package.advisories",
+                    "package": "actions/checkout"
+                  },
+                  "state": "found",
+                  "value": []
+                },
+                {
+                  "query": {
+                    "kind": "repo.action-list"
+                  },
+                  "state": "found",
+                  "value": [
+                    "*",
+                    "!untrusted/*",
+                    "!suspicious/*",
+                    "!tj-actions/changed-files@v39",
+                    "!docker://aquasec/trivy:*",
+                    "!example-org/unlisted-*",
+                    "!docker://example-org/unlisted-*",
+                    "!example-org/partly-listed/hidden@*"
+                  ]
+                },
+                {
+                  "query": {
+                    "kind": "repo.archived",
+                    "repo": "actions/checkout"
+                  },
+                  "state": "found",
+                  "value": false
+                },
+                {
+                  "query": {
+                    "kind": "repo.default-token-write"
+                  },
+                  "state": "found",
+                  "value": true
+                }
+              ],
+              "notes": {
+                "situation": "on issue_comment, when the comment is on a pull request, a run checks out the pull request with gh pr checkout and the number of the issue written by ${{ }}; no later step is seen to run the tree.",
+                "reason": "gh pr checkout switches the workspace to the head of the pull request, which its author, from a fork too, writes. The finding holds when a step after the checkout runs the files of the checkout (the fact checkout.executed true), and is conditional when no file of facts and no --fact answers the fact.",
+                "attack_value": {
+                  "carrier": "the file package.json in the pull request's head",
+                  "value": "{\"scripts\":{\"preinstall\":\"echo PWNED\"}}"
+                },
+                "attack_run_behavior": "gh pr checkout switches the workspace to the head of the pull request; a step that runs its files, as npm ci does, runs the author's code with the job's secrets."
+              }
+            },
+            {
+              "input_kind": "workflow",
               "name": "checkout.ghsa-g86g-chm8-7r2p.yml",
               "text": "# situation: on pull_request_target, actions/checkout checks out the merge\n#   commit of the pull request into the root of the workspace, and\n#   check-spelling v0.0.18 (before v0.0.19) reads the files of the checkout.\n#   The job is .github/workflows/spelling.yml of check-spelling/check-spelling\n#   v0.0.18 (commit 08f08a6ff6b9ebae06cb8fe463374a8a5a37e03c, lines 1-21 and\n#   27-30), with uses: ./ (the action of its own repository) written as the\n#   action of the repository check-spelling/check-spelling at the same commit;\n#   the events push and issue_comment, the if of the checkout and the second\n#   checkout are left out.\n# reason: pull_request_target runs the job with the base repository's token,\n#   while the merge commit holds the files the author of the pull request,\n#   from a fork too, pushed, so the files that check-spelling reads are the\n#   author's. GHSA-g86g-chm8-7r2p says that \"an attacker can send a crafted\n#   Pull Request that causes a GITHUB_TOKEN to be exposed\" through a symlink.\n#   The finding does not say what runs after the checkout: the finding holds\n#   when a step after the checkout runs the files of the checkout (the fact\n#   checkout.executed true), and is conditional when no file of facts and no\n#   --fact answers the fact.\n# attack: the author of a pull request from a fork commits a symbolic link to a\n#   file of the runner that holds the token, and opens the pull request.\n# attack-run-behavior: check-spelling reads the file that the link names as a\n#   file of the pull request and puts its words, the token among them, in its\n#   report, which anyone who reads the log or the comment reads; with the token\n#   the attacker pushes to the base repository.\n# advisory: https://github.com/advisories/GHSA-g86g-chm8-7r2p\non: pull_request_target\njobs:\n  build:\n    name: Spell checker\n    runs-on: ubuntu-20.04\n    steps:\n      - name: checkout-merge\n        uses: actions/checkout@v2.0.0\n        with:\n          ref: refs/pull/${{github.event.pull_request.number}}/merge\n      - name: check-spelling\n        uses: check-spelling/check-spelling@08f08a6ff6b9ebae06cb8fe463374a8a5a37e03c # v0.0.18\n        with:\n          experimental_apply_changes_via_bot: 1\n",
               "facts": [
@@ -203816,7 +204167,7 @@
         },
         {
           "id": "git-in-run",
-          "text": "the code of a pull request fetched by git or gh in a run (git fetch origin pull/<n>/head, gh pr checkout), not by actions/checkout",
+          "text": "the code of a pull request fetched in a run, not by actions/checkout: by git (git fetch origin pull/<n>/head), or by gh pr checkout whose number is not one whole ${{ }} of the number of a pull request (a number written out, a shell variable such as $PR_NUMBER); untrusted-checkout reads gh pr checkout of one whole ${{ }}, such as ${{ github.event.issue.number }}, and untrusted-checkout-toctou does not read gh pr checkout",
           "finding_kinds": [
             "untrusted-checkout.executed",
             "untrusted-checkout.checkout"
@@ -203951,7 +204302,7 @@
             {
               "input_kind": "workflow",
               "name": "git-in-run.ghsl-2025-080.yml",
-              "text": "# situation: on issue_comment, when the comment is on a pull request and\n#   starts with @nf-core-bot changelog, and on pull_request_target opened, a\n#   run step sets PR_NUMBER to the number of the pull request and checks out\n#   the pull request with gh pr checkout $PR_NUMBER; a later step runs a\n#   python script of the checked-out tree, with a secret token. This is\n#   changelog.yml of nf-core/tools (commit\n#   75e643ad2c62cdc8ecd39aa56c0c314efd4b13e4, lines 1-37 and 50-55). The step\n#   that sets up Python, the step that installs packages, the variables of\n#   the python step other than the token, and the steps after the python\n#   step are left out. update-textual-snapshots.yml of the same commit\n#   (GHSL-2025-078, lines 1-13, 28-32 and 45-49) runs only on issue_comment,\n#   checks out the pull request with gh pr checkout and the number of the\n#   issue written by ${{ }}, and then runs pytest on the checked-out tree.\n#   galata-update.yml of jupyterlab/jupyterlab (commit\n#   362818faf8472179a3d0a87a58c3279efe003912, GHSL-2024-144, whose issue is\n#   GHSL-2024-138) runs gh pr checkout ${{ github.event.issue.number }} on\n#   issue_comment and then bash ./scripts/ci_install.sh of the pull request.\n#   scala3doc.yaml of lampepfl/dotty (commit\n#   3f4b10156da96e6ccea58e4955587c94a95294ac, GHSL-2020-272) runs git fetch\n#   and git checkout of refs/pull/$PR_NUMBER/merge on pull_request_target\n#   (lines 25-26), and pr.yml of gpuweb/cts (commit\n#   d516cfa8fe73f31b7c788e6b182360b843d52587, GHSL-2020-317) runs git fetch\n#   and git checkout of github.event.pull_request.head.sha (lines 17-18);\n#   later steps run sbt and npm over the checkout.\n# reason: the rule does not read gh or git in a run; reading gh pr checkout,\n#   or git fetch and git checkout of the pull request, in the run step would\n#   find the checkout of the pull request.\n# cause: the rule reads checkouts by actions/checkout only.\n# attack-value: the file .github/workflows/changelog.py in the pull request's head = \"print(\\\"PWNED\\\")\\n\"\n# attack-run-behavior: when the author of a pull request from a fork opens\n#   the pull request, or comments @nf-core-bot changelog on the pull request,\n#   gh pr checkout switches the workspace to the head of the pull request,\n#   and python runs the changelog.py of the author, which prints PWNED, with\n#   the secret NF_CORE_BOT_AUTH_TOKEN in the environment.\n# advisory: https://securitylab.github.com/advisories/GHSL-2025-080_nf-core_tools/\n# advisory: https://securitylab.github.com/advisories/GHSL-2025-078_nf-core_tools/\n# advisory: https://securitylab.github.com/advisories/GHSL-2024-144_JupyterLab/\n# advisory: https://securitylab.github.com/advisories/GHSL-2020-272-lampepfl-dotty-workflow/\n# advisory: https://securitylab.github.com/advisories/GHSL-2020-317-gpuweb-cts-workflow/\non:\n  issue_comment:\n    types: [created]\n  pull_request_target:\n    types: [opened]\n    branches:\n      - dev\njobs:\n  update_changelog:\n    runs-on: ubuntu-latest\n    if: |\n      github.repository_owner == 'nf-core' && (\n        github.event_name == 'pull_request_target' ||\n        github.event.issue.pull_request && startsWith(github.event.comment.body, '@nf-core-bot changelog')\n      )\n    steps:\n      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4\n        with:\n          token: ${{ secrets.NF_CORE_BOT_AUTH_TOKEN }}\n      - name: Checkout Pull Request\n        env:\n          GH_TOKEN: ${{ secrets.NF_CORE_BOT_AUTH_TOKEN }}\n        run: |\n          if [[ \"${{ github.event_name }}\" == \"issue_comment\" ]]; then\n            PR_NUMBER=\"${{ github.event.issue.number }}\"\n          elif [[ \"${{ github.event_name }}\" == \"pull_request_target\" ]]; then\n            PR_NUMBER=\"${{ github.event.pull_request.number }}\"\n          fi\n          gh pr checkout $PR_NUMBER\n      - name: Update CHANGELOG.md from the PR title\n        env:\n          GH_TOKEN: ${{ secrets.NF_CORE_BOT_AUTH_TOKEN }}\n        run: |\n          python ${GITHUB_WORKSPACE}/.github/workflows/changelog.py\n",
+              "text": "# situation: on issue_comment, when the comment is on a pull request and\n#   starts with @nf-core-bot changelog, and on pull_request_target opened, a\n#   run step sets PR_NUMBER to the number of the pull request and checks out\n#   the pull request with gh pr checkout $PR_NUMBER; a later step runs a\n#   python script of the checked-out tree, with a secret token. This is\n#   changelog.yml of nf-core/tools (commit\n#   75e643ad2c62cdc8ecd39aa56c0c314efd4b13e4, lines 1-37 and 50-55). The step\n#   that sets up Python, the step that installs packages, the variables of\n#   the python step other than the token, and the steps after the python\n#   step are left out. update-textual-snapshots.yml of the same commit\n#   (GHSL-2025-078, lines 1-13, 28-32 and 45-49) runs only on issue_comment,\n#   checks out the pull request with gh pr checkout and the number of the\n#   issue written by ${{ }}, and then runs pytest on the checked-out tree.\n#   galata-update.yml of jupyterlab/jupyterlab (commit\n#   362818faf8472179a3d0a87a58c3279efe003912, GHSL-2024-144, whose issue is\n#   GHSL-2024-138) runs gh pr checkout ${{ github.event.issue.number }} on\n#   issue_comment and then bash ./scripts/ci_install.sh of the pull request.\n#   scala3doc.yaml of lampepfl/dotty (commit\n#   3f4b10156da96e6ccea58e4955587c94a95294ac, GHSL-2020-272) runs git fetch\n#   and git checkout of refs/pull/$PR_NUMBER/merge on pull_request_target\n#   (lines 25-26), and pr.yml of gpuweb/cts (commit\n#   d516cfa8fe73f31b7c788e6b182360b843d52587, GHSL-2020-317) runs git fetch\n#   and git checkout of github.event.pull_request.head.sha (lines 17-18);\n#   later steps run sbt and npm over the checkout.\n# reason: the rule reads gh pr checkout only of one whole ${{ }} of the\n#   number of a pull request, not of a shell variable such as $PR_NUMBER;\n#   reading the value the script gives the variable would find the checkout\n#   of the pull request.\n# cause: the rule does not follow a shell variable of a run to the ${{ }}\n#   its script assigns.\n# attack-value: the file .github/workflows/changelog.py in the pull request's head = \"print(\\\"PWNED\\\")\\n\"\n# attack-run-behavior: when the author of a pull request from a fork opens\n#   the pull request, or comments @nf-core-bot changelog on the pull request,\n#   gh pr checkout switches the workspace to the head of the pull request,\n#   and python runs the changelog.py of the author, which prints PWNED, with\n#   the secret NF_CORE_BOT_AUTH_TOKEN in the environment.\n# advisory: https://securitylab.github.com/advisories/GHSL-2025-080_nf-core_tools/\n# advisory: https://securitylab.github.com/advisories/GHSL-2025-078_nf-core_tools/\n# advisory: https://securitylab.github.com/advisories/GHSL-2024-144_JupyterLab/\n# advisory: https://securitylab.github.com/advisories/GHSL-2020-272-lampepfl-dotty-workflow/\n# advisory: https://securitylab.github.com/advisories/GHSL-2020-317-gpuweb-cts-workflow/\non:\n  issue_comment:\n    types: [created]\n  pull_request_target:\n    types: [opened]\n    branches:\n      - dev\njobs:\n  update_changelog:\n    runs-on: ubuntu-latest\n    if: |\n      github.repository_owner == 'nf-core' && (\n        github.event_name == 'pull_request_target' ||\n        github.event.issue.pull_request && startsWith(github.event.comment.body, '@nf-core-bot changelog')\n      )\n    steps:\n      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4\n        with:\n          token: ${{ secrets.NF_CORE_BOT_AUTH_TOKEN }}\n      - name: Checkout Pull Request\n        env:\n          GH_TOKEN: ${{ secrets.NF_CORE_BOT_AUTH_TOKEN }}\n        run: |\n          if [[ \"${{ github.event_name }}\" == \"issue_comment\" ]]; then\n            PR_NUMBER=\"${{ github.event.issue.number }}\"\n          elif [[ \"${{ github.event_name }}\" == \"pull_request_target\" ]]; then\n            PR_NUMBER=\"${{ github.event.pull_request.number }}\"\n          fi\n          gh pr checkout $PR_NUMBER\n      - name: Update CHANGELOG.md from the PR title\n        env:\n          GH_TOKEN: ${{ secrets.NF_CORE_BOT_AUTH_TOKEN }}\n        run: |\n          python ${GITHUB_WORKSPACE}/.github/workflows/changelog.py\n",
               "facts": [
                 {
                   "query": {
@@ -204035,8 +204386,8 @@
               ],
               "notes": {
                 "situation": "on issue_comment, when the comment is on a pull request and starts with @nf-core-bot changelog, and on pull_request_target opened, a run step sets PR_NUMBER to the number of the pull request and checks out the pull request with gh pr checkout $PR_NUMBER; a later step runs a python script of the checked-out tree, with a secret token. This is changelog.yml of nf-core/tools (commit 75e643ad2c62cdc8ecd39aa56c0c314efd4b13e4, lines 1-37 and 50-55). The step that sets up Python, the step that installs packages, the variables of the python step other than the token, and the steps after the python step are left out. update-textual-snapshots.yml of the same commit (GHSL-2025-078, lines 1-13, 28-32 and 45-49) runs only on issue_comment, checks out the pull request with gh pr checkout and the number of the issue written by ${{ }}, and then runs pytest on the checked-out tree. galata-update.yml of jupyterlab/jupyterlab (commit 362818faf8472179a3d0a87a58c3279efe003912, GHSL-2024-144, whose issue is GHSL-2024-138) runs gh pr checkout ${{ github.event.issue.number }} on issue_comment and then bash ./scripts/ci_install.sh of the pull request. scala3doc.yaml of lampepfl/dotty (commit 3f4b10156da96e6ccea58e4955587c94a95294ac, GHSL-2020-272) runs git fetch and git checkout of refs/pull/$PR_NUMBER/merge on pull_request_target (lines 25-26), and pr.yml of gpuweb/cts (commit d516cfa8fe73f31b7c788e6b182360b843d52587, GHSL-2020-317) runs git fetch and git checkout of github.event.pull_request.head.sha (lines 17-18); later steps run sbt and npm over the checkout.",
-                "reason": "the rule does not read gh or git in a run; reading gh pr checkout, or git fetch and git checkout of the pull request, in the run step would find the checkout of the pull request.",
-                "cause": "the rule reads checkouts by actions/checkout only.",
+                "reason": "the rule reads gh pr checkout only of one whole ${{ }} of the number of a pull request, not of a shell variable such as $PR_NUMBER; reading the value the script gives the variable would find the checkout of the pull request.",
+                "cause": "the rule does not follow a shell variable of a run to the ${{ }} its script assigns.",
                 "attack_value": {
                   "carrier": "the file .github/workflows/changelog.py in the pull request's head",
                   "value": "print(\"PWNED\")\n"
@@ -216843,7 +217194,7 @@
         },
         {
           "id": "git-in-run",
-          "text": "the code of a pull request fetched by git or gh in a run (git fetch origin pull/<n>/head, gh pr checkout), not by actions/checkout",
+          "text": "the code of a pull request fetched in a run, not by actions/checkout: by git (git fetch origin pull/<n>/head), or by gh pr checkout whose number is not one whole ${{ }} of the number of a pull request (a number written out, a shell variable such as $PR_NUMBER); untrusted-checkout reads gh pr checkout of one whole ${{ }}, such as ${{ github.event.issue.number }}, and untrusted-checkout-toctou does not read gh pr checkout",
           "finding_kinds": [
             "untrusted-checkout-toctou.mutable-ref"
           ],

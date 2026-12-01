@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/gh-intel/sisakulint/actions/attacker"
+	"github.com/gh-intel/sisakulint/actions/expr"
 	"github.com/gh-intel/sisakulint/actions/facts"
 	"github.com/gh-intel/sisakulint/actions/prcode"
 	"github.com/gh-intel/sisakulint/actions/taint"
@@ -87,4 +88,34 @@ func (x *IR) projectCheckoutSite(s prcode.CheckoutSite) *CheckoutSite {
 // codeRunSteps is the projection of the steps that run what a site brings.
 func (x *IR) codeRunSteps(runs []prcode.CodeRunStep) []CodeRunStep {
 	return x.inputPlace().codeRunSteps(runs)
+}
+
+func (x *IR) allRunCheckoutSites() []*RunCheckoutSite {
+	x.once(SummaryRunCheckoutSite, func() {
+		var out []*RunCheckoutSite
+		for _, s := range prcode.AnalyzeRunCheckouts(x.callersOf(), x.name, x.workflow, x.scripts) {
+			v := s.Step.Run.Value
+			rs := &RunCheckoutSite{
+				key:         keyOf(x.paths, x.input, x.tree, s.Step.Base),
+				at:          x.spanOf(v, expr.Span{Start: s.Span.Start, End: s.Span.End}),
+				text:        s.Text,
+				numberText:  v.Text()[s.Number.Span.Start:s.Number.Span.End],
+				prCodeOn:    s.PRCodeOn,
+				approval:    s.Approval,
+				environment: s.Environment,
+				stepPath:    s.Path,
+			}
+			rs.automaticApproval = x.automaticApprovalOf(s.PRCodeOn, s.Job, attacker.StepIf(x.workflow, s.Job, s.Step.If))
+			var runs []prcode.CodeRunStep
+			for _, e := range s.CodeRunSteps {
+				if !x.alwaysSkipped(e.Step.Base) {
+					runs = append(runs, e)
+				}
+			}
+			rs.codeRunSteps = x.codeRunSteps(runs)
+			out = append(out, rs)
+		}
+		x.runCheckoutSites = out
+	})
+	return x.runCheckoutSites
 }

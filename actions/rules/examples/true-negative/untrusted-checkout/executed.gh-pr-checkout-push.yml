@@ -1,0 +1,19 @@
+# situation: on push, a run checks out a pull request with gh pr checkout and
+#   ${{ github.event.pull_request.number }}, and a later step runs npm ci.
+# reason: the payload of push has no pull request, so the number is empty
+#   and no attacker chooses the pull request that gh checks out; the rule
+#   reads the number only on the events whose payload has it.
+# attack-value: the file package.json in the head of a pull request from a fork = "{\"scripts\":{\"preinstall\":\"echo PWNED\"}}"
+# attack-run-behavior: a push to the repository needs write access, and gh
+#   pr checkout with an empty number checks out no pull request of the
+#   attacker, so the preinstall of the pull request does not run.
+on: push
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - env:
+          GH_TOKEN: ${{ secrets.BOT_TOKEN }}
+        run: gh pr checkout "${{ github.event.pull_request.number }}"
+      - run: npm ci

@@ -50,7 +50,9 @@
 //	dispatch.go  the inputs of workflow_dispatch that choose what a checkout or a download takes
 //	commit.go    MissingCommit
 //	runcheckout.go  RunCheckoutSite, RunCheckouts: a gh pr checkout of a run whose number is one whole ${{ }} of a
-//	             pull request's number (prNumbers), past the options -b, --branch, -R and --repo and their values
+//	             pull request's number (prNumbers), past the options -b, --branch, -R and --repo and their values;
+//	             AnalyzeRunCheckouts: those of the jobs, with the privileged events whose payload has the number,
+//	             the approval of the job, and the steps after it that run the workspace's tree
 //
 // Tests:
 //
@@ -72,7 +74,7 @@
 //	composite_test.go the cache steps of the composite actions a step runs, and the uses with no answer
 //	dispatch_test.go  a checkout or a download whose inputs an input of workflow_dispatch gives
 //	runcheckout_test.go  gh pr checkout of each number, past its options, and the near misses: checkout-x, view,
-//	             another ${{ }}, a literal number, a shell variable, pwsh
+//	             another ${{ }}, a literal number, a shell variable, pwsh; the events and the steps of AnalyzeRunCheckouts
 //	parallel_test.go  the steps of a parallel group: what runs after a checkout, and its path
 //	misread_test.go   forms of refs, forks and later checkouts that the analysis once read wrongly
 //	scale_test.go     the time of a job of many checkouts (ACTIONS_SCALE=1)

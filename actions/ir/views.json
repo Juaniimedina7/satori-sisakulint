@@ -689,7 +689,15 @@
         "checkout-site.automatic-approval",
         "checkout-site.code-run-steps",
         "checkout-site.step-path",
-        "checkout-site.uses-text"
+        "checkout-site.uses-text",
+        "run-checkout-site.text",
+        "run-checkout-site.number-text",
+        "run-checkout-site.pr-code-on",
+        "run-checkout-site.approval",
+        "run-checkout-site.environment",
+        "run-checkout-site.automatic-approval",
+        "run-checkout-site.code-run-steps",
+        "run-checkout-site.step-path"
       ],
       "fixes": [
         "CheckoutSite.BaseCheckout"
