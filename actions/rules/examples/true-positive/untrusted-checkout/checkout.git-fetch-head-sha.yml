@@ -1,0 +1,18 @@
+# situation: on pull_request_target, a run fetches the pull request's head
+#   commit with git fetch origin "${{ github.event.pull_request.head.sha }}"
+#   and checks out FETCH_HEAD; nothing after it runs the tree.
+# reason: git checkout FETCH_HEAD switches the workspace to the author's
+#   commit with the GITHUB_TOKEN actions/checkout left in .git/config; a
+#   later change that runs a tool over the workspace runs the author's code.
+# attack-value: the file package.json in the pull request's head = "{\"scripts\":{\"preinstall\":\"echo PWNED\"}}"
+# attack-run-behavior: git checkout FETCH_HEAD switches the workspace to the
+#   head of the pull request; no step runs it, so nothing prints PWNED yet.
+on: pull_request_target
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - run: |
+          git fetch origin "${{ github.event.pull_request.head.sha }}"
+          git checkout FETCH_HEAD

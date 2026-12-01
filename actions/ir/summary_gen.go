@@ -200,7 +200,7 @@ const (
 	FieldRequestActionSiteRunnerHosting                             // request-action-site.runner-hosting: who runs the machine of its job; unknown in an action.yml
 	FieldRequestActionSiteRunnerLabels                              // request-action-site.runner-labels: the labels of the job's runs-on, as written
 	FieldRunCheckoutSiteText                                        // run-checkout-site.text: the command as written: gh pr checkout, or git fetch
-	FieldRunCheckoutSiteNumberText                                  // run-checkout-site.number-text: the ${{ }} of the number, as written
+	FieldRunCheckoutSiteNumberText                                  // run-checkout-site.number-text: the ${{ }} of the number or of the head value, as written
 	FieldRunCheckoutSitePRCodeOn                                    // run-checkout-site.pr-code-on: the privileged events the step can run on whose payload has the number
 	FieldRunCheckoutSiteApproval                                    // run-checkout-site.approval: what approves the run of its job
 	FieldRunCheckoutSiteEnvironment                                 // run-checkout-site.environment: the environment of its job, when approval is ApprovalEnvironment
@@ -2174,12 +2174,12 @@ func (s *RequestActionSite) summaryKey() Key { return s.key }
 
 func (s *RequestActionSite) summaryHandles() []Handle { return []Handle{s.at} }
 
-// RunCheckoutSite is the summary of a gh pr checkout <n> of a run, or of a git fetch of pull/<n>/head (refs/pull/<n>/head, or the /merge of either) and the git checkout after it of the branch it wrote or of FETCH_HEAD, whose <n> is one whole ${{ }} of the number of a pull request or a number written out, on a privileged event whose payload has the number (actions/prcode.AnalyzeRunCheckouts): the approval of its job and the steps after it that run what it brings.
+// RunCheckoutSite is the summary of a gh pr checkout <n> of a run, or of a git fetch of pull/<n>/head (refs/pull/<n>/head, or the /merge of either) and the git checkout after it of the branch it wrote or of FETCH_HEAD, whose <n> is one whole ${{ }} of the number of a pull request or a number written out, or of a git fetch of a commit or a branch of a pull request (head.sha, head.ref) written as one whole ${{ }} or as a variable of env and the git checkout after it of the same value or of FETCH_HEAD, on a privileged event whose payload has the number or the value (actions/prcode.AnalyzeRunCheckouts): the approval of its job and the steps after it that run what it brings.
 type RunCheckoutSite struct {
 	key               Key
 	at                Handle                   // the command in the run: gh pr checkout, or git checkout
 	text              string                   // the command as written: gh pr checkout, or git fetch
-	numberText        string                   // the ${{ }} of the number, as written
+	numberText        string                   // the ${{ }} of the number or of the head value, as written
 	prCodeOn          []analysis.EventActivity // the privileged events the step can run on whose payload has the number
 	approval          analysis.Approval        // what approves the run of its job
 	environment       facts.EnvironmentName    // the environment of its job, when approval is ApprovalEnvironment
@@ -6137,7 +6137,7 @@ func (x UntrustedCheckoutOfRunCheckoutSite) At() Handle { return x.s.at }
 // Text is the command as written: gh pr checkout, or git fetch.
 func (x UntrustedCheckoutOfRunCheckoutSite) Text() string { return x.s.text }
 
-// NumberText is the ${{ }} of the number, as written.
+// NumberText is the ${{ }} of the number or of the head value, as written.
 func (x UntrustedCheckoutOfRunCheckoutSite) NumberText() string { return x.s.numberText }
 
 // PRCodeOn is the privileged events the step can run on whose payload has the number.

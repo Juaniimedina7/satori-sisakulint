@@ -56,8 +56,11 @@
 //	             approval of the job, and the commands of the same script after it (sameRunAfter) and the steps
 //	             after it that run the workspace's tree; gitCheckouts: a git fetch of pull/<n>/head,
 //	             refs/pull/<n>/head or the /merge of either (pullRefNumber, markedWord) and the git checkout
-//	             after it of the branch it wrote or of FETCH_HEAD (checkoutTarget), past the wrappers
-//	             shell.LookupCommand takes off (gitSubcommand)
+//	             after it of the branch it wrote or of FETCH_HEAD (checkoutTarget, which leaves out a checkout
+//	             of pathspecs), past the wrappers shell.LookupCommand takes off (gitSubcommand); and a git fetch
+//	             of a commit or a branch of a pull request (headRow, headExpr) written as one whole ${{ }} or as
+//	             a variable of env the script does not set (headValue) and the git checkout after it of the
+//	             same value or of FETCH_HEAD
 //
 // Tests:
 //

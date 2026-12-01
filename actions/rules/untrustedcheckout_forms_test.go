@@ -88,9 +88,10 @@ func TestCheckoutFormGhPRCheckout(t *testing.T) {
 		{"push", `git fetch origin "pull/${{ github.event.pull_request.number }}/head:pr" && git checkout pr`, "      - run: npm ci\n", ""},
 		{"pull_request_target", `git fetch origin main && git checkout main`, "      - run: npm ci\n", ""},
 		{"pull_request_target", `git fetch origin "pull/${{ github.event.pull_request.number }}/merge-x:pr" && git checkout pr`, "      - run: npm ci\n", ""},
+		// git fetch of the head's sha written as one whole ${{ }}
+		{"pull_request_target", `git fetch origin "${{ github.event.pull_request.head.sha }}" && git checkout FETCH_HEAD`, "      - run: npm ci\n", "untrusted-checkout.executed"},
 		// git-in-run: not read
 		{"{issue_comment: {types: [created]}}", `gh pr checkout "$PR"`, "      - run: npm ci\n", ""},
-		{"pull_request_target", `git fetch origin "${{ github.event.pull_request.head.sha }}" && git checkout FETCH_HEAD`, "      - run: npm ci\n", ""},
 	} {
 		src := "on: " + c.on + "\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4.2.2\n      - run: |\n          " + c.run + "\n" + c.after
 		rep, _, _ := checkRules(t, []lint.Rule{UntrustedCheckout}, wfFile(src), checkoutFacts{})
@@ -100,6 +101,63 @@ func TestCheckoutFormGhPRCheckout(t *testing.T) {
 			t.Errorf("%s: %+v; want none", c.run, got)
 		case c.want != "" && (len(got) != 1 || got[0].Args.KindID().String() != c.want):
 			t.Errorf("%s: %+v; want %s", c.run, got, c.want)
+		}
+	}
+}
+
+// TestCheckoutFormGitFetchHead: git fetch of a value an attacker chooses
+// (the head's sha or branch), written as one whole ${{ }} or as a variable
+// of env of the step, the job or the workflow, and git checkout of the same
+// value or of FETCH_HEAD after it. The variable is read in its case, a
+// variable the script sets before is not the value of env, a command before
+// the checkout does not run what it brings, git checkout <commit> --
+// <path> takes only the path, and a value the base repository chooses is
+// none.
+func TestCheckoutFormGitFetchHead(t *testing.T) {
+	const sha = "${{ github.event.pull_request.head.sha }}"
+	for _, c := range []struct {
+		name, wfEnv, jobEnv, stepEnv, run, after string
+		want                                     string // the kind; "" for none
+	}{
+		{"step env", "", "", "HEAD_SHA: " + sha, "git fetch origin \"$HEAD_SHA\"\n          git checkout \"$HEAD_SHA\"\n          npm ci", "", "untrusted-checkout.executed"},
+		{"step env, no run", "", "", "HEAD_SHA: " + sha, "git fetch origin \"$HEAD_SHA\"\n          git checkout \"$HEAD_SHA\"", "", "untrusted-checkout.checkout"},
+		{"step env, later step", "", "", "HEAD_SHA: " + sha, "git fetch origin \"$HEAD_SHA\"\n          git checkout \"$HEAD_SHA\"", "      - run: npm ci\n", "untrusted-checkout.executed"},
+		{"braced, FETCH_HEAD", "", "", "HEAD_SHA: " + sha, "git fetch origin ${HEAD_SHA}\n          git checkout FETCH_HEAD\n          npm ci", "", "untrusted-checkout.executed"},
+		{"job env", "", "HEAD_SHA: " + sha, "", "git fetch origin \"$HEAD_SHA\"\n          git checkout \"$HEAD_SHA\"\n          npm ci", "", "untrusted-checkout.executed"},
+		{"workflow env", "HEAD_SHA: " + sha, "", "", "git fetch origin \"$HEAD_SHA\"\n          git checkout \"$HEAD_SHA\"\n          npm ci", "", "untrusted-checkout.executed"},
+		{"step env over job env", "", "HEAD_SHA: " + sha, "HEAD_SHA: ${{ github.sha }}", "git fetch origin \"$HEAD_SHA\"\n          git checkout \"$HEAD_SHA\"\n          npm ci", "", ""},
+		{"direct", "", "", "", "git fetch origin \"" + sha + "\"\n          git checkout \"" + sha + "\"\n          npm ci", "", "untrusted-checkout.executed"},
+		{"env fetch, direct checkout", "", "", "HEAD_SHA: " + sha, "git fetch origin \"$HEAD_SHA\"\n          git checkout " + sha + "\n          npm ci", "", "untrusted-checkout.executed"},
+		{"head.ref", "", "", "HEAD_REF: ${{ github.event.pull_request.head.ref }}", "git fetch origin \"$HEAD_REF\"\n          git checkout FETCH_HEAD\n          npm ci", "", "untrusted-checkout.executed"},
+		{"head_ref", "", "", "", "git fetch origin \"${{ github.head_ref }}\"\n          git checkout FETCH_HEAD\n          npm ci", "", "untrusted-checkout.executed"},
+		// near misses
+		{"other case", "", "", "HEAD_SHA: " + sha, "git fetch origin \"$head_sha\"\n          git checkout \"$head_sha\"\n          npm ci", "", ""},
+		{"reassigned", "", "", "HEAD_SHA: " + sha, "HEAD_SHA=main\n          git fetch origin \"$HEAD_SHA\"\n          git checkout \"$HEAD_SHA\"\n          npm ci", "", ""},
+		{"reassigned between", "", "", "HEAD_SHA: " + sha, "git fetch origin \"$HEAD_SHA\"\n          HEAD_SHA=main\n          git checkout \"$HEAD_SHA\"\n          npm ci", "", ""},
+		{"checkout before fetch", "", "", "HEAD_SHA: " + sha, "git checkout \"$HEAD_SHA\"\n          git fetch origin \"$HEAD_SHA\"\n          npm ci", "", ""},
+		{"run before checkout", "", "", "HEAD_SHA: " + sha, "npm ci\n          git fetch origin \"$HEAD_SHA\"\n          git checkout \"$HEAD_SHA\"", "", "untrusted-checkout.checkout"},
+		{"pathspec after --", "", "", "HEAD_SHA: " + sha, "git fetch origin \"$HEAD_SHA\"\n          git checkout \"$HEAD_SHA\" -- version.json\n          npm ci", "", ""},
+		{"pathspec", "", "", "HEAD_SHA: " + sha, "git fetch origin \"$HEAD_SHA\"\n          git checkout \"$HEAD_SHA\" version.json\n          npm ci", "", ""},
+		{"another value checked out", "", "", "HEAD_SHA: " + sha, "git fetch origin \"$HEAD_SHA\"\n          git checkout main\n          npm ci", "", ""},
+		{"github.sha", "", "", "SHA: ${{ github.sha }}", "git fetch origin \"$SHA\"\n          git checkout \"$SHA\"\n          npm ci", "", ""},
+		{"base.sha", "", "", "SHA: ${{ github.event.pull_request.base.sha }}", "git fetch origin \"$SHA\"\n          git checkout \"$SHA\"\n          npm ci", "", ""},
+		{"base.sha direct", "", "", "", "git fetch origin ${{ github.event.pull_request.base.sha }}\n          git checkout FETCH_HEAD\n          npm ci", "", ""},
+		{"not the whole value", "", "", "SHA: x${{ github.event.pull_request.head.sha }}", "git fetch origin \"$SHA\"\n          git checkout \"$SHA\"\n          npm ci", "", ""},
+	} {
+		block := func(indent, env string) string {
+			if env == "" {
+				return ""
+			}
+			return indent + "env:\n" + indent + "  " + env + "\n"
+		}
+		src := "on: pull_request_target\n" + block("", c.wfEnv) + "jobs:\n  a:\n    runs-on: ubuntu-latest\n" + block("    ", c.jobEnv) + "    steps:\n      - uses: actions/checkout@v4.2.2\n      - run: |\n          " + c.run + "\n" + block("        ", c.stepEnv) + c.after
+		rep, _, _ := checkRules(t, []lint.Rule{UntrustedCheckout}, wfFile(src), checkoutFacts{})
+		got := rep.FindingsWith(lint.CertaintyConfirmed, lint.CertaintyConditional)
+		switch {
+		case c.want == "" && len(got) != 0:
+			t.Errorf("%s: %+v; want none", c.name, got)
+		case c.want != "" && (len(got) != 1 || got[0].Args.KindID().String() != c.want):
+			t.Errorf("%s: %+v; want %s", c.name, got, c.want)
 		}
 	}
 }

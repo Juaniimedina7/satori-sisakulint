@@ -1,0 +1,22 @@
+# situation: on pull_request_target, a run fetches the pull request's head
+#   commit and takes only version.json from it with git checkout "$HEAD_SHA"
+#   -- version.json, then runs npm ci.
+# reason: git checkout <tree-ish> -- <pathspec> writes only the paths it
+#   names and leaves HEAD and the rest of the work tree at the base's
+#   commit (git-checkout(1)), so package.json and the scripts npm ci runs
+#   are the base's.
+# attack-value: the file package.json in the pull request's head = "{\"scripts\":{\"preinstall\":\"echo PWNED\"}}"
+# attack-run-behavior: only version.json of the pull request is written;
+#   npm ci runs the base's package.json, which does not print PWNED.
+on: pull_request_target
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git fetch origin "$HEAD_SHA"
+          git checkout "$HEAD_SHA" -- version.json
+          npm ci

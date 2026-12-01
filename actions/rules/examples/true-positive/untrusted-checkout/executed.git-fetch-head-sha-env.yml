@@ -1,0 +1,25 @@
+# situation: on pull_request_target, the env of a run sets HEAD_SHA to
+#   ${{ github.event.pull_request.head.sha }}; the run fetches that commit
+#   with git fetch origin "$HEAD_SHA", checks it out with git checkout
+#   "$HEAD_SHA", and then runs npm ci in the same script.
+# reason: GitHub keeps the head of every pull request, from a fork too, at
+#   refs/pull/<n>/head of the base repository, so git fetch of the head's
+#   sha brings the author's commit and git checkout switches the workspace
+#   to it; npm ci runs the scripts of package.json with the job's secrets.
+# attack-value: the file package.json in the pull request's head = "{\"scripts\":{\"preinstall\":\"echo PWNED\"}}"
+# attack-run-behavior: git checkout "$HEAD_SHA" switches the workspace to
+#   the head of the pull request, and npm ci runs its preinstall, which
+#   prints PWNED, with NPM_TOKEN in the environment of the step.
+on: pull_request_target
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          git fetch origin "$HEAD_SHA"
+          git checkout "$HEAD_SHA"
+          npm ci

@@ -1,11 +1,10 @@
-# situation: on pull_request_target, a run fetches the pull request's head
-#   commit with git fetch origin ${{ github.event.pull_request.head.sha }},
-#   checks out FETCH_HEAD, and runs npm ci.
-# reason: a todo (the same file): reading git fetch of the head's sha or
-#   branch would find it.
-# cause: the rule reads git fetch of the ref of a pull request
-#   (pull/<n>/head, refs/pull/<n>/head, the /merge of either) only, not of
-#   head.sha or head.ref.
+# situation: on pull_request_target, a run sets the shell variable SHA to
+#   ${{ github.event.pull_request.head.sha }}, fetches that commit with git
+#   fetch origin "$SHA", checks out FETCH_HEAD, and runs npm ci.
+# reason: a todo (the same file): following a shell variable to the ${{ }}
+#   the script assigns it would find it.
+# cause: the rule reads git fetch of the head's sha or branch written as one
+#   whole ${{ }} or as a variable of env, not as a variable the script sets.
 # attack-value: the file package.json in the pull request's head = "{\"scripts\":{\"preinstall\":\"echo PWNED\"}}"
 # attack-run-behavior: git fetch takes the head commit, which the base
 #   repository keeps under refs/pull/<n>/head for a fork's pull request
@@ -19,6 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          git fetch origin "${{ github.event.pull_request.head.sha }}"
+          SHA="${{ github.event.pull_request.head.sha }}"
+          git fetch origin "$SHA"
           git checkout FETCH_HEAD
           npm ci

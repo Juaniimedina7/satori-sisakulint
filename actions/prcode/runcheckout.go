@@ -122,7 +122,7 @@ func RunCheckouts(w *workflow.Workflow, job *workflow.Job, x workflow.Step, m *s
 	masked := taint.Masked(v)
 	var out []RunCheckoutSite
 	sc := taint.ReadScript(m, v).Script
-	g := gitCheckouts{step: x, v: v, masked: masked}
+	g := gitCheckouts{step: x, v: v, masked: masked, vis: m.Visibility(masked, sc), envs: []workflow.Field[workflow.Map[workflow.String]]{x.Env, job.Env, w.Env}}
 	shell.WalkSimple(sc.List, func(c *shell.Simple) {
 		words := shell.WordsOf(masked, c)
 		if s, ok := g.read(c, words); ok {
@@ -207,23 +207,28 @@ func wholeExpr(v workflow.String, sw shell.Word) (workflow.Part, bool) {
 
 // gitCheckouts reads, in the order of the commands of a run, a git fetch
 // of the ref of a pull request and the git checkout after it of the branch
-// the fetch wrote or of FETCH_HEAD. Each git fetch writes FETCH_HEAD anew,
-// and one into a branch writes that branch anew, so only the last fetch
-// of each is read. A git with -C, --git-dir or --work-tree works in
-// another repository and is not read.
+// the fetch wrote or of FETCH_HEAD; and a git fetch of a value an attacker
+// chooses (a commit or a branch of a pull request: headRow) and the git
+// checkout after it of the same value or of FETCH_HEAD. Each git fetch
+// writes FETCH_HEAD anew, and one into a branch writes that branch anew,
+// so only the last fetch of each is read. A git with -C, --git-dir or
+// --work-tree works in another repository and is not read.
 type gitCheckouts struct {
 	step      workflow.Step
 	v         workflow.String
 	masked    string
-	fetchHead *fetchedRef           // of the last git fetch, when its one refspec is the ref of a pull request
-	branches  map[string]fetchedRef // by the branch a git fetch wrote
+	vis       *shell.NameVisibility
+	envs      []workflow.Field[workflow.Map[workflow.String]] // the step's, the job's and the workflow's
+	fetchHead *fetchedRef                                     // of the last git fetch, when its one refspec is the ref of a pull request
+	branches  map[string]fetchedRef                           // by the branch a git fetch wrote
+	heads     map[string]fetchedRef                           // by the value an attacker chooses a git fetch fetched (headValue)
 }
 
 // fetchedRef is the ref of a pull request a git fetch fetched.
 type fetchedRef struct {
 	text       string        // the git fetch as written
-	number     workflow.Part // the ${{ }} of the number; unset for a literal number
-	numberText string
+	number     workflow.Part // the ${{ }} of the number; unset for a literal number or a head value
+	numberText string        // the ${{ }} of the number or of the head value, or the literal number
 	events     []workflow.EventName
 }
 
@@ -250,12 +255,18 @@ func (g *gitCheckouts) read(c *shell.Simple, words []shell.CommandWord) (RunChec
 	case "fetch":
 		g.fetch(c, words, args)
 	case "checkout":
-		ref, ok := checkoutTarget(words, args)
+		i, ok := checkoutTarget(words, args)
 		if !ok {
 			return RunCheckoutSite{}, false
 		}
 		var f *fetchedRef
-		if ref == "FETCH_HEAD" {
+		if key, _, ok := g.headValue(c.Words[i]); ok {
+			if h, ok := g.heads[key]; ok {
+				f = &h
+			}
+		} else if !words[i].Known {
+			return RunCheckoutSite{}, false
+		} else if ref := words[i].Text; ref == "FETCH_HEAD" {
 			f = g.fetchHead
 		} else if b, ok := g.branches[strings.TrimPrefix(ref, "refs/heads/")]; ok {
 			f = &b
@@ -275,7 +286,7 @@ func (g *gitCheckouts) fetch(c *shell.Simple, words []shell.CommandWord, args in
 	for i := args; i < len(words); i++ {
 		w := words[i]
 		if !w.Known {
-			operands = append(operands, -1) // a refspec not known
+			operands = append(operands, i) // a refspec not known, unless a head value (headValue)
 			continue
 		}
 		if w.Text == "--" {
@@ -300,9 +311,16 @@ func (g *gitCheckouts) fetch(c *shell.Simple, words []shell.CommandWord, args in
 		for _, i := range operands[1:] {
 			var f *fetchedRef
 			dst, known := "", false
-			if i >= 0 {
-				f, dst, known = g.refspec(c.Words[i], words[i])
+			if key, h, ok := g.headValue(c.Words[i]); ok {
+				h.text = text[sp.Start:sp.End]
+				if g.heads == nil {
+					g.heads = map[string]fetchedRef{}
+				}
+				g.heads[key] = h
+				refs = append(refs, &h)
+				continue
 			}
+			f, dst, known = g.refspec(c.Words[i], words[i])
 			if f != nil {
 				f.text = text[sp.Start:sp.End]
 			}
@@ -436,22 +454,105 @@ func gitSubcommand(words []shell.CommandWord) (string, int, bool) {
 	return "", 0, false
 }
 
-// checkoutTarget is the branch or commit the git checkout of words, whose
-// words after checkout start at args, switches to: its first operand
-// before --.
-func checkoutTarget(words []shell.CommandWord, args int) (string, bool) {
+// checkoutTarget is the index of the word of the branch or commit the git
+// checkout of words, whose words after checkout start at args, switches
+// the work tree to: its first operand before --, when no operand follows
+// it. git checkout <tree-ish> [--] <pathspec>... takes only the paths it
+// names from the commit and leaves HEAD and the rest of the tree as they
+// were (git-checkout(1), "git checkout [-f|--ours|--theirs|-m|--conflict=<style>]
+// [<tree-ish>] [--] <pathspec>..."), so it is not one. An option not known
+// before the operand is not read.
+func checkoutTarget(words []shell.CommandWord, args int) (int, bool) {
+	at := -1
 	for i := args; i < len(words); i++ {
 		w := words[i]
-		if !w.Known || w.Text == "--" {
-			return "", false
+		if at >= 0 {
+			return 0, false // a pathspec, after -- or not
 		}
-		if strings.HasPrefix(w.Text, "-") && w.Text != "-" {
+		if w.Known && w.Text == "--" {
+			return 0, false // pathspecs only, or a pathspec after the operand
+		}
+		if w.Known && strings.HasPrefix(w.Text, "-") && w.Text != "-" {
 			if slices.Contains(checkoutBranchOptions, w.Text) {
 				i++
 			}
 			continue
 		}
-		return w.Text, true
+		at = i
 	}
-	return "", false
+	return at, at >= 0
+}
+
+// headValue is the value an attacker chooses that the word sw of a run is
+// (headRow): one whole ${{ }} of it, quoted or not, or one whole parameter
+// $NAME or ${NAME} that no assignment of the script before it sets
+// (shell.NameVisibility) and whose value the env of the step, of the job
+// or of the workflow, the first that has NAME, gives as one whole ${{ }}
+// of it. The runner passes env to the shell as environment variables,
+// whose names differ in case on Linux and macOS, so NAME is looked up in
+// its case. key is the row the value is, the same for each spelling.
+func (g *gitCheckouts) headValue(sw shell.Word) (key string, f fetchedRef, ok bool) {
+	if p, ok := wholeExpr(g.v, sw); ok {
+		return headExpr(p, g.v.Text())
+	}
+	if len(sw.Parts) != 1 || sw.Parts[0].Kind != shell.PartParam {
+		return "", fetchedRef{}, false
+	}
+	sp := sw.Parts[0]
+	if g.vis == nil {
+		return "", fetchedRef{}, false
+	}
+	for _, a := range g.vis.Reaching(sp.Name, sp.Span) {
+		if !a.Before {
+			return "", fetchedRef{}, false // the script sets it
+		}
+	}
+	name := sp.Name.String()
+	for _, e := range g.envs {
+		if e.Status == workflow.Dynamic {
+			return "", fetchedRef{}, false
+		}
+		if e.Status != workflow.Present {
+			continue
+		}
+		i := slices.IndexFunc(e.Value.Entries, func(x workflow.Entry[workflow.String]) bool { return x.Key.AsString() == name })
+		if i < 0 {
+			continue
+		}
+		x := e.Value.Entries[i]
+		if x.Value.Status != workflow.Present || len(x.Value.Value.Parts) != 1 || !x.Value.Value.Parts[0].Expr {
+			return "", fetchedRef{}, false
+		}
+		return headExpr(x.Value.Value.Parts[0], x.Value.Value.Text())
+	}
+	return "", fetchedRef{}, false
+}
+
+// headExpr is the value an attacker chooses that the ${{ }} p, in the text
+// text, is (headRow).
+func headExpr(p workflow.Part, text string) (string, fetchedRef, bool) {
+	if p.Tree == nil {
+		return "", fetchedRef{}, false
+	}
+	pth, ok := expr.AccessPath(p.Tree)
+	if !ok {
+		return "", fetchedRef{}, false
+	}
+	row, ok := headRow(pth)
+	if !ok {
+		return "", fetchedRef{}, false
+	}
+	return strings.Join(row.path, "."), fetchedRef{numberText: text[p.Span.Start:p.Span.End], events: row.events}, true
+}
+
+// headRow is the row of treeRefs that path is when it names a commit or a
+// branch of a pull request (github.event.pull_request.head.sha, head.ref,
+// github.head_ref), which git fetch can fetch and git checkout switch to;
+// the number of a pull request is not one.
+func headRow(path []expr.PathElem) (treeRef, bool) {
+	row, ok := matchRow(path, analysis.CheckoutInputRef)
+	if !ok || isNumber(path) || (row.kind != refCommit && row.kind != refBranch) {
+		return treeRef{}, false
+	}
+	return row, true
 }

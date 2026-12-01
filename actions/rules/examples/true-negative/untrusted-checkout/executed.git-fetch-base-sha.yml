@@ -1,0 +1,21 @@
+# situation: on pull_request_target, the env of a run sets BASE_SHA to
+#   ${{ github.event.pull_request.base.sha }}; the run fetches and checks
+#   out that commit and runs npm ci.
+# reason: base.sha is a commit of the base repository, which only those
+#   with write access push to; the author of the pull request does not
+#   choose it.
+# attack-value: the file package.json in the head of a pull request from a fork = "{\"scripts\":{\"preinstall\":\"echo PWNED\"}}"
+# attack-run-behavior: git checkout "$BASE_SHA" switches to the base's code,
+#   so the preinstall of the pull request does not run.
+on: pull_request_target
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch origin "$BASE_SHA"
+          git checkout "$BASE_SHA"
+          npm ci
