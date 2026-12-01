@@ -988,6 +988,11 @@ func (w configWalk) stepFails(steps []workflow.Step) bool {
 // where errexit does not hold and the script drops the exit code (|| true,
 // a statement after set +e or in a shell: of bash {0} that no $? or exit
 // reads) is the command not read as one that the attacker can make fail.
+// Where r has timeout-minutes (a number or an expression), the code of the
+// attacker fails the step by running until the timeout (observed on
+// 2026-12-01 on ubuntu for sudo -u nobody sleep 180 || true with
+// timeout-minutes: 1), so such a command stays one that the attacker can make
+// fail.
 func (w configWalk) attackerMayFail(r workflow.Step, state attacker.JobState, brought []prcode.CheckoutSite) bool {
 	if w.run(r.If, state) != expr.TruthTrue || !stopsOnFailure(r.ContinueOnError) {
 		return false
@@ -1021,6 +1026,9 @@ func (w configWalk) mayFailAt(r workflow.Step, sp shell.Span) bool {
 	})
 	if at == nil || !otherUser(shell.WordsOf(masked, at)) {
 		return true
+	}
+	if r.TimeoutMinutes.Status != workflow.Absent {
+		return true // the code of the attacker fails the step by running until the timeout
 	}
 	if !discarded(masked, sc, at) {
 		return true // the exit code of the command may reach the exit code of the step

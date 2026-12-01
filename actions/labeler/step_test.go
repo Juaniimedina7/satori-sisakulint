@@ -415,6 +415,10 @@ func TestStepAfterFailure(t *testing.T) {
 		{"failure() after a command of the code run as another user in the condition of an if", "", inPR + "      - run: |\n          if ! sudo -u nobody ./pr/build.sh; then exit 1; fi\n          echo done\n", "failure()", baseStep},
 		{"failure() after a command of the code run as another user after set +e, and exit $rc", "", inPR + "      - run: |\n          set +e\n          sudo -u nobody ./pr/build.sh\n          rc=$?\n          exit $rc\n", "failure()", baseStep},
 		{"failure() after a command of the code run as another user || :", "", inPR + "      - run: sudo -u nobody ./pr/build.sh || :\n", "failure()", baseMayStep},
+		// with timeout-minutes, the code run as another user fails the step by running until the timeout
+		{"failure() after a command of the code run as another user with timeout-minutes", "", inPR + "      - run: |\n          sudo -u nobody ./pr/build.sh || true\n          echo done\n        timeout-minutes: 5\n", "failure()", baseStep},
+		{"failure() after a command of the code run as another user with timeout-minutes of an expression", "", inPR + "      - run: |\n          sudo -u nobody ./pr/build.sh || true\n          echo done\n        timeout-minutes: ${{ vars.T }}\n", "failure()", baseStep},
+		{"failure() after a command of the code run as another user without timeout-minutes", "", inPR + "      - run: |\n          sudo -u nobody ./pr/build.sh || true\n          echo done\n", "failure()", baseMayStep},
 		{"failure() after a command of the code run as another user after set with a word not written out", "", inPR + "      - run: |\n          set $X\n          sudo -u nobody ./pr/build.sh\n          echo done\n", "failure()", baseStep},
 		// a background step fails the job at the next wait or wait-all that includes it
 		{"failure() after a background step that runs the code", "", inPR + "      - background: true\n        run: ./pr/build.sh\n", "failure()", baseMayStep},
