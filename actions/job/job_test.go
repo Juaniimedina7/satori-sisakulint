@@ -359,6 +359,15 @@ func TestLiteralValues(t *testing.T) {
 			t.Errorf("%s: %s %v", c.name, strings.Join(got, ","), ok)
 		}
 	}
+	// No GitHub documentation quote says that a dispatch with a value outside
+	// the options of a choice input is refused, so a choice input gives no values.
+	for _, value := range []string{"${{ inputs.kind }}", "${{ github.event.inputs.kind }}", "${{ inputs['kind'] }}"} {
+		w := parse(t, "on:\n  workflow_dispatch:\n    inputs:\n      kind:\n        type: choice\n        options: [a, b]\njobs:\n  a:\n    runs-on: x\n    container: '"+strings.ReplaceAll(value, "'", "''")+"'\n    steps:\n      - run: echo\n")
+		j := w.Jobs.Value.Entries[0].Value.Value
+		if vals, ok := LiteralValues(w, j, j.Container.Value.Image.Value); ok {
+			t.Errorf("choice %s: %v %v", value, vals, ok)
+		}
+	}
 }
 
 func literalText(v expr.Value) string {
