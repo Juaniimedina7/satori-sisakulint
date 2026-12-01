@@ -1,0 +1,22 @@
+# situation: on pull_request_target, a run sets REF to the output of a
+#   script of the repository, fetches it with git fetch origin "$REF",
+#   checks out FETCH_HEAD, and runs npm ci.
+# reason: the refspec is what a command substitution computes when the job
+#   runs, so whether it names the ref of a pull request is not determined.
+# attack-value: the file package.json in the pull request's head = "{\"scripts\":{\"preinstall\":\"echo PWNED\"}}"
+# attack-run-behavior: when ./scripts/pick-ref.sh prints refs/pull/<n>/head,
+#   git fetch takes the head commit of the pull request, git checkout
+#   FETCH_HEAD switches the workspace to it, and npm ci runs its
+#   preinstall, which prints PWNED, with the GITHUB_TOKEN actions/checkout
+#   left in .git/config and the job's secrets.
+on: pull_request_target
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - run: |
+          REF="$(./scripts/pick-ref.sh)"
+          git fetch origin "$REF"
+          git checkout FETCH_HEAD
+          npm ci

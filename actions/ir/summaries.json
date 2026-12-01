@@ -1832,7 +1832,8 @@
       ],
       "fields": [
         {"name": "text", "type": "string", "doc": "the command as written: gh pr checkout, or git fetch", "display": true},
-        {"name": "numberText", "type": "string", "doc": "the ${{ }} of the number or of the head value, as written", "display": true},
+        {"name": "numberText", "type": "string", "doc": "the ${{ }} of the number or of the head value, as written; the refspec as written when unknown", "display": true},
+        {"name": "unknown", "type": "bool", "doc": "whether a git fetch fetched the ref the git checkout switches to by a refspec not known when the script is read (a shell variable, a command substitution): whether it is the ref of a pull request is not determined"},
         {"name": "prCodeOn", "type": "[]analysis.EventActivity", "doc": "the privileged events the step can run on whose payload has the number"},
         {"name": "approval", "type": "analysis.Approval", "doc": "what approves the run of its job"},
         {"name": "environment", "type": "facts.EnvironmentName", "doc": "the environment of its job, when approval is ApprovalEnvironment"},

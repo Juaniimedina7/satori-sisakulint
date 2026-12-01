@@ -100,6 +100,7 @@ func (x *IR) allRunCheckoutSites() []*RunCheckoutSite {
 				at:          x.spanOf(v, expr.Span{Start: s.Span.Start, End: s.Span.End}),
 				text:        s.Text,
 				numberText:  s.NumberText,
+				unknown:     s.Unknown,
 				prCodeOn:    s.PRCodeOn,
 				approval:    s.Approval,
 				environment: s.Environment,

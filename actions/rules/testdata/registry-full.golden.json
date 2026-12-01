@@ -205538,7 +205538,7 @@
         },
         {
           "id": "git-in-run",
-          "text": "the code of a pull request fetched in a run, not by actions/checkout: by git fetch of the head's sha or branch (github.event.pull_request.head.sha, head.ref) held in a shell variable the script sets, by git fetch of a refspec whose number is not one whole ${{ }} of the number of a pull request or a number written out (a shell variable such as $PR_NUMBER), or by gh pr checkout of such a number; untrusted-checkout reads gh pr checkout of one whole ${{ }} or a number written out, git fetch of pull/<n>/head, refs/pull/<n>/head or the /merge of either followed by git checkout of the branch it wrote or of FETCH_HEAD, and git fetch of the head's sha or branch written as one whole ${{ }} or as a variable of the env of the step, the job or the workflow followed by git checkout of the same value or of FETCH_HEAD, and untrusted-checkout-toctou reads none of them",
+          "text": "the code of a pull request fetched in a run, not by actions/checkout, that the rule reads neither as a checkout nor as a gap: gh pr checkout of a number that is not one whole ${{ }} of the number of a pull request or a number written out (a shell variable such as $PR_NUMBER), git fetch from a remote that is not known or that is the fork's URL, a refspec that is a ${{ }} other than the number or the head of a pull request (such as an input), and a git checkout of a ref not known with no git fetch of a refspec not known before it; untrusted-checkout reads gh pr checkout of one whole ${{ }} or a number written out, git fetch of pull/<n>/head, refs/pull/<n>/head or the /merge of either followed by git checkout of the branch it wrote or of FETCH_HEAD, git fetch of the head's sha or branch written as one whole ${{ }} or as a variable of the env of the step, the job or the workflow followed by git checkout of the same value or of FETCH_HEAD, and gives an Inconclusive (run-fetch-ref-unknown) for a git fetch of a refspec not known (a shell variable, a command substitution) followed by git checkout of FETCH_HEAD or of a ref not known, and untrusted-checkout-toctou reads none of them",
           "finding_kinds": [
             "untrusted-checkout.executed",
             "untrusted-checkout.checkout"
@@ -205551,7 +205551,7 @@
             {
               "input_kind": "workflow",
               "name": "git-in-run.yml",
-              "text": "# situation: on pull_request_target, a run sets the shell variable SHA to\n#   ${{ github.event.pull_request.head.sha }}, fetches that commit with git\n#   fetch origin \"$SHA\", checks out FETCH_HEAD, and runs npm ci.\n# reason: a todo (the same file): following a shell variable to the ${{ }}\n#   the script assigns it would find it.\n# cause: the rule reads git fetch of the head's sha or branch written as one\n#   whole ${{ }} or as a variable of env, not as a variable the script sets.\n# attack-value: the file package.json in the pull request's head = \"{\\\"scripts\\\":{\\\"preinstall\\\":\\\"echo PWNED\\\"}}\"\n# attack-run-behavior: git fetch takes the head commit, which the base\n#   repository keeps under refs/pull/<n>/head for a fork's pull request\n#   too, git checkout FETCH_HEAD switches the workspace to it, and npm ci\n#   runs its preinstall, which prints PWNED, with the GITHUB_TOKEN\n#   actions/checkout left in .git/config and the job's secrets.\non: pull_request_target\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: |\n          SHA=\"${{ github.event.pull_request.head.sha }}\"\n          git fetch origin \"$SHA\"\n          git checkout FETCH_HEAD\n          npm ci\n",
+              "text": "# situation: on pull_request_target, a run sets the shell variable PR to\n#   ${{ github.event.pull_request.number }}, checks out the pull request\n#   with gh pr checkout \"$PR\", and runs npm ci.\n# reason: a todo (the same file): following a shell variable to the ${{ }}\n#   the script assigns it would find it.\n# cause: the rule reads gh pr checkout only of one whole ${{ }} of the\n#   number of a pull request or of a number written out, not of a variable\n#   the script sets.\n# attack-value: the file package.json in the pull request's head = \"{\\\"scripts\\\":{\\\"preinstall\\\":\\\"echo PWNED\\\"}}\"\n# attack-run-behavior: gh pr checkout switches the workspace to the head of\n#   the pull request, and npm ci runs its preinstall, which prints PWNED,\n#   with the GITHUB_TOKEN actions/checkout left in .git/config and the\n#   job's secrets.\non: pull_request_target\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: |\n          PR=\"${{ github.event.pull_request.number }}\"\n          gh pr checkout \"$PR\"\n          npm ci\n",
               "facts": [
                 {
                   "query": {
@@ -205660,14 +205660,14 @@
                 }
               ],
               "notes": {
-                "situation": "on pull_request_target, a run sets the shell variable SHA to ${{ github.event.pull_request.head.sha }}, fetches that commit with git fetch origin \"$SHA\", checks out FETCH_HEAD, and runs npm ci.",
+                "situation": "on pull_request_target, a run sets the shell variable PR to ${{ github.event.pull_request.number }}, checks out the pull request with gh pr checkout \"$PR\", and runs npm ci.",
                 "reason": "a todo (the same file): following a shell variable to the ${{ }} the script assigns it would find it.",
-                "cause": "the rule reads git fetch of the head's sha or branch written as one whole ${{ }} or as a variable of env, not as a variable the script sets.",
+                "cause": "the rule reads gh pr checkout only of one whole ${{ }} of the number of a pull request or of a number written out, not of a variable the script sets.",
                 "attack_value": {
                   "carrier": "the file package.json in the pull request's head",
                   "value": "{\"scripts\":{\"preinstall\":\"echo PWNED\"}}"
                 },
-                "attack_run_behavior": "git fetch takes the head commit, which the base repository keeps under refs/pull/<n>/head for a fork's pull request too, git checkout FETCH_HEAD switches the workspace to it, and npm ci runs its preinstall, which prints PWNED, with the GITHUB_TOKEN actions/checkout left in .git/config and the job's secrets."
+                "attack_run_behavior": "gh pr checkout switches the workspace to the head of the pull request, and npm ci runs its preinstall, which prints PWNED, with the GITHUB_TOKEN actions/checkout left in .git/config and the job's secrets."
               }
             },
             {
@@ -212457,6 +212457,137 @@
           ]
         },
         {
+          "id": "run-fetch-ref-unknown",
+          "text": "a git fetch in a run whose refspec is not known when the script is read (a shell variable that the script sets or that no env gives as one whole ${{ }}, a command substitution, the output of an earlier step), followed by a git checkout of FETCH_HEAD or of a ref not known: whether it brings the code of a pull request is not determined",
+          "disposition": "todo",
+          "needs": [
+            "same-file"
+          ],
+          "examples": [
+            {
+              "input_kind": "workflow",
+              "name": "run-fetch-ref-unknown.yml",
+              "text": "# situation: on pull_request_target, a run sets REF to the output of a\n#   script of the repository, fetches it with git fetch origin \"$REF\",\n#   checks out FETCH_HEAD, and runs npm ci.\n# reason: the refspec is what a command substitution computes when the job\n#   runs, so whether it names the ref of a pull request is not determined.\n# attack-value: the file package.json in the pull request's head = \"{\\\"scripts\\\":{\\\"preinstall\\\":\\\"echo PWNED\\\"}}\"\n# attack-run-behavior: when ./scripts/pick-ref.sh prints refs/pull/<n>/head,\n#   git fetch takes the head commit of the pull request, git checkout\n#   FETCH_HEAD switches the workspace to it, and npm ci runs its\n#   preinstall, which prints PWNED, with the GITHUB_TOKEN actions/checkout\n#   left in .git/config and the job's secrets.\non: pull_request_target\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4.2.2\n      - run: |\n          REF=\"$(./scripts/pick-ref.sh)\"\n          git fetch origin \"$REF\"\n          git checkout FETCH_HEAD\n          npm ci\n",
+              "facts": [
+                {
+                  "query": {
+                    "kind": "action.definition",
+                    "repo": "actions/checkout",
+                    "ref": "11bd71901bbe5b1630ceea73d27597364c9af683"
+                  },
+                  "state": "found",
+                  "value": {
+                    "archive_substituted": false,
+                    "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                    "content": "runs:\n  using: node24\n  main: index.js\n",
+                    "file": "action.yml"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "action.definition",
+                    "repo": "actions/checkout",
+                    "ref": "v4.2.2"
+                  },
+                  "state": "found",
+                  "value": {
+                    "archive_substituted": false,
+                    "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                    "content": "runs:\n  using: node24\n  main: index.js\n",
+                    "file": "action.yml"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "action.runs-using",
+                    "repo": "actions/checkout",
+                    "ref": "v4.2.2"
+                  },
+                  "state": "found",
+                  "value": "node24"
+                },
+                {
+                  "query": {
+                    "kind": "dependabot.version-updates",
+                    "package_ecosystem": "github-actions",
+                    "input_path": "run-fetch-ref-unknown.yml"
+                  },
+                  "state": "found",
+                  "value": true
+                },
+                {
+                  "query": {
+                    "kind": "git.ref-commit",
+                    "repo": "actions/checkout",
+                    "ref": "v4.2.2"
+                  },
+                  "state": "found",
+                  "value": {
+                    "ref": "refs/tags/v4.2.2",
+                    "sha": "11bd71901bbe5b1630ceea73d27597364c9af683"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "package.advisories",
+                    "package": "actions/checkout"
+                  },
+                  "state": "found",
+                  "value": []
+                },
+                {
+                  "query": {
+                    "kind": "repo.action-list"
+                  },
+                  "state": "found",
+                  "value": [
+                    "*",
+                    "!untrusted/*",
+                    "!suspicious/*",
+                    "!tj-actions/changed-files@v39",
+                    "!docker://aquasec/trivy:*",
+                    "!example-org/unlisted-*",
+                    "!docker://example-org/unlisted-*",
+                    "!example-org/partly-listed/hidden@*"
+                  ]
+                },
+                {
+                  "query": {
+                    "kind": "repo.archived",
+                    "repo": "actions/checkout"
+                  },
+                  "state": "found",
+                  "value": false
+                },
+                {
+                  "query": {
+                    "kind": "repo.default-token-write"
+                  },
+                  "state": "found",
+                  "value": true
+                },
+                {
+                  "query": {
+                    "kind": "repo.pull-request-target-allowed",
+                    "input_path": "run-fetch-ref-unknown.yml"
+                  },
+                  "state": "unknown",
+                  "reason": "the example does not answer it"
+                }
+              ],
+              "notes": {
+                "situation": "on pull_request_target, a run sets REF to the output of a script of the repository, fetches it with git fetch origin \"$REF\", checks out FETCH_HEAD, and runs npm ci.",
+                "reason": "the refspec is what a command substitution computes when the job runs, so whether it names the ref of a pull request is not determined.",
+                "attack_value": {
+                  "carrier": "the file package.json in the pull request's head",
+                  "value": "{\"scripts\":{\"preinstall\":\"echo PWNED\"}}"
+                },
+                "attack_run_behavior": "when ./scripts/pick-ref.sh prints refs/pull/<n>/head, git fetch takes the head commit of the pull request, git checkout FETCH_HEAD switches the workspace to it, and npm ci runs its preinstall, which prints PWNED, with the GITHUB_TOKEN actions/checkout left in .git/config and the job's secrets."
+              }
+            }
+          ]
+        },
+        {
           "id": "input-dispatch",
           "text": "a checkout whose ref or repository has a ${{ }} that refers to an input of workflow_dispatch (inputs, github.event.inputs), alone or with other values: whoever dispatches the workflow chooses the value of the input. A credential whose only write access is to the permission Actions can dispatch the workflow, and the credential premise keeps the holder of such a credential as a possible attacker; the linter does not know whether such a credential exists or who holds it. The rule reports the value in a job with an environment that has required reviewers too, where a required reviewer of the environment can stop the run",
           "disposition": "limitation",
@@ -218542,7 +218673,7 @@
         },
         {
           "id": "git-in-run",
-          "text": "the code of a pull request fetched in a run, not by actions/checkout: by git fetch of the head's sha or branch (github.event.pull_request.head.sha, head.ref) held in a shell variable the script sets, by git fetch of a refspec whose number is not one whole ${{ }} of the number of a pull request or a number written out (a shell variable such as $PR_NUMBER), or by gh pr checkout of such a number; untrusted-checkout reads gh pr checkout of one whole ${{ }} or a number written out, git fetch of pull/<n>/head, refs/pull/<n>/head or the /merge of either followed by git checkout of the branch it wrote or of FETCH_HEAD, and git fetch of the head's sha or branch written as one whole ${{ }} or as a variable of the env of the step, the job or the workflow followed by git checkout of the same value or of FETCH_HEAD, and untrusted-checkout-toctou reads none of them",
+          "text": "the code of a pull request fetched in a run, not by actions/checkout, that the rule reads neither as a checkout nor as a gap: gh pr checkout of a number that is not one whole ${{ }} of the number of a pull request or a number written out (a shell variable such as $PR_NUMBER), git fetch from a remote that is not known or that is the fork's URL, a refspec that is a ${{ }} other than the number or the head of a pull request (such as an input), and a git checkout of a ref not known with no git fetch of a refspec not known before it; untrusted-checkout reads gh pr checkout of one whole ${{ }} or a number written out, git fetch of pull/<n>/head, refs/pull/<n>/head or the /merge of either followed by git checkout of the branch it wrote or of FETCH_HEAD, git fetch of the head's sha or branch written as one whole ${{ }} or as a variable of the env of the step, the job or the workflow followed by git checkout of the same value or of FETCH_HEAD, and gives an Inconclusive (run-fetch-ref-unknown) for a git fetch of a refspec not known (a shell variable, a command substitution) followed by git checkout of FETCH_HEAD or of a ref not known, and untrusted-checkout-toctou reads none of them",
           "finding_kinds": [
             "untrusted-checkout-toctou.mutable-ref"
           ],

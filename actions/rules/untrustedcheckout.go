@@ -118,6 +118,11 @@ func reportRunCheckout(c *lint.RuleContext, s ir.UntrustedCheckoutOfRunCheckoutS
 	if s.Approval() == analysis.ApprovalLabel && !freeLabel(c, auto) {
 		return // a label a person adds approves the run
 	}
+	if s.Unknown() {
+		c.Inconclusive(lint.InconclusiveDraft{KindID: runFetchRefUnknown, Location: c.At(s.At()), Related: runEvidence(c, s.CodeRunSteps()),
+			Note: "the git checkout switches to what " + s.Text() + " fetched by the refspec " + s.NumberText() + ", whose value is not known when the script is read; whether it is the ref of a pull request is not determined"})
+		return
+	}
 	var approval *lint.Condition
 	switch {
 	case s.Approval() == analysis.ApprovalEnvironment:
@@ -162,8 +167,9 @@ var checkoutBase = lint.CVSS{
 }
 
 var (
-	noApproval = lint.MustPreconditionID("no-approval")
-	runsTree   = lint.MustPreconditionID("runs-tree")
+	noApproval         = lint.MustPreconditionID("no-approval")
+	runFetchRefUnknown = lint.MustInconclusiveKindID("run-fetch-ref-unknown")
+	runsTree           = lint.MustPreconditionID("runs-tree")
 )
 
 var untrustedCheckoutMeta = lint.Meta{
@@ -227,6 +233,7 @@ var untrustedCheckoutMeta = lint.Meta{
 		lint.UndetectedForm{ID: lint.MustUndetectedFormID("approved"), Text: "a job a person approves (a job that runs only on pull_request_target with the activity type labeled, when no workflow of the same repository adds the label with actions/labeler to the pull request of an attacker, or a job with an environment that has required reviewers): this rule does not report the checkout of such a job, and untrusted-checkout-toctou reports the checkout", Disposition: lint.OtherRule(UntrustedCheckoutToctouID, lint.MustFindingKindID("untrusted-checkout-toctou.mutable-ref"))}, insiderAssociationLimit, dispatchInputCallLimit, dispatchDerivedLimit,
 		lint.UndetectedForm{ID: lint.MustUndetectedFormID("converted-issue"), Text: "refs/pull/<the issue's number> on issue_comment pinned or unpinned, which the rule reads as naming no pull request, as GitHub pins no comment of one: an issue made a pull request after its comment was pinned (the issue of POST /repos/{owner}/{repo}/pulls) may have the attacker's head there; who may make one, and whether the pin and the unpin events then come, is not seen", Disposition: lint.Todo(lint.NeedFact)})),
 	InconclusiveKinds: withRemoteCalleeUnknown(append(append(slices.Clone(checkoutGaps), automaticLabelKinds...),
+		lint.InconclusiveKind{ID: runFetchRefUnknown, Text: "a git fetch in a run whose refspec is not known when the script is read (a shell variable that the script sets or that no env gives as one whole ${{ }}, a command substitution, the output of an earlier step), followed by a git checkout of FETCH_HEAD or of a ref not known: whether it brings the code of a pull request is not determined", Disposition: lint.Todo(lint.NeedSameFile)},
 		lint.InconclusiveKind{ID: inputDispatch, Text: "a checkout whose ref or repository has a ${{ }} that refers to an input of workflow_dispatch (inputs, github.event.inputs), alone or with other values: " + dispatcherChooses, Disposition: lint.Limitation(lint.DeciderDispatcher)})),
 	FalsePositiveForms: withCallee(append([]lint.FalsePositiveForm{
 		{ID: lint.MustFalsePositiveFormID("environment-expression"), Text: "an environment whose name is a ${{ }} and has required reviewers: which environment it is is known when the job runs, so it is read as approving nothing", FindingKinds: []lint.FindingKindID{kindUntrustedCheckoutExecuted, kindUntrustedCheckoutCheckout}, Disposition: lint.Limitation(lint.DeciderRunTime)},

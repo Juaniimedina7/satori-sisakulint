@@ -60,7 +60,10 @@
 //	             of pathspecs), past the wrappers shell.LookupCommand takes off (gitSubcommand); and a git fetch
 //	             of a commit or a branch of a pull request (headRow, headExpr) written as one whole ${{ }} or as
 //	             a variable of env the script does not set (headValue) and the git checkout after it of the
-//	             same value or of FETCH_HEAD
+//	             same value or of FETCH_HEAD; a git fetch of a refspec not known (a shell variable, a command
+//	             substitution; not a variable of env whose value is a ref of the base or text, baseValue) and the
+//	             git checkout after it of FETCH_HEAD or of a ref not known is an Unknown
+//	             site, of which a step keeps one and none when it has a site that is not Unknown (oneUnknown)
 //
 // Tests:
 //
