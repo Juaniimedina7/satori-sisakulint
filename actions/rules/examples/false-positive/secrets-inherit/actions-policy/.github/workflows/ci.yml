@@ -1,0 +1,6 @@
+name: policy
+on: pull_request_target
+jobs:
+  deploy:
+    uses: ./.github/workflows/called.yml
+    secrets: inherit

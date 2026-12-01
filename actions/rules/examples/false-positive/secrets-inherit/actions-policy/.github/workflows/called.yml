@@ -1,5 +1,6 @@
 # situation: on pull_request_target, the job calls
-#   ./.github/workflows/deploy.yml with secrets: inherit.
+#   ./.github/workflows/called.yml with secrets: inherit; a job of
+#   called.yml reads toJSON(secrets).
 # reason: an actor rule of the Actions policies of the repository allows
 #   only the repository roles with write access to trigger the workflow, so a
 #   run that a pull request from an account without write access triggers
@@ -11,15 +12,17 @@
 #   account: repo.pull-request-target-allowed is one value for all the runs of
 #   the workflow file on pull_request_target, and an actor rule blocks a run
 #   by the account that starts the run.
-# attack: a flaw in deploy.yml runs the code of the attacker in a job of
-#   deploy.yml.
+# attack: a flaw in called.yml runs the code of the attacker in a job of
+#   called.yml.
 # attack-run-behavior: the account of the attacker is not an allowed actor,
 #   so the run on pull_request_target fails with an error, and no job of the
-#   run starts (the assumption of the reason), so deploy.yml never gets a
+#   run starts (the assumption of the reason), so called.yml never gets a
 #   secret.
-name: policy
-on: pull_request_target
+on: workflow_call
 jobs:
-  deploy:
-    uses: ./.github/workflows/deploy.yml
-    secrets: inherit
+  d:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "$S" | wc -c
+        env:
+          S: ${{ toJSON(secrets) }}

@@ -59023,35 +59023,6 @@
             uses: ./.github/workflows/called.yml
             secrets: inherit
         ```
-    - local.yml (workflow, true-positive)
-      ```yaml
-      # situation: on issues, the job calls ./.github/workflows/deploy.yml with
-      #   secrets: inherit and permissions: {}. deploy.yml is not among the files
-      #   given to the linter, so the linter does not have the contents of
-      #   deploy.yml.
-      # reason: secrets: inherit lets deploy.yml reference every secret that this
-      #   job has, rather than a list that this job names; when a job of
-      #   deploy.yml reads the secrets without naming them, such as by
-      #   toJSON(secrets), GitHub passes every one of the secrets to the runner
-      #   of the job of deploy.yml that reads toJSON(secrets). Which secrets are
-      #   passed is set by deploy.yml, which this file does not show, and not by
-      #   this job; the rule
-      #   assumes the worst case for a called workflow whose contents the linter
-      #   does not have.
-      # attack: a flaw in a job of deploy.yml, such as an injection of the issue's
-      #   title, runs the attacker's code in the job of the flaw.
-      # attack-run-behavior: opening an issue starts this workflow, which runs
-      #   deploy.yml; if the job of the flaw reads toJSON(secrets), the runner of
-      #   the job of the flaw has every secret of the repository and the
-      #   organization that this job has, and the attacker's code reads every
-      #   such secret.
-      on: issues
-      permissions: {}
-      jobs:
-        deploy:
-          uses: ./.github/workflows/deploy.yml
-          secrets: inherit
-      ```
   - true negatives:
     - .github/workflows/called.yml (workflow, true-negative)
       ```yaml
@@ -59171,6 +59142,34 @@
 
 ### inconclusive
 
+- local-callee-unread: a job that calls a reusable workflow by a ./ path with secrets: inherit, whose file is not among the files the run read: whether a job of the called workflow reads the secrets without naming them (toJSON(secrets), secrets&#91;&lt;an expression>], secrets.\*), which makes GitHub pass every secret to its runner, is not decided; adding the file to the inputs resolves it
+  - disposition: todo (needs: repo-file)
+  - example: local-callee-unread.yml (workflow, inconclusive)
+    ```yaml
+    # situation: on issues, the job calls ./.github/workflows/deploy.yml with
+    #   secrets: inherit and permissions: {}. deploy.yml is not among the files
+    #   given to the linter, so the linter does not have the contents of
+    #   deploy.yml.
+    # reason: secrets: inherit lets deploy.yml reference every secret that this
+    #   job has; whether GitHub passes every one of them to the runner of a job
+    #   of deploy.yml depends on whether that job reads the secrets without
+    #   naming them, such as by toJSON(secrets), which is in the file that the
+    #   linter did not read; adding the file to the inputs decides it.
+    # attack: when a job of deploy.yml reads toJSON(secrets), a flaw in that
+    #   job, such as an injection of the issue's title, runs the attacker's code
+    #   in the job of the flaw.
+    # attack-run-behavior: opening an issue starts this workflow, which runs
+    #   deploy.yml; if the job of the flaw reads toJSON(secrets), the runner of
+    #   the job of the flaw has every secret of the repository and the
+    #   organization that this job has, and the attacker's code reads every
+    #   such secret.
+    on: issues
+    permissions: {}
+    jobs:
+      deploy:
+        uses: ./.github/workflows/deploy.yml
+        secrets: inherit
+    ```
 - remote-callee-unknown: a job that calls a reusable workflow of another repository, when the linter asked the fact workflow.definition for the reusable workflow and got no answer (the token that the linter uses cannot read the file, the file is larger than the limit, or the linter has used up the requests it may send to the GitHub API), or when the call is deeper than the 3 levels of reusable workflows that the linter reads, for which the linter does not ask the fact: the rule does not read the jobs and the steps of the reusable workflow
   - disposition: todo (needs: fact)
   - example: remote-callee-unknown.yml (workflow, inconclusive)
@@ -59268,39 +59267,54 @@
         uses: octo-org/shared-workflows/.github/workflows/deploy.yml@v1
         secrets: inherit
     ```
-- named-reads: a reusable workflow of the repository whose contents the linter does not have (a workflow file that is not among the inputs, or the repository's own workflow called by owner/repo/path@ref when the linter is given the name of the repository, --repo; without the name, the linter takes such a call as a call of another repository, reported as .remote), whose jobs read the secrets only by name; also a called workflow whose contents the linter has, when a job of the called workflow calls with secrets: inherit, in turn, such a reusable workflow: GitHub passes the runner of each job of the called workflow only the secrets that the job reads by name, so a flaw in a job of the called workflow gets those secrets, as when the calling job passes those secrets one by one. With secrets: inherit, a job of the called workflow that reads the secrets without naming them (toJSON(secrets), secrets&#91;&lt;an expression>], secrets.\*) gets every secret in its runner
+- named-reads: a reusable workflow of the repository whose contents the linter does not have (the repository's own workflow called by owner/repo/path@ref when the linter is given the name of the repository, --repo; without the name, the linter takes such a call as a call of another repository, reported as .remote), whose jobs read the secrets only by name; also a called workflow whose contents the linter has, when a job of the called workflow calls with secrets: inherit, in turn, such a reusable workflow or one by a ./ path whose file is not among the inputs: GitHub passes the runner of each job of the called workflow only the secrets that the job reads by name, so a flaw in a job of the called workflow gets those secrets, as when the calling job passes those secrets one by one. With secrets: inherit, a job of the called workflow that reads the secrets without naming them (toJSON(secrets), secrets&#91;&lt;an expression>], secrets.\*) gets every secret in its runner
   - finding kinds: secrets-inherit.local
   - disposition: todo (needs: repo-file)
-  - example: named-reads.yml (workflow, false-positive)
+  - example: .github/workflows/called.yml (workflow, false-positive)
     ```yaml
-    # situation: on issues, the job calls ./.github/workflows/deploy.yml with
-    #   secrets: inherit. The job of deploy.yml reads one secret by name,
-    #   DEPLOY_TOKEN, and does not read the secrets without naming them;
-    #   deploy.yml is not among the files given to the linter.
+    # situation: on issues, the job deploy of ci.yml calls this reusable
+    #   workflow, called.yml, with secrets: inherit, and the job deploy of
+    #   called.yml calls in turn ./.github/workflows/deploy.yml with secrets:
+    #   inherit. The job of deploy.yml reads one secret by name, DEPLOY_TOKEN,
+    #   and does not read the secrets without naming them; deploy.yml is not
+    #   among the files given to the linter.
     # reason: GitHub passes the runner of the job of deploy.yml only the secrets
     #   that the job reads by name, so a flaw in the job gets DEPLOY_TOKEN
-    #   alone, as when this job passes DEPLOY_TOKEN by name.
-    # cause: the linter does not have the contents of deploy.yml, and the rule
-    #   assumes that a job of deploy.yml reads the secrets without naming them.
+    #   alone, as when ci.yml passes DEPLOY_TOKEN by name.
+    # cause: the linter does not have the contents of deploy.yml, which
+    #   called.yml calls in turn, and the rule assumes that a job of deploy.yml
+    #   reads the secrets without naming them.
     # attack: a flaw in the job of deploy.yml (an injection of the issue's
     #   title, for example) runs the attacker's code in the job of deploy.yml.
     # attack-run-behavior: the runner of the job of deploy.yml gets DEPLOY_TOKEN
     #   and no other secret of the repository; the attacker's code finds
     #   DEPLOY_TOKEN only.
-    on: issues
+    on:
+      workflow_call:
     jobs:
       deploy:
         uses: ./.github/workflows/deploy.yml
         secrets: inherit
     ```
+    - finding on: .github/workflows/ci.yml
+    - .github/workflows/ci.yml (workflow)
+      ```yaml
+      on: issues
+      permissions: {}
+      jobs:
+        deploy:
+          uses: ./.github/workflows/called.yml
+          secrets: inherit
+      ```
 - pull-request-target-blocked: a workflow whose on has pull_request_target and no other event (no workflow_call event either), in a repository whose Actions policies block the runs of the workflow on pull_request_target (repo.pull-request-target-allowed false): an event policy that an administrator sets without pull_request_target among the allowed events, or the default policy that GitHub adds to a public repository without an applicable event policy, from the time when GitHub enforces the default policy on the repository. GitHub's documents say that GitHub evaluates the policies before a run, and that a run that a policy does not allow fails with an error. The documents do not say whether a job of such a run starts before the run fails; the rule assumes that no job of such a run starts
   - finding kinds: secrets-inherit.local
   - fact kinds:
     - repo.pull-request-target-allowed (provider: repo-setting, answer that removes the finding: false)
-  - example: pull-request-target-blocked.yml (workflow, false-positive)
+  - example: .github/workflows/called.yml (workflow, false-positive)
     ```yaml
     # situation: on pull_request_target, the job calls
-    #   ./.github/workflows/deploy.yml with secrets: inherit.
+    #   ./.github/workflows/called.yml with secrets: inherit; a job of
+    #   called.yml reads toJSON(secrets).
     # reason: the Actions policies of the repository block the runs of the
     #   workflow on pull_request_target: the default policy that GitHub adds to a
     #   public repository without an applicable event policy, from the time when
@@ -59314,25 +59328,38 @@
     #   runs on pull_request_target (repo.pull-request-target-allowed false), the
     #   rule reports the finding. When no file of facts and no --fact answers
     #   repo.pull-request-target-allowed, the finding is conditional.
-    # attack: a flaw in deploy.yml runs the code of the attacker in a job of
-    #   deploy.yml.
+    # attack: a flaw in called.yml runs the code of the attacker in a job of
+    #   called.yml.
     # attack-run-behavior: the pull request of the attacker triggers
     #   pull_request_target, and the run fails with an error, and no job of the
-    #   run starts (the assumption of the reason), so deploy.yml never gets a
+    #   run starts (the assumption of the reason), so called.yml never gets a
     #   secret.
-    on: pull_request_target
+    on: workflow_call
     jobs:
-      deploy:
-        uses: ./.github/workflows/deploy.yml
-        secrets: inherit
+      d:
+        runs-on: ubuntu-latest
+        steps:
+          - run: echo "$S" | wc -c
+            env:
+              S: ${{ toJSON(secrets) }}
     ```
+    - finding on: .github/workflows/ci.yml
+    - .github/workflows/ci.yml (workflow)
+      ```yaml
+      on: pull_request_target
+      jobs:
+        deploy:
+          uses: ./.github/workflows/called.yml
+          secrets: inherit
+      ```
 - actions-policy: a run that the Actions policies of the repository block, in four cases where the rule does not take the policies into account. First, an event policy that blocks an event of the attackers other than pull_request_target (such as issue_comment) in a workflow whose on has that event: the rules ask a fact only for pull_request_target. Second, an actor rule that does not allow the account of the attacker (for example, an actor rule that allows only the repository roles with write access): repo.pull-request-target-allowed is one value for all the runs of a workflow file on pull_request_target, and an actor rule blocks a run by the account that starts the run, so the fact cannot tell what an actor rule blocks. Third, a workflow whose on has pull_request_target and another event: the rule does not ask repo.pull-request-target-allowed for such a workflow, because a run on the other event can reach the job. When the if of the job is false on the other event, so that the job runs only on pull_request_target, and a policy blocks pull_request_target, the finding is a false positive. Fourth, a reusable workflow (on workflow_call) or an action that only workflows on pull_request_target call: the rule asks repo.pull-request-target-allowed only of a workflow whose on has pull_request_target, not of the reusable workflow or the action, so a finding in the reusable workflow or the action is still reported when the policies block the runs of every caller
   - finding kinds: secrets-inherit.local
   - disposition: todo (needs: fact)
-  - example: actions-policy.yml (workflow, false-positive)
+  - example: .github/workflows/called.yml (workflow, false-positive)
     ```yaml
     # situation: on pull_request_target, the job calls
-    #   ./.github/workflows/deploy.yml with secrets: inherit.
+    #   ./.github/workflows/called.yml with secrets: inherit; a job of
+    #   called.yml reads toJSON(secrets).
     # reason: an actor rule of the Actions policies of the repository allows
     #   only the repository roles with write access to trigger the workflow, so a
     #   run that a pull request from an account without write access triggers
@@ -59344,19 +59371,31 @@
     #   account: repo.pull-request-target-allowed is one value for all the runs of
     #   the workflow file on pull_request_target, and an actor rule blocks a run
     #   by the account that starts the run.
-    # attack: a flaw in deploy.yml runs the code of the attacker in a job of
-    #   deploy.yml.
+    # attack: a flaw in called.yml runs the code of the attacker in a job of
+    #   called.yml.
     # attack-run-behavior: the account of the attacker is not an allowed actor,
     #   so the run on pull_request_target fails with an error, and no job of the
-    #   run starts (the assumption of the reason), so deploy.yml never gets a
+    #   run starts (the assumption of the reason), so called.yml never gets a
     #   secret.
-    name: policy
-    on: pull_request_target
+    on: workflow_call
     jobs:
-      deploy:
-        uses: ./.github/workflows/deploy.yml
-        secrets: inherit
+      d:
+        runs-on: ubuntu-latest
+        steps:
+          - run: echo "$S" | wc -c
+            env:
+              S: ${{ toJSON(secrets) }}
     ```
+    - finding on: .github/workflows/ci.yml
+    - .github/workflows/ci.yml (workflow)
+      ```yaml
+      name: policy
+      on: pull_request_target
+      jobs:
+        deploy:
+          uses: ./.github/workflows/called.yml
+          secrets: inherit
+      ```
 - actions-not-allowed: a workflow whose run GitHub does not start, or a job that GitHub fails in the step "Set up job", because of the setting of allowed actions of GitHub (the fact repo.allowed-actions, which the quality rule allowed-actions reads): GitHub does not start a run of a workflow that has a uses, or that calls a reusable workflow that has a uses, that the setting does not allow, and fails a job before any step of the job runs when a step of a composite action that the job runs has a uses that the setting does not allow, or when the setting requires a full commit SHA and a step names an action by a tag or a branch. The harm that the finding reports happens only when GitHub runs the workflow or the job, and the rule does not read repo.allowed-actions
   - finding kinds: secrets-inherit.remote, secrets-inherit.local
   - disposition: todo (needs: fact)
@@ -59396,7 +59435,7 @@
   - observed: 2026-10-06, runner 2.337.0: with secrets: inherit, a called workflow that declares no secret, and one that declares only FOO as required, both read the repository's secrets FOO and BAR
   - cites:
     - <https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idsecretsinherit>
-- precondition nameless-in-called: a job of the called workflow reads the secrets context without naming a secret (toJSON(secrets), secrets&#91;&lt;an expression>], secrets.\* (an object filter)), and GitHub then passes every secret of the caller to the runner of that job; a job that reads the secrets only by name gets only those secrets in its runner. The rule reads the called workflow when the linter has the contents of the called workflow (a workflow that is among the inputs and that the job calls by ./ or \$/); for a called workflow whose contents the linter does not have, the rule assumes that a job of the called workflow reads the secrets without naming them
+- precondition nameless-in-called: a job of the called workflow reads the secrets context without naming a secret (toJSON(secrets), secrets&#91;&lt;an expression>], secrets.\* (an object filter)), and GitHub then passes every secret of the caller to the runner of that job; a job that reads the secrets only by name gets only those secrets in its runner. The rule reads the called workflow when the linter has the contents of the called workflow (a workflow that is among the inputs and that the job calls by ./ or \$/); a called workflow by a ./ path that is not among the inputs is an inconclusive place, local-callee-unread; for another called workflow of the repository whose contents the linter does not have (one called in turn by a called workflow, or one called by owner/repo/path@ref under --repo), the rule assumes that a job of the called workflow reads the secrets without naming them
   - observed: 2026-11-06, runner 2.337.0: the reusable workflows were called by ./ and by owner/repo/path@sha from the same repository, from another repository of the same organization, and two calls deep. A job of a called workflow got in its runner only the secrets that the job read by name, with secrets: inherit and with secrets passed one by one. The job got every secret that the caller passed when the job read toJSON(secrets), and a secret passed one by one that the job did not read was not in the runner of the job
   - cites:
     - <https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idsecretsinherit>

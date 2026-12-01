@@ -1570,6 +1570,11 @@
           "doc": "owner/name of the reusable workflow it calls, for one of another repository"
         },
         {
+          "name": "calledUnread",
+          "type": "bool",
+          "doc": "whether it calls by a ./ path a reusable workflow whose file is not among the inputs, so that the linter does not have its contents"
+        },
+        {
           "name": "usesText",
           "type": "string",
           "doc": "its uses as written",

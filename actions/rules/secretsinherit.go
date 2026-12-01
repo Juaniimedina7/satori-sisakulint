@@ -12,13 +12,21 @@ import (
 // workflow with secrets: inherit, which lets the called workflow reference
 // every secret the job has; for a reusable workflow of the repository, only
 // when a job of the called workflow reads the secrets without naming them,
-// or when the linter does not have its contents.
+// or when the linter does not have the contents of a workflow it calls in
+// turn, or of one called by owner/repo/path@ref under --repo. A ./ called
+// workflow whose file is not among the inputs is an inconclusive place
+// (localCalleeUnreadSecrets), as in commit-sha.
 // It reads no summary in a job that GitHub skips in every run
 // (AlwaysSkipped): nothing of such a job runs.
 var SecretsInherit lint.Rule = withExamples(lint.WithView[ir.SecretsInheritReader](secretsInherit{}, ir.SecretsInheritView))
 
 // SecretsInheritID is the ID of secrets-inherit.
 var SecretsInheritID = lint.MustRuleID("secrets-inherit")
+
+// localCalleeUnreadSecrets is the inconclusive kind of a job that calls
+// with secrets: inherit a reusable workflow by a ./ path whose file is not
+// among the inputs.
+var localCalleeUnreadSecrets = lint.MustInconclusiveKindID("local-callee-unread")
 
 type secretsInherit struct{}
 
@@ -36,6 +44,11 @@ func (secretsInherit) Check(_ context.Context, c *lint.RuleContext, v ir.Secrets
 		switch {
 		case k == analysis.CalledWorkflowKindNone:
 			// GitHub does not run a workflow whose uses the model rejects
+		case j.CalledUnread():
+			// the linter does not have the contents of the called workflow:
+			// whether a job of it reads the secrets without a name is not decided
+			c.Inconclusive(lint.InconclusiveDraft{KindID: localCalleeUnreadSecrets, Location: c.At(j.SecretsAt()),
+				Note: "the local callee " + j.UsesText() + " was not among the read files, so whether a job of it reads the secrets without naming them was not decided; add the file to the inputs"})
 		case k == analysis.CalledWorkflowKindLocal || (!c.Repo().IsZero() && j.CalledRepo() == c.Repo()):
 			if !j.Secrets().All {
 				continue // GitHub passes the runners of the called jobs only what they read by name
@@ -117,21 +130,23 @@ var secretsInheritMeta = lint.Meta{
 		Preconditions: []lint.Precondition{
 			{ID: inheritAll, Text: "secrets: inherit lets the called workflow reference every secret of the organization and the repository that the caller has, by name or without a name, even where the on.workflow_call of the called workflow does not declare the secret; which of those secrets GitHub passes to the runner of a job of the called workflow is the precondition nameless-in-called", Cites: []lint.Citation{inheritDocs},
 				Observed: []lint.Observation{{Date: observedInherit, Runner: runner, What: "with secrets: inherit, a called workflow that declares no secret, and one that declares only FOO as required, both read the repository's secrets FOO and BAR"}}},
-			{ID: namelessInCalled, Text: "a job of the called workflow reads the secrets context without naming a secret (toJSON(secrets), secrets[<an expression>], secrets.* (an object filter)), and GitHub then passes every secret of the caller to the runner of that job; a job that reads the secrets only by name gets only those secrets in its runner. The rule reads the called workflow when the linter has the contents of the called workflow (a workflow that is among the inputs and that the job calls by ./ or $/); for a called workflow whose contents the linter does not have, the rule assumes that a job of the called workflow reads the secrets without naming them", Cites: []lint.Citation{inheritDocs},
+			{ID: namelessInCalled, Text: "a job of the called workflow reads the secrets context without naming a secret (toJSON(secrets), secrets[<an expression>], secrets.* (an object filter)), and GitHub then passes every secret of the caller to the runner of that job; a job that reads the secrets only by name gets only those secrets in its runner. The rule reads the called workflow when the linter has the contents of the called workflow (a workflow that is among the inputs and that the job calls by ./ or $/); a called workflow by a ./ path that is not among the inputs is an inconclusive place, local-callee-unread; for another called workflow of the repository whose contents the linter does not have (one called in turn by a called workflow, or one called by owner/repo/path@ref under --repo), the rule assumes that a job of the called workflow reads the secrets without naming them", Cites: []lint.Citation{inheritDocs},
 				Observed: []lint.Observation{sawCalledReads}},
 			{ID: calledTurns, Text: "the called workflow, of another repository of the organization or the enterprise, turns malicious: its maintainers' doing, or that of one who took over an account of theirs", Cites: []lint.Citation{tjActions, reviewdog}},
 			{ID: flawInCalled, Text: "a flaw in the called workflow runs an attacker's code there: an injection, a checkout of their code; the other rules report those they see", Cites: []lint.Citation{pwnRequests}},
 		},
 	},
-	Citations:         []lint.Citation{cvss},
-	Targets:           []lint.InputKind{lint.InputKindWorkflow},
-	InconclusiveKinds: withRemoteCalleeUnknown(nil),
+	Citations: []lint.Citation{cvss},
+	Targets:   []lint.InputKind{lint.InputKindWorkflow},
+	InconclusiveKinds: withRemoteCalleeUnknown([]lint.InconclusiveKind{
+		{ID: localCalleeUnreadSecrets, Text: "a job that calls a reusable workflow by a ./ path with secrets: inherit, whose file is not among the files the run read: whether a job of the called workflow reads the secrets without naming them (toJSON(secrets), secrets[<an expression>], secrets.*), which makes GitHub pass every secret to its runner, is not decided; adding the file to the inputs resolves it", Disposition: lint.Todo(lint.NeedRepoFile)},
+	}),
 	UndetectedForms: withRemoteCallee([]lint.UndetectedForm{
 		{ID: lint.MustUndetectedFormID("unneeded-secret"), Text: "a secret that the job passes one by one under secrets: to a reusable workflow of another repository, and that no job of the called workflow reads: GitHub does not pass the secret to the runners of the called workflow, but whoever maintains the repository of the called workflow can add a read of the secret; telling which secrets the called workflow reads takes the contents of the called workflow, from the fact workflow.definition", Disposition: lint.Todo(lint.NeedFact)},
 	}),
 	FalsePositiveForms: []lint.FalsePositiveForm{
 		{ID: lint.MustFalsePositiveFormID("no-attacker-value-caller"), Text: "a workflow that calls a reusable workflow of the same repository with secrets: inherit only on events whose runs read no value that an attacker writes, such as schedule: the rule reports secrets: inherit whatever the events of the calling workflow are", FindingKinds: []lint.FindingKindID{kindSecretsInheritLocal}, Disposition: lint.Todo(lint.NeedSameFile)},
 		{ID: lint.MustFalsePositiveFormID("other-owner"), Text: "a call with secrets: inherit, from a workflow of a repository of a user account to a reusable workflow of a repository of an organization: on 2026-10-22 the called workflow got no secret of the repository, only github_token, which a called workflow has without secrets: inherit too", FindingKinds: []lint.FindingKindID{kindSecretsInheritRemote}, Disposition: lint.Todo(lint.NeedFact)},
-		{ID: lint.MustFalsePositiveFormID("named-reads"), Text: "a reusable workflow of the repository whose contents the linter does not have (a workflow file that is not among the inputs, or the repository's own workflow called by owner/repo/path@ref when the linter is given the name of the repository, --repo; without the name, the linter takes such a call as a call of another repository, reported as .remote), whose jobs read the secrets only by name; also a called workflow whose contents the linter has, when a job of the called workflow calls with secrets: inherit, in turn, such a reusable workflow: GitHub passes the runner of each job of the called workflow only the secrets that the job reads by name, so a flaw in a job of the called workflow gets those secrets, as when the calling job passes those secrets one by one. With secrets: inherit, a job of the called workflow that reads the secrets without naming them (toJSON(secrets), secrets[<an expression>], secrets.*) gets every secret in its runner", FindingKinds: []lint.FindingKindID{kindSecretsInheritLocal}, Disposition: lint.Todo(lint.NeedRepoFile)},
+		{ID: lint.MustFalsePositiveFormID("named-reads"), Text: "a reusable workflow of the repository whose contents the linter does not have (the repository's own workflow called by owner/repo/path@ref when the linter is given the name of the repository, --repo; without the name, the linter takes such a call as a call of another repository, reported as .remote), whose jobs read the secrets only by name; also a called workflow whose contents the linter has, when a job of the called workflow calls with secrets: inherit, in turn, such a reusable workflow or one by a ./ path whose file is not among the inputs: GitHub passes the runner of each job of the called workflow only the secrets that the job reads by name, so a flaw in a job of the called workflow gets those secrets, as when the calling job passes those secrets one by one. With secrets: inherit, a job of the called workflow that reads the secrets without naming them (toJSON(secrets), secrets[<an expression>], secrets.*) gets every secret in its runner", FindingKinds: []lint.FindingKindID{kindSecretsInheritLocal}, Disposition: lint.Todo(lint.NeedRepoFile)},
 	},
 }

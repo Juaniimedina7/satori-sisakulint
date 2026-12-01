@@ -57,6 +57,7 @@ func (x *IR) projectJob(j job.Job) *Job {
 		inheritSecrets: j.Job.InheritSecrets,
 		calledKind:     j.CalledKind,
 		calledRepo:     j.CalledRepo,
+		calledUnread:   j.CalledUnread,
 		secretsAt:      x.handleOf(j.Job.Base),
 	}
 	if x.origin != nil {

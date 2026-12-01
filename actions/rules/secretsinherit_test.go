@@ -23,12 +23,12 @@ func TestSecretsInherit(t *testing.T) {
 		want      []lint.FindingArgs
 	}{
 		{"remote", callJob("octo/shared/.github/workflows/d.yml@v1", "    secrets: inherit\n"), []lint.FindingArgs{SecretsInheritRemote{Uses: "octo/shared/.github/workflows/d.yml@v1"}}},
-		{"local", callJob("./.github/workflows/d.yml", "    secrets: inherit\n"), []lint.FindingArgs{SecretsInheritLocal{Uses: "./.github/workflows/d.yml"}}},
+		{"local", callJob("./.github/workflows/d.yml", "    secrets: inherit\n"), nil}, // local-callee-unread (TestSecretsInheritLocalCalleeUnread)
 		{"self", callJob("$/.github/workflows/d.yml", "    secrets: inherit\n"), []lint.FindingArgs{SecretsInheritLocal{Uses: "$/.github/workflows/d.yml"}}},
 		{"mapping", callJob("octo/shared/.github/workflows/d.yml@v1", "    secrets:\n      token: ${{ secrets.TOKEN }}\n"), nil},
 		{"none", callJob("./.github/workflows/d.yml", ""), nil},
 		{"rejected uses", callJob("foo", "    secrets: inherit\n"), nil},
-		{"folded", callJob("${{ './.github/workflows/d.yml' }}", "    secrets: inherit\n"), []lint.FindingArgs{SecretsInheritLocal{Uses: "${{ './.github/workflows/d.yml' }}"}}},
+		{"folded", callJob("${{ './.github/workflows/d.yml' }}", "    secrets: inherit\n"), nil},
 	} {
 		rep, _, _ := checkRules(t, []lint.Rule{SecretsInherit}, wfFile(c.src), nil)
 		if len(rep.FindingsWith(lint.CertaintyConfirmed, lint.CertaintyConditional)) != len(c.want) {
@@ -76,8 +76,8 @@ func TestSecretsInheritRepo(t *testing.T) {
 // TestSecretsInheritLocalReads: .local only when a job of the called
 // workflow reads the secrets without naming them, with that read as related
 // (the workflows of the runs observed for secret-exposure,
-// testdata/observed/secret-exposure/5); and for a called workflow that is
-// not among the inputs.
+// testdata/observed/secret-exposure/5); a called workflow that is not
+// among the inputs is local-callee-unread, not .local.
 func TestSecretsInheritLocalReads(t *testing.T) {
 	files := map[string]string{}
 	for _, f := range []string{"s3-callers.yml", "called-tojson.yml", "called-plain.yml"} {
@@ -96,7 +96,7 @@ func TestSecretsInheritLocalReads(t *testing.T) {
 		t.Errorf("%+v %+v", f.Args, f.Related)
 	}
 	rep, _, _ = checkRules(t, []lint.Rule{SecretsInherit}, wfFile(callJob("./.github/workflows/d.yml", "    secrets: inherit\n")), exposureFacts{})
-	if len(rep.FindingsWith(lint.CertaintyConfirmed, lint.CertaintyConditional)) != 1 || len(rep.FindingsWith(lint.CertaintyConfirmed, lint.CertaintyConditional)[0].Related) != 0 {
+	if len(rep.FindingsWith(lint.CertaintyConfirmed, lint.CertaintyConditional)) != 0 {
 		t.Errorf("not among the inputs: %+v", rep.FindingsWith(lint.CertaintyConfirmed, lint.CertaintyConditional))
 	}
 }
@@ -117,7 +117,53 @@ func TestSecretsInheritNestedUnknown(t *testing.T) {
 		}
 	}
 	slices.Sort(at)
-	if !slices.Equal(at, []string{".github/workflows/ci.yml", ".github/workflows/mid.yml"}) {
+	if !slices.Equal(at, []string{".github/workflows/ci.yml"}) {
 		t.Errorf("%q", at)
+	}
+	// mid.yml calls inner.yml, which is not among the inputs, by ./
+	if got := inheritUnreadAt(rep); !slices.Equal(got, []string{".github/workflows/mid.yml"}) {
+		t.Errorf("unread: %q", got)
+	}
+}
+
+// inheritUnreadAt are the inputs of the local-callee-unread of
+// secrets-inherit in rep, sorted.
+func inheritUnreadAt(rep lint.Report) []string {
+	var at []string
+	for _, f := range rep.FindingsWith(lint.CertaintyInconclusive) {
+		if f.Rule == SecretsInheritID && f.InconclusiveKind == localCalleeUnreadSecrets {
+			at = append(at, f.Location.File.Input.String())
+		}
+	}
+	slices.Sort(at)
+	return at
+}
+
+// TestSecretsInheritLocalCalleeUnread: a job that calls by ./ with secrets:
+// inherit a workflow that is not among the inputs is local-callee-unread,
+// not .local; a ./ callee among the inputs, $/, a remote callee and one of
+// the repository under --repo are not.
+func TestSecretsInheritLocalCalleeUnread(t *testing.T) {
+	rep, _, _ := checkRules(t, []lint.Rule{SecretsInherit}, wfFile(callJob("./.github/workflows/d.yml", "    secrets: inherit\n")), exposureFacts{})
+	if got := inheritUnreadAt(rep); !slices.Equal(got, []string{".github/workflows/w.yml"}) {
+		t.Errorf("unread: %q", got)
+	}
+	rep, _, _ = checkRules(t, []lint.Rule{SecretsInherit}, wfFile(callJob("./.github/workflows/d.yml", "")), exposureFacts{})
+	if got := inheritUnreadAt(rep); len(got) != 0 {
+		t.Errorf("no inherit: %q", got)
+	}
+	read := map[string]string{
+		".github/workflows/ci.yml": callJob("./.github/workflows/d.yml", "    secrets: inherit\n"),
+		".github/workflows/d.yml":  "on: workflow_call\njobs:\n  d:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo\n        env:\n          S: ${{ toJSON(secrets) }}\n",
+	}
+	rep, _, _ = checkRules(t, []lint.Rule{SecretsInherit}, read, exposureFacts{})
+	if got := inheritUnreadAt(rep); len(got) != 0 || len(rep.FindingsWith(lint.CertaintyConfirmed, lint.CertaintyConditional)) != 1 {
+		t.Errorf("read: %q %+v", got, rep.FindingsWith(lint.CertaintyConfirmed, lint.CertaintyConditional))
+	}
+	for _, uses := range []string{"$/.github/workflows/d.yml", "octo/shared/.github/workflows/d.yml@v1"} {
+		rep, _, _ = checkRules(t, []lint.Rule{SecretsInherit}, wfFile(callJob(uses, "    secrets: inherit\n")), exposureFacts{})
+		if got := inheritUnreadAt(rep); len(got) != 0 || len(rep.FindingsWith(lint.CertaintyConfirmed, lint.CertaintyConditional)) != 1 {
+			t.Errorf("%s: %q %+v", uses, got, rep.FindingsWith(lint.CertaintyConfirmed, lint.CertaintyConditional))
+		}
 	}
 }

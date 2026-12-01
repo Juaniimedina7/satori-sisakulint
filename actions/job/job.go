@@ -20,6 +20,7 @@ type Job struct {
 	CalledOnly         bool                        // its workflow runs only when called (workflow_call alone)
 	CalledKind         analysis.CalledWorkflowKind // where the reusable workflow it calls is
 	CalledRepo         facts.Repo                  // owner/name of the workflow it calls, for UsesRemote
+	CalledUnread       bool                        // it calls by a ./ path a reusable workflow whose file is not among the inputs (calls.Graph.UnreadCalls)
 	Secrets            Secrets
 	CalledContextReads []CalledContextRead // for a job that calls: those of the called workflows that make it read every secret
 	RunnerLabels       []RunnerLabel
@@ -57,8 +58,24 @@ func AnalyzeIn(w *workflow.Workflow, t attacker.Table, g *calls.Graph, self call
 		x.WriteAll = WriteAllOf(j.Permissions, w.Permissions)
 		x.CalledOnly = CalledOnly(w)
 		x.CalledKind, x.CalledRepo = calledOf(j)
+		x.CalledUnread = calledUnread(g, self, j)
 		x.RunnerLabels, x.InconclusiveLabels = runnerLabelsOf(w, j)
 		out = append(out, x)
 	}
 	return out
+}
+
+// calledUnread is whether the job j of the node self of g calls by a ./
+// path a reusable workflow whose file is not among the inputs; false
+// without a graph.
+func calledUnread(g *calls.Graph, self calls.Node, j workflow.Job) bool {
+	if g == nil || self.IsZero() {
+		return false
+	}
+	for _, c := range g.UnreadCalls(self) {
+		if c.Step == nil && c.Job != nil && c.Job.ID.AsString() == j.ID.AsString() {
+			return true
+		}
+	}
+	return false
 }
