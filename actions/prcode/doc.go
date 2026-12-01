@@ -50,9 +50,11 @@
 //	dispatch.go  the inputs of workflow_dispatch that choose what a checkout or a download takes
 //	commit.go    MissingCommit
 //	runcheckout.go  RunCheckoutSite, RunCheckouts: a gh pr checkout of a run whose number is one whole ${{ }} of a
-//	             pull request's number (prNumbers), past the options -b, --branch, -R and --repo and their values;
-//	             AnalyzeRunCheckouts: those of the jobs, with the privileged events whose payload has the number,
-//	             the approval of the job, and the steps after it that run the workspace's tree
+//	             pull request's number (prNumbers) or a literal positive number (literalNumber), past the options
+//	             -b, --branch, -R and --repo and their values; AnalyzeRunCheckouts: those of the jobs, with the
+//	             privileged events whose payload has the number (each of prCodeEvents for a literal one), the
+//	             approval of the job, and the commands of the same script after it (sameRunAfter) and the steps
+//	             after it that run the workspace's tree
 //
 // Tests:
 //
@@ -73,8 +75,9 @@
 //	callers_test.go   the events of a checkout or a download of a called workflow, read from its callers
 //	composite_test.go the cache steps of the composite actions a step runs, and the uses with no answer
 //	dispatch_test.go  a checkout or a download whose inputs an input of workflow_dispatch gives
-//	runcheckout_test.go  gh pr checkout of each number, past its options, and the near misses: checkout-x, view,
-//	             another ${{ }}, a literal number, a shell variable, pwsh; the events and the steps of AnalyzeRunCheckouts
+//	runcheckout_test.go  gh pr checkout of each number and of a literal number, past its options, and the near
+//	             misses: checkout-x, view, another ${{ }}, 0, a leading zero, a shell variable, pwsh; the events of
+//	             a literal number, the steps of AnalyzeRunCheckouts, and the order of the commands of one script
 //	parallel_test.go  the steps of a parallel group: what runs after a checkout, and its path
 //	misread_test.go   forms of refs, forks and later checkouts that the analysis once read wrongly
 //	scale_test.go     the time of a job of many checkouts (ACTIONS_SCALE=1)

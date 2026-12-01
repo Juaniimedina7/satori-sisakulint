@@ -1,0 +1,26 @@
+# situation: on issue_comment, when the comment is on a pull request, one
+#   run checks out the pull request with gh pr checkout and the number of
+#   the issue written by ${{ }}, and the same script then runs npm ci; no
+#   later step runs anything.
+# reason: the commands of a script run in the order of its statements, so
+#   npm ci runs in the tree gh pr checkout switched the workspace to, which
+#   the author of the pull request, from a fork too, writes; npm ci runs
+#   its scripts with the job's secrets.
+# attack-value: the file package.json in the pull request's head = "{\"scripts\":{\"preinstall\":\"echo PWNED\"}}"
+# attack-run-behavior: gh pr checkout switches the workspace to the head of
+#   the pull request, and npm ci in the same script runs its preinstall,
+#   which prints PWNED, with BOT_TOKEN in the environment of the step.
+on:
+  issue_comment:
+    types: [created]
+jobs:
+  a:
+    if: github.event.issue.pull_request
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - env:
+          GH_TOKEN: ${{ secrets.BOT_TOKEN }}
+        run: |
+          gh pr checkout "${{ github.event.issue.number }}"
+          npm ci

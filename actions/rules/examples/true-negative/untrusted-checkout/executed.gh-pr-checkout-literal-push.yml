@@ -1,0 +1,18 @@
+# situation: on push, a run checks out the pull request numbered 123,
+#   written out, with gh pr checkout, and a later step runs npm ci.
+# reason: push is not a privileged event an attacker triggers: a push to
+#   the repository needs write access, so the rule reads gh pr checkout
+#   only on the events of a pull request's code.
+# attack-value: the file package.json in the head of pull request 123 = "{\"scripts\":{\"preinstall\":\"echo PWNED\"}}"
+# attack-run-behavior: only a person with write access starts the run, so
+#   the author of the pull request cannot make the preinstall run.
+on: push
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - env:
+          GH_TOKEN: ${{ secrets.BOT_TOKEN }}
+        run: gh pr checkout 123
+      - run: npm ci

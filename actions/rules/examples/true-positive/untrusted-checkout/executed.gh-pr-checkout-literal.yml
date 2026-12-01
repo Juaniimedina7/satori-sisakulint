@@ -1,0 +1,20 @@
+# situation: on pull_request_target, a run checks out the pull request
+#   numbered 123, written out, with gh pr checkout, and a later step runs
+#   npm ci.
+# reason: the author of pull request 123, from a fork too, pushes to its
+#   head whenever they like, and any privileged run of the job then checks
+#   out what they pushed; npm ci runs its scripts with the job's secrets.
+# attack-value: the file package.json in the head of pull request 123 = "{\"scripts\":{\"preinstall\":\"echo PWNED\"}}"
+# attack-run-behavior: gh pr checkout 123 switches the workspace to the
+#   head of the pull request, and npm ci runs its preinstall, which prints
+#   PWNED, with BOT_TOKEN in the environment of the step before it.
+on: pull_request_target
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - env:
+          GH_TOKEN: ${{ secrets.BOT_TOKEN }}
+        run: gh pr checkout 123
+      - run: npm ci

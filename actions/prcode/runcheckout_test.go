@@ -1,17 +1,18 @@
 package prcode
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/gh-intel/sisakulint/actions/calls"
 )
 
-// TestRunCheckouts: gh pr checkout of the number of a pull request, and
-// the near misses.
+// TestRunCheckouts: gh pr checkout of the number of a pull request, of a
+// literal number, and the near misses.
 func TestRunCheckouts(t *testing.T) {
 	for _, c := range []struct {
 		run  string
-		want string // the ${{ }} found; "" for none
+		want string // the ${{ }} or the literal number found; "" for none
 	}{
 		{"gh pr checkout ${{ github.event.pull_request.number }}", "${{ github.event.pull_request.number }}"},
 		{"gh pr checkout \"${{ github.event.number }}\"", "${{ github.event.number }}"},
@@ -24,7 +25,14 @@ func TestRunCheckouts(t *testing.T) {
 		{"gh pr view ${{ github.event.pull_request.number }}", ""},
 		{"gh pr checkout ${{ github.event.pull_request.title }}", ""},
 		{"gh pr checkout ${{ inputs.pr }}", ""},
-		{"gh pr checkout 42", ""},
+		{"gh pr checkout 42", "42"},
+		{"gh pr checkout \"123\" && npm ci", "123"},
+		{"gh pr checkout -R o/r 7", "7"},
+		{"gh pr checkout 0", ""},
+		{"gh pr checkout 042", ""},
+		{"gh pr checkout 42x", ""},
+		{"gh pr checkout x42", ""},
+		{"gh pr checkout -b 42", ""},
 		{"gh pr checkout \"$PR\"", ""},
 		{"gh pr checkout x${{ github.event.pull_request.number }}", ""},
 		{"gh pr checkout -b ${{ github.event.pull_request.number }}", ""},
@@ -39,8 +47,7 @@ func TestRunCheckouts(t *testing.T) {
 		case c.want != "" && len(got) != 1:
 			t.Errorf("%s: %d sites; want 1", c.run, len(got))
 		case c.want != "":
-			v := x.Run.Value.Text()
-			if e := v[got[0].Number.Span.Start:got[0].Number.Span.End]; e != c.want {
+			if e := got[0].NumberText; e != c.want {
 				t.Errorf("%s: %q; want %q", c.run, e, c.want)
 			}
 			if len(got[0].Events) == 0 {
@@ -82,6 +89,55 @@ func TestAnalyzeRunCheckouts(t *testing.T) {
 			if e.Name().String() != "issue_comment" {
 				t.Errorf("%s: event %s", c.on, e.Name())
 			}
+		}
+	}
+}
+
+// TestRunCheckoutLiteralEvents: a literal number names a pull request on
+// each privileged event, and on push on none.
+func TestRunCheckoutLiteralEvents(t *testing.T) {
+	for _, c := range []struct {
+		on   string
+		want bool
+	}{
+		{"{issue_comment: {types: [created]}}", true},
+		{"pull_request_target", true},
+		{"{workflow_run: {workflows: [ci]}}", true},
+		{"push", false},
+		{"pull_request", false},
+	} {
+		w := mustWorkflow(t, "on: "+c.on+"\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: gh pr checkout 123\n      - run: npm ci\n")
+		got := AnalyzeRunCheckouts(nil, calls.Node{}, w, nil)
+		if (len(got) == 1) != c.want || len(got) > 1 {
+			t.Errorf("%s: %d sites; want %v", c.on, len(got), c.want)
+		}
+	}
+}
+
+// TestRunCheckoutSameRun: the commands of the same script after gh pr
+// checkout run its tree; those before it do not.
+func TestRunCheckoutSameRun(t *testing.T) {
+	for _, c := range []struct {
+		run  string
+		want []string // the commands of the run that run the tree
+	}{
+		{"gh pr checkout ${{ github.event.issue.number }}\n          npm ci", []string{"npm ci"}},
+		{"gh pr checkout ${{ github.event.issue.number }} && make", []string{"make"}},
+		{"npm ci\n          gh pr checkout ${{ github.event.issue.number }}", nil},
+		{"npm ci\n          gh pr checkout 42\n          make", []string{"make"}},
+		{"gh pr checkout 42\n          echo done", nil},
+	} {
+		w := mustWorkflow(t, "on: {issue_comment: {types: [created]}}\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          "+c.run+"\n")
+		got := AnalyzeRunCheckouts(nil, calls.Node{}, w, nil)
+		if len(got) != 1 {
+			t.Fatalf("%q: %d sites", c.run, len(got))
+		}
+		var texts []string
+		for _, e := range got[0].CodeRunSteps {
+			texts = append(texts, e.Text)
+		}
+		if !slices.Equal(texts, c.want) {
+			t.Errorf("%q: %q; want %q", c.run, texts, c.want)
 		}
 	}
 }

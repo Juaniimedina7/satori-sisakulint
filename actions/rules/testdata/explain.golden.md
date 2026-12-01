@@ -70190,6 +70190,58 @@
                   sync-labels: true
                   repo-token: ${{ secrets.PAT }}
         ```
+    - executed.gh-pr-checkout-literal.yml (workflow, true-positive)
+      ```yaml
+      # situation: on pull_request_target, a run checks out the pull request
+      #   numbered 123, written out, with gh pr checkout, and a later step runs
+      #   npm ci.
+      # reason: the author of pull request 123, from a fork too, pushes to its
+      #   head whenever they like, and any privileged run of the job then checks
+      #   out what they pushed; npm ci runs its scripts with the job's secrets.
+      # attack-value: the file package.json in the head of pull request 123 = "{\"scripts\":{\"preinstall\":\"echo PWNED\"}}"
+      # attack-run-behavior: gh pr checkout 123 switches the workspace to the
+      #   head of the pull request, and npm ci runs its preinstall, which prints
+      #   PWNED, with BOT_TOKEN in the environment of the step before it.
+      on: pull_request_target
+      jobs:
+        a:
+          runs-on: ubuntu-latest
+          steps:
+            - uses: actions/checkout@v4.2.2
+            - env:
+                GH_TOKEN: ${{ secrets.BOT_TOKEN }}
+              run: gh pr checkout 123
+            - run: npm ci
+      ```
+    - executed.gh-pr-checkout-same-run.yml (workflow, true-positive)
+      ```yaml
+      # situation: on issue_comment, when the comment is on a pull request, one
+      #   run checks out the pull request with gh pr checkout and the number of
+      #   the issue written by ${{ }}, and the same script then runs npm ci; no
+      #   later step runs anything.
+      # reason: the commands of a script run in the order of its statements, so
+      #   npm ci runs in the tree gh pr checkout switched the workspace to, which
+      #   the author of the pull request, from a fork too, writes; npm ci runs
+      #   its scripts with the job's secrets.
+      # attack-value: the file package.json in the pull request's head = "{\"scripts\":{\"preinstall\":\"echo PWNED\"}}"
+      # attack-run-behavior: gh pr checkout switches the workspace to the head of
+      #   the pull request, and npm ci in the same script runs its preinstall,
+      #   which prints PWNED, with BOT_TOKEN in the environment of the step.
+      on:
+        issue_comment:
+          types: [created]
+      jobs:
+        a:
+          if: github.event.issue.pull_request
+          runs-on: ubuntu-latest
+          steps:
+            - uses: actions/checkout@v4.2.2
+            - env:
+                GH_TOKEN: ${{ secrets.BOT_TOKEN }}
+              run: |
+                gh pr checkout "${{ github.event.issue.number }}"
+                npm ci
+      ```
     - executed.gh-pr-checkout.yml (workflow, true-positive)
       ```yaml
       # situation: on issue_comment, when the comment is on a pull request, a run
@@ -71584,6 +71636,27 @@
                   sync-labels: true
                   repo-token: ${{ secrets.PAT }}
         ```
+    - executed.gh-pr-checkout-literal-push.yml (workflow, true-negative)
+      ```yaml
+      # situation: on push, a run checks out the pull request numbered 123,
+      #   written out, with gh pr checkout, and a later step runs npm ci.
+      # reason: push is not a privileged event an attacker triggers: a push to
+      #   the repository needs write access, so the rule reads gh pr checkout
+      #   only on the events of a pull request's code.
+      # attack-value: the file package.json in the head of pull request 123 = "{\"scripts\":{\"preinstall\":\"echo PWNED\"}}"
+      # attack-run-behavior: only a person with write access starts the run, so
+      #   the author of the pull request cannot make the preinstall run.
+      on: push
+      jobs:
+        a:
+          runs-on: ubuntu-latest
+          steps:
+            - uses: actions/checkout@v4.2.2
+            - env:
+                GH_TOKEN: ${{ secrets.BOT_TOKEN }}
+              run: gh pr checkout 123
+            - run: npm ci
+      ```
     - executed.gh-pr-checkout-push.yml (workflow, true-negative)
       ```yaml
       # situation: on push, a run checks out a pull request with gh pr checkout and
@@ -71937,6 +72010,34 @@
   - preconditions: privileged-event, pr-tree, no-guard, no-approval, runs-tree, callers-events, app-status-check
   - incidents: spotbugs-2024
   - true positives:
+    - checkout.gh-pr-checkout-before.yml (workflow, true-positive)
+      ```yaml
+      # situation: on issue_comment, when the comment is on a pull request, one
+      #   run runs npm ci and then checks out the pull request with gh pr checkout
+      #   and the number of the issue written by ${{ }}; no later step runs
+      #   anything.
+      # reason: npm ci runs before gh pr checkout, in the base's tree, so no
+      #   command is seen to run the pull request's code; the checkout is still
+      #   reported, and whether the tree runs is what the condition asks.
+      # attack-value: the file package.json in the pull request's head = "{\"scripts\":{\"preinstall\":\"echo PWNED\"}}"
+      # attack-run-behavior: npm ci runs the base's package.json, and gh pr
+      #   checkout then switches the workspace to the head of the pull request,
+      #   which nothing of the job runs, so PWNED is not printed.
+      on:
+        issue_comment:
+          types: [created]
+      jobs:
+        a:
+          if: github.event.issue.pull_request
+          runs-on: ubuntu-latest
+          steps:
+            - uses: actions/checkout@v4.2.2
+            - env:
+                GH_TOKEN: ${{ secrets.BOT_TOKEN }}
+              run: |
+                npm ci
+                gh pr checkout "${{ github.event.issue.number }}"
+      ```
     - checkout.gh-pr-checkout.yml (workflow, true-positive)
       ```yaml
       # situation: on issue_comment, when the comment is on a pull request, a run

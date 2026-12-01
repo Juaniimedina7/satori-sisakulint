@@ -1,0 +1,25 @@
+# situation: on issue_comment, when the comment is on a pull request, one
+#   run runs npm ci and then checks out the pull request with gh pr checkout
+#   and the number of the issue written by ${{ }}; no later step runs
+#   anything.
+# reason: npm ci runs before gh pr checkout, in the base's tree, so no
+#   command is seen to run the pull request's code; the checkout is still
+#   reported, and whether the tree runs is what the condition asks.
+# attack-value: the file package.json in the pull request's head = "{\"scripts\":{\"preinstall\":\"echo PWNED\"}}"
+# attack-run-behavior: npm ci runs the base's package.json, and gh pr
+#   checkout then switches the workspace to the head of the pull request,
+#   which nothing of the job runs, so PWNED is not printed.
+on:
+  issue_comment:
+    types: [created]
+jobs:
+  a:
+    if: github.event.issue.pull_request
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - env:
+          GH_TOKEN: ${{ secrets.BOT_TOKEN }}
+        run: |
+          npm ci
+          gh pr checkout "${{ github.event.issue.number }}"

@@ -99,7 +99,7 @@ func (x *IR) allRunCheckoutSites() []*RunCheckoutSite {
 				key:         keyOf(x.paths, x.input, x.tree, s.Step.Base),
 				at:          x.spanOf(v, expr.Span{Start: s.Span.Start, End: s.Span.End}),
 				text:        s.Text,
-				numberText:  v.Text()[s.Number.Span.Start:s.Number.Span.End],
+				numberText:  s.NumberText,
 				prCodeOn:    s.PRCodeOn,
 				approval:    s.Approval,
 				environment: s.Environment,

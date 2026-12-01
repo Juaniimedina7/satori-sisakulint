@@ -62,9 +62,11 @@ func TestCheckoutFormGuardedUnknown(t *testing.T) {
 }
 
 // TestCheckoutFormGhPRCheckout: gh pr checkout of one whole ${{ }} of the
-// number of a pull request is found, executed when a later step runs the
-// tree; a number written out, a shell variable, and git in a run stay the
-// undetected form git-in-run, and push has no pull request to choose.
+// number of a pull request, or of a number written out, is found, executed
+// when a later command of the same script or a later step runs the tree; a
+// command of the script before it does not; a shell variable and git in a
+// run stay the undetected form git-in-run, and push has no pull request to
+// choose.
 func TestCheckoutFormGhPRCheckout(t *testing.T) {
 	for _, c := range []struct {
 		on, run, after string
@@ -74,12 +76,16 @@ func TestCheckoutFormGhPRCheckout(t *testing.T) {
 		{"{issue_comment: {types: [created]}}", `gh pr checkout ${{ github.event.issue.number }}`, "", "untrusted-checkout.checkout"},
 		{"pull_request_target", `gh pr checkout -R o/r ${{ github.event.pull_request.number }}`, "      - run: make\n", "untrusted-checkout.executed"},
 		{"push", `gh pr checkout "${{ github.event.pull_request.number }}"`, "      - run: npm ci\n", ""},
+		{"{issue_comment: {types: [created]}}", "gh pr checkout \"${{ github.event.issue.number }}\"\n          npm ci", "", "untrusted-checkout.executed"},
+		{"{issue_comment: {types: [created]}}", "npm ci\n          gh pr checkout \"${{ github.event.issue.number }}\"", "", "untrusted-checkout.checkout"},
+		{"{issue_comment: {types: [created]}}", `gh pr checkout 42`, "      - run: npm ci\n", "untrusted-checkout.executed"},
+		{"pull_request_target", `gh pr checkout 42`, "", "untrusted-checkout.checkout"},
+		{"push", `gh pr checkout 42`, "      - run: npm ci\n", ""},
 		// git-in-run: not read
-		{"{issue_comment: {types: [created]}}", `gh pr checkout 42`, "      - run: npm ci\n", ""},
 		{"{issue_comment: {types: [created]}}", `gh pr checkout "$PR"`, "      - run: npm ci\n", ""},
 		{"pull_request_target", `git fetch origin "pull/${{ github.event.pull_request.number }}/head:pr" && git checkout pr`, "      - run: npm ci\n", ""},
 	} {
-		src := "on: " + c.on + "\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4.2.2\n      - run: '" + c.run + "'\n" + c.after
+		src := "on: " + c.on + "\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4.2.2\n      - run: |\n          " + c.run + "\n" + c.after
 		rep, _, _ := checkRules(t, []lint.Rule{UntrustedCheckout}, wfFile(src), checkoutFacts{})
 		got := rep.FindingsWith(lint.CertaintyConfirmed, lint.CertaintyConditional)
 		switch {
