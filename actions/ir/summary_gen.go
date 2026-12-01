@@ -199,7 +199,7 @@ const (
 	FieldRequestActionSiteSecrets                                   // request-action-site.secrets: the secrets the action reads its credential from: of env and with
 	FieldRequestActionSiteRunnerHosting                             // request-action-site.runner-hosting: who runs the machine of its job; unknown in an action.yml
 	FieldRequestActionSiteRunnerLabels                              // request-action-site.runner-labels: the labels of the job's runs-on, as written
-	FieldRunCheckoutSiteText                                        // run-checkout-site.text: the command as written
+	FieldRunCheckoutSiteText                                        // run-checkout-site.text: the command as written: gh pr checkout, or git fetch
 	FieldRunCheckoutSiteNumberText                                  // run-checkout-site.number-text: the ${{ }} of the number, as written
 	FieldRunCheckoutSitePRCodeOn                                    // run-checkout-site.pr-code-on: the privileged events the step can run on whose payload has the number
 	FieldRunCheckoutSiteApproval                                    // run-checkout-site.approval: what approves the run of its job
@@ -2174,11 +2174,11 @@ func (s *RequestActionSite) summaryKey() Key { return s.key }
 
 func (s *RequestActionSite) summaryHandles() []Handle { return []Handle{s.at} }
 
-// RunCheckoutSite is the summary of a gh pr checkout <n> of a run whose <n> is one whole ${{ }} of the number of a pull request, on a privileged event whose payload has the number (actions/prcode.AnalyzeRunCheckouts): the approval of its job and the steps after it that run what it brings.
+// RunCheckoutSite is the summary of a gh pr checkout <n> of a run, or of a git fetch of pull/<n>/head (refs/pull/<n>/head, or the /merge of either) and the git checkout after it of the branch it wrote or of FETCH_HEAD, whose <n> is one whole ${{ }} of the number of a pull request or a number written out, on a privileged event whose payload has the number (actions/prcode.AnalyzeRunCheckouts): the approval of its job and the steps after it that run what it brings.
 type RunCheckoutSite struct {
 	key               Key
-	at                Handle                   // the command in the run
-	text              string                   // the command as written
+	at                Handle                   // the command in the run: gh pr checkout, or git checkout
+	text              string                   // the command as written: gh pr checkout, or git fetch
 	numberText        string                   // the ${{ }} of the number, as written
 	prCodeOn          []analysis.EventActivity // the privileged events the step can run on whose payload has the number
 	approval          analysis.Approval        // what approves the run of its job
@@ -6131,10 +6131,10 @@ type UntrustedCheckoutOfRunCheckoutSite struct {
 // Key is where the summary is.
 func (x UntrustedCheckoutOfRunCheckoutSite) Key() Key { return x.s.key }
 
-// At is the handle on the command in the run.
+// At is the handle on the command in the run: gh pr checkout, or git checkout.
 func (x UntrustedCheckoutOfRunCheckoutSite) At() Handle { return x.s.at }
 
-// Text is the command as written.
+// Text is the command as written: gh pr checkout, or git fetch.
 func (x UntrustedCheckoutOfRunCheckoutSite) Text() string { return x.s.text }
 
 // NumberText is the ${{ }} of the number, as written.

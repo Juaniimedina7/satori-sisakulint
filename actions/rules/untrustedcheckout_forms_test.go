@@ -81,9 +81,16 @@ func TestCheckoutFormGhPRCheckout(t *testing.T) {
 		{"{issue_comment: {types: [created]}}", `gh pr checkout 42`, "      - run: npm ci\n", "untrusted-checkout.executed"},
 		{"pull_request_target", `gh pr checkout 42`, "", "untrusted-checkout.checkout"},
 		{"push", `gh pr checkout 42`, "      - run: npm ci\n", ""},
+		// git fetch of the ref of a pull request and git checkout
+		{"pull_request_target", `git fetch origin "pull/${{ github.event.pull_request.number }}/head:pr" && git checkout pr`, "      - run: npm ci\n", "untrusted-checkout.executed"},
+		{"pull_request_target", "git fetch origin \"pull/${{ github.event.pull_request.number }}/head:pr\"\n          git checkout pr\n          npm ci", "", "untrusted-checkout.executed"},
+		{"pull_request_target", `git fetch origin pull/${{ github.event.pull_request.number }}/head && git checkout FETCH_HEAD`, "", "untrusted-checkout.checkout"},
+		{"push", `git fetch origin "pull/${{ github.event.pull_request.number }}/head:pr" && git checkout pr`, "      - run: npm ci\n", ""},
+		{"pull_request_target", `git fetch origin main && git checkout main`, "      - run: npm ci\n", ""},
+		{"pull_request_target", `git fetch origin "pull/${{ github.event.pull_request.number }}/merge-x:pr" && git checkout pr`, "      - run: npm ci\n", ""},
 		// git-in-run: not read
 		{"{issue_comment: {types: [created]}}", `gh pr checkout "$PR"`, "      - run: npm ci\n", ""},
-		{"pull_request_target", `git fetch origin "pull/${{ github.event.pull_request.number }}/head:pr" && git checkout pr`, "      - run: npm ci\n", ""},
+		{"pull_request_target", `git fetch origin "${{ github.event.pull_request.head.sha }}" && git checkout FETCH_HEAD`, "      - run: npm ci\n", ""},
 	} {
 		src := "on: " + c.on + "\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4.2.2\n      - run: |\n          " + c.run + "\n" + c.after
 		rep, _, _ := checkRules(t, []lint.Rule{UntrustedCheckout}, wfFile(src), checkoutFacts{})

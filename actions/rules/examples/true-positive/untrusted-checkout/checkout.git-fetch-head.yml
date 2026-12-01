@@ -1,0 +1,19 @@
+# situation: on pull_request_target, a run fetches
+#   refs/pull/${{ github.event.pull_request.number }}/merge with sudo git
+#   fetch and checks out FETCH_HEAD; no later step of the file runs
+#   anything.
+# reason: git checkout FETCH_HEAD switches the workspace to the merge of
+#   the pull request, which the author of the pull request, from a fork
+#   too, writes; whether a later command runs it is a fact the file does
+#   not hold.
+# attack-value: the file package.json in the pull request's head = "{\"scripts\":{\"preinstall\":\"echo PWNED\"}}"
+# attack-run-behavior: git checkout FETCH_HEAD leaves the pull request's
+#   tree in the workspace with the job's token, and a later npm ci of it
+#   would print PWNED.
+on: pull_request_target
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - run: sudo git fetch origin refs/pull/${{ github.event.pull_request.number }}/merge && git checkout FETCH_HEAD

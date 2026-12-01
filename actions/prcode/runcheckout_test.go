@@ -2,6 +2,7 @@ package prcode
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/gh-intel/sisakulint/actions/calls"
@@ -138,6 +139,62 @@ func TestRunCheckoutSameRun(t *testing.T) {
 		}
 		if !slices.Equal(texts, c.want) {
 			t.Errorf("%q: %q; want %q", c.run, texts, c.want)
+		}
+	}
+}
+
+// TestRunCheckoutsGitFetch: git fetch of the ref of a pull request and the
+// git checkout after it, in each spelling, and the near misses.
+func TestRunCheckoutsGitFetch(t *testing.T) {
+	const n = "${{ github.event.pull_request.number }}"
+	for _, c := range []struct {
+		run  string
+		want string // the ${{ }} or the literal number found; "" for none
+	}{
+		{`git fetch origin "pull/` + n + `/head:pr"\n          git checkout pr`, n},
+		{`git fetch origin "pull/` + n + `/head:pr" && git checkout pr`, n},
+		{`git fetch origin pull/` + n + `/head && git checkout FETCH_HEAD`, n},
+		{`git fetch origin refs/pull/` + n + `/merge:refs/heads/pr && git checkout pr`, n},
+		{`git fetch origin "+refs/pull/` + n + `/head:pr" && git checkout -f pr`, n},
+		{`git fetch origin 'pull/42/head:pr' && git checkout pr`, "42"},
+		{`env GIT_TERMINAL_PROMPT=0 git fetch origin pull/` + n + `/head:pr && sudo git checkout pr`, n},
+		{`timeout 60 git fetch --depth 1 origin pull/` + n + `/head:pr && git checkout pr`, n},
+		{`git -c protocol.version=2 fetch -q origin pull/` + n + `/head && git checkout --detach FETCH_HEAD`, n},
+		{`git fetch origin pull/` + n + `/head && git checkout -b pr FETCH_HEAD`, n},
+		{`/usr/bin/git fetch origin pull/` + n + `/head:pr; git checkout pr`, n},
+		// near misses
+		{`git fetch origin main && git checkout main`, ""},
+		{`git fetch origin main && git checkout FETCH_HEAD`, ""},
+		{`git fetch origin pull/` + n + `/merge-x:pr && git checkout pr`, ""},
+		{`git fetch origin pull/` + n + `/headx:pr && git checkout pr`, ""},
+		{`git fetch origin xpull/` + n + `/head:pr && git checkout pr`, ""},
+		{`git fetch origin pull/` + n + `/head:pr && git checkout main`, ""},
+		{`git checkout pr && git fetch origin pull/` + n + `/head:pr`, ""},
+		{`git fetch origin pull/` + n + `/head && git fetch origin main && git checkout FETCH_HEAD`, ""},
+		{`git fetch origin pull/` + n + `/head:pr && git fetch origin main:pr && git checkout pr`, ""},
+		{`git fetch origin pull/` + n + `/head:pr && git checkout -- pr`, ""},
+		{`git fetch origin pull/${{ github.event.pull_request.title }}/head:pr && git checkout pr`, ""},
+		{`git fetch origin pull/x` + n + `/head:pr && git checkout pr`, ""},
+		{`git fetch origin "pull/$PR/head:pr" && git checkout pr`, ""},
+		{`git fetch origin pull/042/head:pr && git checkout pr`, ""},
+		{`git -C other fetch origin pull/` + n + `/head:pr && git -C other checkout pr`, ""},
+		{`git fetch pull/` + n + `/head && git checkout FETCH_HEAD`, ""}, // the only operand is the remote
+	} {
+		w := mustWorkflow(t, "on: pull_request_target\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          "+strings.ReplaceAll(c.run, `\n`, "\n")+"\n")
+		j := w.Jobs.Value.Entries[0].Value.Value
+		got := RunCheckouts(w, &j, j.Steps.Value.Items[0], nil)
+		switch {
+		case c.want == "" && len(got) != 0:
+			t.Errorf("%s: %q; want none", c.run, got[0].Text)
+		case c.want != "" && len(got) != 1:
+			t.Errorf("%s: %d sites; want 1", c.run, len(got))
+		case c.want != "":
+			if e := got[0].NumberText; e != c.want {
+				t.Errorf("%s: %q; want %q", c.run, e, c.want)
+			}
+			if !strings.Contains(got[0].Text, " fetch ") || len(got[0].Events) == 0 {
+				t.Errorf("%s: text %q, events %v", c.run, got[0].Text, got[0].Events)
+			}
 		}
 	}
 }

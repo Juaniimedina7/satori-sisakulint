@@ -1,6 +1,7 @@
 package prcode
 
 import (
+	"path"
 	"slices"
 	"strings"
 
@@ -15,15 +16,18 @@ import (
 	"github.com/gh-intel/sisakulint/actions/workflow"
 )
 
-// RunCheckoutSite is a gh pr checkout <n> of a run, whose <n> is one whole
-// ${{ }} of the number of a pull request (prNumbers), the number an
-// attacker chooses, or a literal positive number, a pull request whose
-// author may be an attacker who pushes to it before any privileged event
-// (prCodeEvents) runs the job. A shell variable is not one.
+// RunCheckoutSite is a gh pr checkout <n> of a run, or a git fetch of the
+// ref of a pull request (pull/<n>/head, refs/pull/<n>/head or the /merge
+// of either) followed by a git checkout of the branch it fetched into or
+// of FETCH_HEAD, whose <n> is one whole ${{ }} of the number of a pull
+// request (prNumbers), the number an attacker chooses, or a literal
+// positive number, a pull request whose author may be an attacker who
+// pushes to it before any privileged event (prCodeEvents) runs the job. A
+// shell variable is not one.
 type RunCheckoutSite struct {
 	Step       workflow.Step
-	Text       string     // the command as written
-	Span       shell.Span // of the command in the run
+	Text       string     // the command as written: gh pr checkout, or git fetch
+	Span       shell.Span // of the command in the run that changes the tree: gh pr checkout, or git checkout
 	Number     workflow.Part
 	NumberText string               // the ${{ }} or the literal number, as written
 	Events     []workflow.EventName // the events on which the number names a pull request
@@ -100,8 +104,10 @@ func sameRunAfter(w *workflow.Workflow, j *workflow.Job, x workflow.Step, sp she
 // as the next word.
 var checkoutValueOptions = []string{"-b", "--branch", "-R", "--repo"}
 
-// RunCheckouts are the gh pr checkout <n> of the run of x. A run of bash or
-// sh (or a shell not known) is read by its tree; another's is not read.
+// RunCheckouts are the gh pr checkout <n> of the run of x, and its git
+// fetch of the ref of a pull request with the git checkout after it
+// (gitCheckouts). A run of bash or sh (or a shell not known) is read by
+// its tree; another's is not read.
 func RunCheckouts(w *workflow.Workflow, job *workflow.Job, x workflow.Step, m *shell.Memo) []RunCheckoutSite {
 	if x.Run.Status != workflow.Present {
 		return nil
@@ -116,8 +122,13 @@ func RunCheckouts(w *workflow.Workflow, job *workflow.Job, x workflow.Step, m *s
 	masked := taint.Masked(v)
 	var out []RunCheckoutSite
 	sc := taint.ReadScript(m, v).Script
+	g := gitCheckouts{step: x, v: v, masked: masked}
 	shell.WalkSimple(sc.List, func(c *shell.Simple) {
 		words := shell.WordsOf(masked, c)
+		if s, ok := g.read(c, words); ok {
+			out = append(out, s)
+			return
+		}
 		if len(words) < 4 || !isWord(words[0], "gh") || !isWord(words[1], "pr") || !isWord(words[2], "checkout") {
 			return
 		}
@@ -192,4 +203,255 @@ func wholeExpr(v workflow.String, sw shell.Word) (workflow.Part, bool) {
 		}
 	}
 	return workflow.Part{}, false
+}
+
+// gitCheckouts reads, in the order of the commands of a run, a git fetch
+// of the ref of a pull request and the git checkout after it of the branch
+// the fetch wrote or of FETCH_HEAD. Each git fetch writes FETCH_HEAD anew,
+// and one into a branch writes that branch anew, so only the last fetch
+// of each is read. A git with -C, --git-dir or --work-tree works in
+// another repository and is not read.
+type gitCheckouts struct {
+	step      workflow.Step
+	v         workflow.String
+	masked    string
+	fetchHead *fetchedRef           // of the last git fetch, when its one refspec is the ref of a pull request
+	branches  map[string]fetchedRef // by the branch a git fetch wrote
+}
+
+// fetchedRef is the ref of a pull request a git fetch fetched.
+type fetchedRef struct {
+	text       string        // the git fetch as written
+	number     workflow.Part // the ${{ }} of the number; unset for a literal number
+	numberText string
+	events     []workflow.EventName
+}
+
+// exprMark stands for a whole ${{ }} in the text of a refspec.
+const exprMark = "\x00"
+
+// fetchValueOptions are the options of git fetch that take a value as the
+// next word (commands.json).
+var fetchValueOptions = []string{"--upload-pack", "--depth", "--deepen", "--shallow-since", "--shallow-exclude", "--refmap", "--filter", "--negotiation-tip", "--jobs", "--server-option", "-j", "-o"}
+
+// checkoutBranchOptions are the options of git checkout that take a
+// branch's name as the next word.
+var checkoutBranchOptions = []string{"-b", "-B", "--orphan"}
+
+// read reads the simple command c of words: a git fetch is recorded, and a
+// git checkout of what a fetch of the ref of a pull request wrote is a
+// site.
+func (g *gitCheckouts) read(c *shell.Simple, words []shell.CommandWord) (RunCheckoutSite, bool) {
+	sub, args, ok := gitSubcommand(words)
+	if !ok {
+		return RunCheckoutSite{}, false
+	}
+	switch sub {
+	case "fetch":
+		g.fetch(c, words, args)
+	case "checkout":
+		ref, ok := checkoutTarget(words, args)
+		if !ok {
+			return RunCheckoutSite{}, false
+		}
+		var f *fetchedRef
+		if ref == "FETCH_HEAD" {
+			f = g.fetchHead
+		} else if b, ok := g.branches[strings.TrimPrefix(ref, "refs/heads/")]; ok {
+			f = &b
+		}
+		if f == nil {
+			return RunCheckoutSite{}, false
+		}
+		sp := shell.Span{Start: c.Words[0].Span.Start, End: c.Words[len(c.Words)-1].Span.End}
+		return RunCheckoutSite{Step: g.step, Text: f.text, Span: sp, Number: f.number, NumberText: f.numberText, Events: f.events}, true
+	}
+	return RunCheckoutSite{}, false
+}
+
+// fetch records the git fetch c whose words after fetch start at args.
+func (g *gitCheckouts) fetch(c *shell.Simple, words []shell.CommandWord, args int) {
+	var operands []int
+	for i := args; i < len(words); i++ {
+		w := words[i]
+		if !w.Known {
+			operands = append(operands, -1) // a refspec not known
+			continue
+		}
+		if w.Text == "--" {
+			for i++; i < len(words); i++ {
+				operands = append(operands, i)
+			}
+			break
+		}
+		if strings.HasPrefix(w.Text, "-") && w.Text != "-" {
+			if slices.Contains(fetchValueOptions, w.Text) {
+				i++
+			}
+			continue
+		}
+		operands = append(operands, i)
+	}
+	text := g.v.Text()
+	sp := shell.Span{Start: c.Words[0].Span.Start, End: c.Words[len(c.Words)-1].Span.End}
+	g.fetchHead = nil
+	var refs []*fetchedRef
+	if len(operands) > 1 {
+		for _, i := range operands[1:] {
+			var f *fetchedRef
+			dst, known := "", false
+			if i >= 0 {
+				f, dst, known = g.refspec(c.Words[i], words[i])
+			}
+			if f != nil {
+				f.text = text[sp.Start:sp.End]
+			}
+			refs = append(refs, f)
+			if !known || dst == "" {
+				continue
+			}
+			if g.branches == nil {
+				g.branches = map[string]fetchedRef{}
+			}
+			if f != nil {
+				g.branches[dst] = *f
+			} else {
+				delete(g.branches, dst)
+			}
+		}
+	}
+	if len(refs) == 1 {
+		g.fetchHead = refs[0]
+	}
+}
+
+// refspec reads the refspec sw (cw its words' text) of a git fetch: the
+// ref of a pull request it fetches, when its source is one, and the
+// branch it writes, when the destination is known (dst "" for none).
+func (g *gitCheckouts) refspec(sw shell.Word, cw shell.CommandWord) (f *fetchedRef, dst string, known bool) {
+	t, exprs, ok := markedWord(g.v, g.masked, sw, cw)
+	if !ok {
+		return nil, "", false
+	}
+	t = strings.TrimPrefix(t, "+")
+	src, dst, _ := strings.Cut(t, ":")
+	known = !strings.Contains(dst, exprMark)
+	dst = strings.TrimPrefix(dst, "refs/heads/")
+	n, ok := pullRefNumber(src)
+	if !ok {
+		return nil, dst, known
+	}
+	switch {
+	case literalNumber(n):
+		return &fetchedRef{numberText: n, events: prCodeEvents}, dst, known
+	case n == exprMark: // the first ${{ }} of the word, as src starts it
+		p := exprs[0]
+		if p.Tree == nil {
+			return nil, dst, known
+		}
+		pth, ok := expr.AccessPath(p.Tree)
+		if !ok {
+			return nil, dst, known
+		}
+		row, ok := numberRow(pth)
+		if !ok {
+			return nil, dst, known
+		}
+		return &fetchedRef{number: p, numberText: g.v.Text()[p.Span.Start:p.Span.End], events: row.events}, dst, known
+	}
+	return nil, dst, known
+}
+
+// pullRefNumber is the <n> of the ref of a pull request src names in a
+// refspec: pull/<n>/head, refs/pull/<n>/head, or the /merge of either.
+func pullRefNumber(src string) (string, bool) {
+	rest, ok := strings.CutPrefix(strings.TrimPrefix(src, "refs/"), "pull/")
+	if !ok {
+		return "", false
+	}
+	n, kind, ok := strings.Cut(rest, "/")
+	if !ok || n == "" || (kind != "head" && kind != "merge") {
+		return "", false
+	}
+	return n, true
+}
+
+// markedWord is the text of the word sw, whose text in masked is cw, with
+// each ${{ }} of v in it as exprMark, and those ${{ }} in order. A word
+// with a backslash in it, whose text is not the bytes of its parts, or a
+// ${{ }} split across its parts, is not read.
+func markedWord(v workflow.String, masked string, sw shell.Word, cw shell.CommandWord) (string, []workflow.Part, bool) {
+	if !cw.Known {
+		return "", nil, false
+	}
+	var b strings.Builder
+	var exprs []workflow.Part
+	for _, sp := range sw.Parts {
+		raw := masked[sp.Span.Start:sp.Span.End]
+		if strings.Contains(raw, "\\") {
+			return "", nil, false
+		}
+		at := sp.Span.Start
+		for _, p := range v.Parts {
+			if !p.Expr || p.Span.End <= sp.Span.Start || p.Span.Start >= sp.Span.End {
+				continue
+			}
+			if p.Span.Start < sp.Span.Start || p.Span.End > sp.Span.End {
+				return "", nil, false
+			}
+			b.WriteString(masked[at:p.Span.Start])
+			b.WriteString(exprMark)
+			exprs = append(exprs, p)
+			at = p.Span.End
+		}
+		b.WriteString(masked[at:sp.Span.End])
+	}
+	return b.String(), exprs, true
+}
+
+// gitSubcommand is the subcommand of the git words run, after the wrappers
+// shell.LookupCommand takes off and git's own options, and the index of
+// the word after it. A git with -C, --git-dir or --work-tree is not read.
+func gitSubcommand(words []shell.CommandWord) (string, int, bool) {
+	m := shell.LookupCommand(words)
+	i := m.Command
+	if i < 0 || i >= len(words) || !words[i].Known || path.Base(words[i].Text) != "git" {
+		return "", 0, false
+	}
+	for i++; i < len(words); i++ {
+		w := words[i]
+		if !w.Known {
+			return "", 0, false
+		}
+		if !strings.HasPrefix(w.Text, "-") {
+			return w.Text, i + 1, true
+		}
+		switch {
+		case w.Text == "-C", strings.HasPrefix(w.Text, "--git-dir"), strings.HasPrefix(w.Text, "--work-tree"):
+			return "", 0, false
+		case w.Text == "-c", w.Text == "--config-env", w.Text == "--namespace":
+			i++ // its value
+		}
+	}
+	return "", 0, false
+}
+
+// checkoutTarget is the branch or commit the git checkout of words, whose
+// words after checkout start at args, switches to: its first operand
+// before --.
+func checkoutTarget(words []shell.CommandWord, args int) (string, bool) {
+	for i := args; i < len(words); i++ {
+		w := words[i]
+		if !w.Known || w.Text == "--" {
+			return "", false
+		}
+		if strings.HasPrefix(w.Text, "-") && w.Text != "-" {
+			if slices.Contains(checkoutBranchOptions, w.Text) {
+				i++
+			}
+			continue
+		}
+		return w.Text, true
+	}
+	return "", false
 }

@@ -198058,6 +198058,127 @@
             },
             {
               "input_kind": "workflow",
+              "name": "executed.git-fetch-pull-head.yml",
+              "text": "# situation: on pull_request_target, a run fetches the head of the pull\n#   request into the branch pr with git fetch origin\n#   pull/${{ github.event.pull_request.number }}/head:pr, checks out pr\n#   with git checkout, and then runs npm ci in the same script.\n# reason: GitHub keeps the head of every pull request, from a fork too, at\n#   refs/pull/<n>/head of the base repository, so git fetch brings the\n#   author's commits and git checkout switches the workspace to them; npm\n#   ci runs the scripts of package.json with the job's secrets.\n# attack-value: the file package.json in the pull request's head = \"{\\\"scripts\\\":{\\\"preinstall\\\":\\\"echo PWNED\\\"}}\"\n# attack-run-behavior: git checkout pr switches the workspace to the head\n#   of the pull request, and npm ci runs its preinstall, which prints\n#   PWNED, with NPM_TOKEN in the environment of the step.\non: pull_request_target\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4.2.2\n      - env:\n          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}\n        run: |\n          git fetch origin \"pull/${{ github.event.pull_request.number }}/head:pr\"\n          git checkout pr\n          npm ci\n",
+              "facts": [
+                {
+                  "query": {
+                    "kind": "action.definition",
+                    "repo": "actions/checkout",
+                    "ref": "11bd71901bbe5b1630ceea73d27597364c9af683"
+                  },
+                  "state": "found",
+                  "value": {
+                    "archive_substituted": false,
+                    "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                    "content": "runs:\n  using: node24\n  main: index.js\n",
+                    "file": "action.yml"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "action.definition",
+                    "repo": "actions/checkout",
+                    "ref": "v4.2.2"
+                  },
+                  "state": "found",
+                  "value": {
+                    "archive_substituted": false,
+                    "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                    "content": "runs:\n  using: node24\n  main: index.js\n",
+                    "file": "action.yml"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "action.runs-using",
+                    "repo": "actions/checkout",
+                    "ref": "v4.2.2"
+                  },
+                  "state": "found",
+                  "value": "node24"
+                },
+                {
+                  "query": {
+                    "kind": "dependabot.version-updates",
+                    "package_ecosystem": "github-actions",
+                    "input_path": "executed.git-fetch-pull-head.yml"
+                  },
+                  "state": "found",
+                  "value": true
+                },
+                {
+                  "query": {
+                    "kind": "git.ref-commit",
+                    "repo": "actions/checkout",
+                    "ref": "v4.2.2"
+                  },
+                  "state": "found",
+                  "value": {
+                    "ref": "refs/tags/v4.2.2",
+                    "sha": "11bd71901bbe5b1630ceea73d27597364c9af683"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "package.advisories",
+                    "package": "actions/checkout"
+                  },
+                  "state": "found",
+                  "value": []
+                },
+                {
+                  "query": {
+                    "kind": "repo.action-list"
+                  },
+                  "state": "found",
+                  "value": [
+                    "*",
+                    "!untrusted/*",
+                    "!suspicious/*",
+                    "!tj-actions/changed-files@v39",
+                    "!docker://aquasec/trivy:*",
+                    "!example-org/unlisted-*",
+                    "!docker://example-org/unlisted-*",
+                    "!example-org/partly-listed/hidden@*"
+                  ]
+                },
+                {
+                  "query": {
+                    "kind": "repo.archived",
+                    "repo": "actions/checkout"
+                  },
+                  "state": "found",
+                  "value": false
+                },
+                {
+                  "query": {
+                    "kind": "repo.default-token-write"
+                  },
+                  "state": "found",
+                  "value": true
+                },
+                {
+                  "query": {
+                    "kind": "repo.pull-request-target-allowed",
+                    "input_path": "executed.git-fetch-pull-head.yml"
+                  },
+                  "state": "unknown",
+                  "reason": "the example does not answer it"
+                }
+              ],
+              "notes": {
+                "situation": "on pull_request_target, a run fetches the head of the pull request into the branch pr with git fetch origin pull/${{ github.event.pull_request.number }}/head:pr, checks out pr with git checkout, and then runs npm ci in the same script.",
+                "reason": "GitHub keeps the head of every pull request, from a fork too, at refs/pull/<n>/head of the base repository, so git fetch brings the author's commits and git checkout switches the workspace to them; npm ci runs the scripts of package.json with the job's secrets.",
+                "attack_value": {
+                  "carrier": "the file package.json in the pull request's head",
+                  "value": "{\"scripts\":{\"preinstall\":\"echo PWNED\"}}"
+                },
+                "attack_run_behavior": "git checkout pr switches the workspace to the head of the pull request, and npm ci runs its preinstall, which prints PWNED, with NPM_TOKEN in the environment of the step."
+              }
+            },
+            {
+              "input_kind": "workflow",
               "name": ".github/workflows/labeled.yml",
               "text": "# situation: labeler.yml runs, on pull_request_target,\n#   actions/checkout@v4 of the head of the pull request, which the guard of\n#   actions/checkout stops, and then actions/labeler with if: always() and a\n#   personal access token; the configuration .github/labeler.yml adds the\n#   label safe-to-test to a pull request that changes a file under site/;\n#   labeled.yml runs on pull_request_target on labeled when the label is\n#   safe-to-test, and the job checks out the head of the pull request and runs\n#   npm ci.\n# reason: actions/labeler runs after the checkout fails, because of\n#   always(), on the pull request of the attacker, and a label that the\n#   token adds starts the labeled run, so no person approves the run before\n#   the label starts the run.\n# attack-value: the file package.json in the pull request's head = \"{\\\"scripts\\\":{\\\"preinstall\\\":\\\"echo PWNED\\\"}}\"\n# attack-run-behavior: the attacker opens a pull request from a fork that\n#   changes a file under site/ and the files of the attack; actions/labeler\n#   adds the label safe-to-test, which starts labeled.yml, and the checkout\n#   fetches the head of the pull request, and npm ci runs the preinstall\n#   script of the pull request, which prints PWNED, with the secrets of the\n#   repository.\non:\n  pull_request_target:\n    types: [labeled]\njobs:\n  build:\n    if: github.event.label.name == 'safe-to-test'\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4.2.2\n        with:\n          ref: ${{ github.event.pull_request.head.sha }}\n      - run: npm ci\n",
               "others": [
@@ -201898,6 +202019,248 @@
             },
             {
               "input_kind": "workflow",
+              "name": "executed.git-fetch-base-branch.yml",
+              "text": "# situation: on pull_request_target, a run fetches the branch main with\n#   git fetch origin main, checks it out, and runs npm ci.\n# reason: main is a branch of the base repository, which only those with\n#   write access push to; the refspec is not the ref of a pull request.\n# attack-value: the file package.json in the head of a pull request from a fork = \"{\\\"scripts\\\":{\\\"preinstall\\\":\\\"echo PWNED\\\"}}\"\n# attack-run-behavior: git checkout main switches to the base's code, so\n#   the preinstall of the pull request does not run.\non: pull_request_target\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4.2.2\n      - run: |\n          git fetch origin main\n          git checkout main\n          npm ci\n",
+              "facts": [
+                {
+                  "query": {
+                    "kind": "action.definition",
+                    "repo": "actions/checkout",
+                    "ref": "11bd71901bbe5b1630ceea73d27597364c9af683"
+                  },
+                  "state": "found",
+                  "value": {
+                    "archive_substituted": false,
+                    "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                    "content": "runs:\n  using: node24\n  main: index.js\n",
+                    "file": "action.yml"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "action.definition",
+                    "repo": "actions/checkout",
+                    "ref": "v4.2.2"
+                  },
+                  "state": "found",
+                  "value": {
+                    "archive_substituted": false,
+                    "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                    "content": "runs:\n  using: node24\n  main: index.js\n",
+                    "file": "action.yml"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "action.runs-using",
+                    "repo": "actions/checkout",
+                    "ref": "v4.2.2"
+                  },
+                  "state": "found",
+                  "value": "node24"
+                },
+                {
+                  "query": {
+                    "kind": "dependabot.version-updates",
+                    "package_ecosystem": "github-actions",
+                    "input_path": "executed.git-fetch-base-branch.yml"
+                  },
+                  "state": "found",
+                  "value": true
+                },
+                {
+                  "query": {
+                    "kind": "git.ref-commit",
+                    "repo": "actions/checkout",
+                    "ref": "v4.2.2"
+                  },
+                  "state": "found",
+                  "value": {
+                    "ref": "refs/tags/v4.2.2",
+                    "sha": "11bd71901bbe5b1630ceea73d27597364c9af683"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "package.advisories",
+                    "package": "actions/checkout"
+                  },
+                  "state": "found",
+                  "value": []
+                },
+                {
+                  "query": {
+                    "kind": "repo.action-list"
+                  },
+                  "state": "found",
+                  "value": [
+                    "*",
+                    "!untrusted/*",
+                    "!suspicious/*",
+                    "!tj-actions/changed-files@v39",
+                    "!docker://aquasec/trivy:*",
+                    "!example-org/unlisted-*",
+                    "!docker://example-org/unlisted-*",
+                    "!example-org/partly-listed/hidden@*"
+                  ]
+                },
+                {
+                  "query": {
+                    "kind": "repo.archived",
+                    "repo": "actions/checkout"
+                  },
+                  "state": "found",
+                  "value": false
+                },
+                {
+                  "query": {
+                    "kind": "repo.default-token-write"
+                  },
+                  "state": "found",
+                  "value": true
+                },
+                {
+                  "query": {
+                    "kind": "repo.pull-request-target-allowed",
+                    "input_path": "executed.git-fetch-base-branch.yml"
+                  },
+                  "state": "unknown",
+                  "reason": "the example does not answer it"
+                }
+              ],
+              "notes": {
+                "situation": "on pull_request_target, a run fetches the branch main with git fetch origin main, checks it out, and runs npm ci.",
+                "reason": "main is a branch of the base repository, which only those with write access push to; the refspec is not the ref of a pull request.",
+                "attack_value": {
+                  "carrier": "the file package.json in the head of a pull request from a fork",
+                  "value": "{\"scripts\":{\"preinstall\":\"echo PWNED\"}}"
+                },
+                "attack_run_behavior": "git checkout main switches to the base's code, so the preinstall of the pull request does not run."
+              }
+            },
+            {
+              "input_kind": "workflow",
+              "name": "executed.git-fetch-merge-near-miss.yml",
+              "text": "# situation: on pull_request_target, a run fetches\n#   pull/${{ github.event.pull_request.number }}/merge-x into pr, checks\n#   it out, and runs npm ci.\n# reason: GitHub writes only refs/pull/<n>/head and refs/pull/<n>/merge\n#   for a pull request; merge-x is a ref of the base repository that only\n#   those with write access create, not the code of the pull request.\n# attack-value: the file package.json in the head of a pull request from a fork = \"{\\\"scripts\\\":{\\\"preinstall\\\":\\\"echo PWNED\\\"}}\"\n# attack-run-behavior: git fetch finds no ref the author of the pull\n#   request writes, so the preinstall of the pull request does not run.\non: pull_request_target\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4.2.2\n      - run: |\n          git fetch origin \"pull/${{ github.event.pull_request.number }}/merge-x:pr\"\n          git checkout pr\n          npm ci\n",
+              "facts": [
+                {
+                  "query": {
+                    "kind": "action.definition",
+                    "repo": "actions/checkout",
+                    "ref": "11bd71901bbe5b1630ceea73d27597364c9af683"
+                  },
+                  "state": "found",
+                  "value": {
+                    "archive_substituted": false,
+                    "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                    "content": "runs:\n  using: node24\n  main: index.js\n",
+                    "file": "action.yml"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "action.definition",
+                    "repo": "actions/checkout",
+                    "ref": "v4.2.2"
+                  },
+                  "state": "found",
+                  "value": {
+                    "archive_substituted": false,
+                    "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                    "content": "runs:\n  using: node24\n  main: index.js\n",
+                    "file": "action.yml"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "action.runs-using",
+                    "repo": "actions/checkout",
+                    "ref": "v4.2.2"
+                  },
+                  "state": "found",
+                  "value": "node24"
+                },
+                {
+                  "query": {
+                    "kind": "dependabot.version-updates",
+                    "package_ecosystem": "github-actions",
+                    "input_path": "executed.git-fetch-merge-near-miss.yml"
+                  },
+                  "state": "found",
+                  "value": true
+                },
+                {
+                  "query": {
+                    "kind": "git.ref-commit",
+                    "repo": "actions/checkout",
+                    "ref": "v4.2.2"
+                  },
+                  "state": "found",
+                  "value": {
+                    "ref": "refs/tags/v4.2.2",
+                    "sha": "11bd71901bbe5b1630ceea73d27597364c9af683"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "package.advisories",
+                    "package": "actions/checkout"
+                  },
+                  "state": "found",
+                  "value": []
+                },
+                {
+                  "query": {
+                    "kind": "repo.action-list"
+                  },
+                  "state": "found",
+                  "value": [
+                    "*",
+                    "!untrusted/*",
+                    "!suspicious/*",
+                    "!tj-actions/changed-files@v39",
+                    "!docker://aquasec/trivy:*",
+                    "!example-org/unlisted-*",
+                    "!docker://example-org/unlisted-*",
+                    "!example-org/partly-listed/hidden@*"
+                  ]
+                },
+                {
+                  "query": {
+                    "kind": "repo.archived",
+                    "repo": "actions/checkout"
+                  },
+                  "state": "found",
+                  "value": false
+                },
+                {
+                  "query": {
+                    "kind": "repo.default-token-write"
+                  },
+                  "state": "found",
+                  "value": true
+                },
+                {
+                  "query": {
+                    "kind": "repo.pull-request-target-allowed",
+                    "input_path": "executed.git-fetch-merge-near-miss.yml"
+                  },
+                  "state": "unknown",
+                  "reason": "the example does not answer it"
+                }
+              ],
+              "notes": {
+                "situation": "on pull_request_target, a run fetches pull/${{ github.event.pull_request.number }}/merge-x into pr, checks it out, and runs npm ci.",
+                "reason": "GitHub writes only refs/pull/<n>/head and refs/pull/<n>/merge for a pull request; merge-x is a ref of the base repository that only those with write access create, not the code of the pull request.",
+                "attack_value": {
+                  "carrier": "the file package.json in the head of a pull request from a fork",
+                  "value": "{\"scripts\":{\"preinstall\":\"echo PWNED\"}}"
+                },
+                "attack_run_behavior": "git fetch finds no ref the author of the pull request writes, so the preinstall of the pull request does not run."
+              }
+            },
+            {
+              "input_kind": "workflow",
               "name": "executed.job-needs-result.yml",
               "text": "# situation: the workflow runs on pull_request_target; the job test needs\n#   the job build, has the if needs.build.result == 'failure', checks out the\n#   head of the pull request, and runs npm ci.\n# reason: GitHub evaluates the if of the job test, which calls no status\n#   function, only when the job build succeeded, where needs.build.result is\n#   success, so the if is false; when the job build fails or is skipped,\n#   GitHub skips the job test; so the job test does not run\n#   (https://github.com/github/docs/blob/404a5f4de6cd5311e3ce2d5c076571291e0107d6/content/actions/reference/workflows-and-actions/expressions.md,\n#   status check functions).\n# attack-value: the file package.json in the pull request's head = \"{\\\"scripts\\\":{\\\"preinstall\\\":\\\"echo PWNED\\\"}}\"\n# attack-run-behavior: the attacker opens a pull request from a fork; GitHub\n#   runs the job build, and the if of the job test is false, so the job test\n#   does not run.\non: pull_request_target\npermissions: {}\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo built\n  test:\n    needs: build\n    if: needs.build.result == 'failure'\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4.2.2\n        with:\n          ref: ${{ github.event.pull_request.head.sha }}\n      - run: npm ci\n",
               "facts": [
@@ -204276,6 +204639,136 @@
                   "https://securitylab.github.com/advisories/GHSL-2026-208_kptdev_kpt_repository/"
                 ]
               }
+            },
+            {
+              "input_kind": "workflow",
+              "name": "checkout.git-fetch-head.yml",
+              "text": "# situation: on pull_request_target, a run fetches\n#   refs/pull/${{ github.event.pull_request.number }}/merge with sudo git\n#   fetch and checks out FETCH_HEAD; no later step of the file runs\n#   anything.\n# reason: git checkout FETCH_HEAD switches the workspace to the merge of\n#   the pull request, which the author of the pull request, from a fork\n#   too, writes; whether a later command runs it is a fact the file does\n#   not hold.\n# attack-value: the file package.json in the pull request's head = \"{\\\"scripts\\\":{\\\"preinstall\\\":\\\"echo PWNED\\\"}}\"\n# attack-run-behavior: git checkout FETCH_HEAD leaves the pull request's\n#   tree in the workspace with the job's token, and a later npm ci of it\n#   would print PWNED.\non: pull_request_target\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4.2.2\n      - run: sudo git fetch origin refs/pull/${{ github.event.pull_request.number }}/merge && git checkout FETCH_HEAD\n",
+              "facts": [
+                {
+                  "query": {
+                    "kind": "action.definition",
+                    "repo": "actions/checkout",
+                    "ref": "11bd71901bbe5b1630ceea73d27597364c9af683"
+                  },
+                  "state": "found",
+                  "value": {
+                    "archive_substituted": false,
+                    "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                    "content": "runs:\n  using: node24\n  main: index.js\n",
+                    "file": "action.yml"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "action.definition",
+                    "repo": "actions/checkout",
+                    "ref": "v4.2.2"
+                  },
+                  "state": "found",
+                  "value": {
+                    "archive_substituted": false,
+                    "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                    "content": "runs:\n  using: node24\n  main: index.js\n",
+                    "file": "action.yml"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "action.runs-using",
+                    "repo": "actions/checkout",
+                    "ref": "v4.2.2"
+                  },
+                  "state": "found",
+                  "value": "node24"
+                },
+                {
+                  "query": {
+                    "kind": "checkout.executed",
+                    "input_path": "checkout.git-fetch-head.yml",
+                    "step": "jobs.a.steps[1]"
+                  },
+                  "state": "found",
+                  "value": true
+                },
+                {
+                  "query": {
+                    "kind": "dependabot.version-updates",
+                    "package_ecosystem": "github-actions",
+                    "input_path": "checkout.git-fetch-head.yml"
+                  },
+                  "state": "found",
+                  "value": true
+                },
+                {
+                  "query": {
+                    "kind": "git.ref-commit",
+                    "repo": "actions/checkout",
+                    "ref": "v4.2.2"
+                  },
+                  "state": "found",
+                  "value": {
+                    "ref": "refs/tags/v4.2.2",
+                    "sha": "11bd71901bbe5b1630ceea73d27597364c9af683"
+                  }
+                },
+                {
+                  "query": {
+                    "kind": "package.advisories",
+                    "package": "actions/checkout"
+                  },
+                  "state": "found",
+                  "value": []
+                },
+                {
+                  "query": {
+                    "kind": "repo.action-list"
+                  },
+                  "state": "found",
+                  "value": [
+                    "*",
+                    "!untrusted/*",
+                    "!suspicious/*",
+                    "!tj-actions/changed-files@v39",
+                    "!docker://aquasec/trivy:*",
+                    "!example-org/unlisted-*",
+                    "!docker://example-org/unlisted-*",
+                    "!example-org/partly-listed/hidden@*"
+                  ]
+                },
+                {
+                  "query": {
+                    "kind": "repo.archived",
+                    "repo": "actions/checkout"
+                  },
+                  "state": "found",
+                  "value": false
+                },
+                {
+                  "query": {
+                    "kind": "repo.default-token-write"
+                  },
+                  "state": "found",
+                  "value": true
+                },
+                {
+                  "query": {
+                    "kind": "repo.pull-request-target-allowed",
+                    "input_path": "checkout.git-fetch-head.yml"
+                  },
+                  "state": "unknown",
+                  "reason": "the example does not answer it"
+                }
+              ],
+              "notes": {
+                "situation": "on pull_request_target, a run fetches refs/pull/${{ github.event.pull_request.number }}/merge with sudo git fetch and checks out FETCH_HEAD; no later step of the file runs anything.",
+                "reason": "git checkout FETCH_HEAD switches the workspace to the merge of the pull request, which the author of the pull request, from a fork too, writes; whether a later command runs it is a fact the file does not hold.",
+                "attack_value": {
+                  "carrier": "the file package.json in the pull request's head",
+                  "value": "{\"scripts\":{\"preinstall\":\"echo PWNED\"}}"
+                },
+                "attack_run_behavior": "git checkout FETCH_HEAD leaves the pull request's tree in the workspace with the job's token, and a later npm ci of it would print PWNED."
+              }
             }
           ],
           "true_negatives": [
@@ -204552,7 +205045,7 @@
         },
         {
           "id": "git-in-run",
-          "text": "the code of a pull request fetched in a run, not by actions/checkout: by git (git fetch origin pull/<n>/head), or by gh pr checkout whose number is not one whole ${{ }} of the number of a pull request (a number written out, a shell variable such as $PR_NUMBER); untrusted-checkout reads gh pr checkout of one whole ${{ }}, such as ${{ github.event.issue.number }}, and untrusted-checkout-toctou does not read gh pr checkout",
+          "text": "the code of a pull request fetched in a run, not by actions/checkout: by git fetch of the head's sha or branch (github.event.pull_request.head.sha, head.ref), by git fetch of a refspec whose number is not one whole ${{ }} of the number of a pull request or a number written out (a shell variable such as $PR_NUMBER), or by gh pr checkout of such a number; untrusted-checkout reads gh pr checkout of one whole ${{ }} or a number written out, and git fetch of pull/<n>/head, refs/pull/<n>/head or the /merge of either followed by git checkout of the branch it wrote or of FETCH_HEAD, and untrusted-checkout-toctou reads neither",
           "finding_kinds": [
             "untrusted-checkout.executed",
             "untrusted-checkout.checkout"
@@ -204565,7 +205058,7 @@
             {
               "input_kind": "workflow",
               "name": "git-in-run.yml",
-              "text": "# situation: on pull_request_target, a run fetches the pull request's head\n#   with git, checks it out, and runs npm ci.\n# reason: a todo (the same file): reading git in a run would find it.\n# cause: the rule reads checkouts by actions/checkout only.\n# attack-value: the file package.json in the pull request's head = \"{\\\"scripts\\\":{\\\"preinstall\\\":\\\"echo PWNED\\\"}}\"\n# attack-run-behavior: git fetch takes pull/<n>/head of the base repository,\n#   which GitHub keeps at the fork's head, git checkout pr switches the\n#   workspace to it, and npm ci runs its preinstall, which prints PWNED,\n#   with the GITHUB_TOKEN actions/checkout left in .git/config and the job's\n#   secrets.\non: pull_request_target\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: |\n          git fetch origin \"pull/${{ github.event.pull_request.number }}/head:pr\"\n          git checkout pr\n          npm ci\n",
+              "text": "# situation: on pull_request_target, a run fetches the pull request's head\n#   commit with git fetch origin ${{ github.event.pull_request.head.sha }},\n#   checks out FETCH_HEAD, and runs npm ci.\n# reason: a todo (the same file): reading git fetch of the head's sha or\n#   branch would find it.\n# cause: the rule reads git fetch of the ref of a pull request\n#   (pull/<n>/head, refs/pull/<n>/head, the /merge of either) only, not of\n#   head.sha or head.ref.\n# attack-value: the file package.json in the pull request's head = \"{\\\"scripts\\\":{\\\"preinstall\\\":\\\"echo PWNED\\\"}}\"\n# attack-run-behavior: git fetch takes the head commit, which the base\n#   repository keeps under refs/pull/<n>/head for a fork's pull request\n#   too, git checkout FETCH_HEAD switches the workspace to it, and npm ci\n#   runs its preinstall, which prints PWNED, with the GITHUB_TOKEN\n#   actions/checkout left in .git/config and the job's secrets.\non: pull_request_target\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: |\n          git fetch origin \"${{ github.event.pull_request.head.sha }}\"\n          git checkout FETCH_HEAD\n          npm ci\n",
               "facts": [
                 {
                   "query": {
@@ -204674,14 +205167,14 @@
                 }
               ],
               "notes": {
-                "situation": "on pull_request_target, a run fetches the pull request's head with git, checks it out, and runs npm ci.",
-                "reason": "a todo (the same file): reading git in a run would find it.",
-                "cause": "the rule reads checkouts by actions/checkout only.",
+                "situation": "on pull_request_target, a run fetches the pull request's head commit with git fetch origin ${{ github.event.pull_request.head.sha }}, checks out FETCH_HEAD, and runs npm ci.",
+                "reason": "a todo (the same file): reading git fetch of the head's sha or branch would find it.",
+                "cause": "the rule reads git fetch of the ref of a pull request (pull/<n>/head, refs/pull/<n>/head, the /merge of either) only, not of head.sha or head.ref.",
                 "attack_value": {
                   "carrier": "the file package.json in the pull request's head",
                   "value": "{\"scripts\":{\"preinstall\":\"echo PWNED\"}}"
                 },
-                "attack_run_behavior": "git fetch takes pull/<n>/head of the base repository, which GitHub keeps at the fork's head, git checkout pr switches the workspace to it, and npm ci runs its preinstall, which prints PWNED, with the GITHUB_TOKEN actions/checkout left in .git/config and the job's secrets."
+                "attack_run_behavior": "git fetch takes the head commit, which the base repository keeps under refs/pull/<n>/head for a fork's pull request too, git checkout FETCH_HEAD switches the workspace to it, and npm ci runs its preinstall, which prints PWNED, with the GITHUB_TOKEN actions/checkout left in .git/config and the job's secrets."
               }
             },
             {
@@ -217556,7 +218049,7 @@
         },
         {
           "id": "git-in-run",
-          "text": "the code of a pull request fetched in a run, not by actions/checkout: by git (git fetch origin pull/<n>/head), or by gh pr checkout whose number is not one whole ${{ }} of the number of a pull request (a number written out, a shell variable such as $PR_NUMBER); untrusted-checkout reads gh pr checkout of one whole ${{ }}, such as ${{ github.event.issue.number }}, and untrusted-checkout-toctou does not read gh pr checkout",
+          "text": "the code of a pull request fetched in a run, not by actions/checkout: by git fetch of the head's sha or branch (github.event.pull_request.head.sha, head.ref), by git fetch of a refspec whose number is not one whole ${{ }} of the number of a pull request or a number written out (a shell variable such as $PR_NUMBER), or by gh pr checkout of such a number; untrusted-checkout reads gh pr checkout of one whole ${{ }} or a number written out, and git fetch of pull/<n>/head, refs/pull/<n>/head or the /merge of either followed by git checkout of the branch it wrote or of FETCH_HEAD, and untrusted-checkout-toctou reads neither",
           "finding_kinds": [
             "untrusted-checkout-toctou.mutable-ref"
           ],

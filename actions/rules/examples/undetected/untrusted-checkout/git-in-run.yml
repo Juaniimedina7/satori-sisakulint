@@ -1,13 +1,17 @@
 # situation: on pull_request_target, a run fetches the pull request's head
-#   with git, checks it out, and runs npm ci.
-# reason: a todo (the same file): reading git in a run would find it.
-# cause: the rule reads checkouts by actions/checkout only.
+#   commit with git fetch origin ${{ github.event.pull_request.head.sha }},
+#   checks out FETCH_HEAD, and runs npm ci.
+# reason: a todo (the same file): reading git fetch of the head's sha or
+#   branch would find it.
+# cause: the rule reads git fetch of the ref of a pull request
+#   (pull/<n>/head, refs/pull/<n>/head, the /merge of either) only, not of
+#   head.sha or head.ref.
 # attack-value: the file package.json in the pull request's head = "{\"scripts\":{\"preinstall\":\"echo PWNED\"}}"
-# attack-run-behavior: git fetch takes pull/<n>/head of the base repository,
-#   which GitHub keeps at the fork's head, git checkout pr switches the
-#   workspace to it, and npm ci runs its preinstall, which prints PWNED,
-#   with the GITHUB_TOKEN actions/checkout left in .git/config and the job's
-#   secrets.
+# attack-run-behavior: git fetch takes the head commit, which the base
+#   repository keeps under refs/pull/<n>/head for a fork's pull request
+#   too, git checkout FETCH_HEAD switches the workspace to it, and npm ci
+#   runs its preinstall, which prints PWNED, with the GITHUB_TOKEN
+#   actions/checkout left in .git/config and the job's secrets.
 on: pull_request_target
 jobs:
   a:
@@ -15,6 +19,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          git fetch origin "pull/${{ github.event.pull_request.number }}/head:pr"
-          git checkout pr
+          git fetch origin "${{ github.event.pull_request.head.sha }}"
+          git checkout FETCH_HEAD
           npm ci

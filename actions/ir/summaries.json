@@ -1823,15 +1823,15 @@
       "name": "RunCheckoutSite",
       "list": "RunCheckoutSites",
       "slug": "run-checkout-site",
-      "doc": "RunCheckoutSite is the summary of a gh pr checkout <n> of a run whose <n> is one whole ${{ }} of the number of a pull request, on a privileged event whose payload has the number (actions/prcode.AnalyzeRunCheckouts): the approval of its job and the steps after it that run what it brings.",
+      "doc": "RunCheckoutSite is the summary of a gh pr checkout <n> of a run, or of a git fetch of pull/<n>/head (refs/pull/<n>/head, or the /merge of either) and the git checkout after it of the branch it wrote or of FETCH_HEAD, whose <n> is one whole ${{ }} of the number of a pull request or a number written out, on a privileged event whose payload has the number (actions/prcode.AnalyzeRunCheckouts): the approval of its job and the steps after it that run what it brings.",
       "handles": [
         {
           "name": "at",
-          "doc": "the command in the run"
+          "doc": "the command in the run: gh pr checkout, or git checkout"
         }
       ],
       "fields": [
-        {"name": "text", "type": "string", "doc": "the command as written", "display": true},
+        {"name": "text", "type": "string", "doc": "the command as written: gh pr checkout, or git fetch", "display": true},
         {"name": "numberText", "type": "string", "doc": "the ${{ }} of the number, as written", "display": true},
         {"name": "prCodeOn", "type": "[]analysis.EventActivity", "doc": "the privileged events the step can run on whose payload has the number"},
         {"name": "approval", "type": "analysis.Approval", "doc": "what approves the run of its job"},

@@ -70778,6 +70778,33 @@
             - name: Set up Go
               uses: ./.github/actions/setup-go
       ```
+    - executed.git-fetch-pull-head.yml (workflow, true-positive)
+      ```yaml
+      # situation: on pull_request_target, a run fetches the head of the pull
+      #   request into the branch pr with git fetch origin
+      #   pull/${{ github.event.pull_request.number }}/head:pr, checks out pr
+      #   with git checkout, and then runs npm ci in the same script.
+      # reason: GitHub keeps the head of every pull request, from a fork too, at
+      #   refs/pull/<n>/head of the base repository, so git fetch brings the
+      #   author's commits and git checkout switches the workspace to them; npm
+      #   ci runs the scripts of package.json with the job's secrets.
+      # attack-value: the file package.json in the pull request's head = "{\"scripts\":{\"preinstall\":\"echo PWNED\"}}"
+      # attack-run-behavior: git checkout pr switches the workspace to the head
+      #   of the pull request, and npm ci runs its preinstall, which prints
+      #   PWNED, with NPM_TOKEN in the environment of the step.
+      on: pull_request_target
+      jobs:
+        a:
+          runs-on: ubuntu-latest
+          steps:
+            - uses: actions/checkout@v4.2.2
+            - env:
+                NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+              run: |
+                git fetch origin "pull/${{ github.event.pull_request.number }}/head:pr"
+                git checkout pr
+                npm ci
+      ```
     - .github/workflows/labeled.yml (workflow, true-positive)
       ```yaml
       # situation: labeler.yml runs, on pull_request_target,
@@ -71679,6 +71706,48 @@
               run: gh pr checkout "${{ github.event.pull_request.number }}"
             - run: npm ci
       ```
+    - executed.git-fetch-base-branch.yml (workflow, true-negative)
+      ```yaml
+      # situation: on pull_request_target, a run fetches the branch main with
+      #   git fetch origin main, checks it out, and runs npm ci.
+      # reason: main is a branch of the base repository, which only those with
+      #   write access push to; the refspec is not the ref of a pull request.
+      # attack-value: the file package.json in the head of a pull request from a fork = "{\"scripts\":{\"preinstall\":\"echo PWNED\"}}"
+      # attack-run-behavior: git checkout main switches to the base's code, so
+      #   the preinstall of the pull request does not run.
+      on: pull_request_target
+      jobs:
+        a:
+          runs-on: ubuntu-latest
+          steps:
+            - uses: actions/checkout@v4.2.2
+            - run: |
+                git fetch origin main
+                git checkout main
+                npm ci
+      ```
+    - executed.git-fetch-merge-near-miss.yml (workflow, true-negative)
+      ```yaml
+      # situation: on pull_request_target, a run fetches
+      #   pull/${{ github.event.pull_request.number }}/merge-x into pr, checks
+      #   it out, and runs npm ci.
+      # reason: GitHub writes only refs/pull/<n>/head and refs/pull/<n>/merge
+      #   for a pull request; merge-x is a ref of the base repository that only
+      #   those with write access create, not the code of the pull request.
+      # attack-value: the file package.json in the head of a pull request from a fork = "{\"scripts\":{\"preinstall\":\"echo PWNED\"}}"
+      # attack-run-behavior: git fetch finds no ref the author of the pull
+      #   request writes, so the preinstall of the pull request does not run.
+      on: pull_request_target
+      jobs:
+        a:
+          runs-on: ubuntu-latest
+          steps:
+            - uses: actions/checkout@v4.2.2
+            - run: |
+                git fetch origin "pull/${{ github.event.pull_request.number }}/merge-x:pr"
+                git checkout pr
+                npm ci
+      ```
     - executed.job-needs-result.yml (workflow, true-negative)
       ```yaml
       # situation: the workflow runs on pull_request_target; the job test needs
@@ -72245,6 +72314,28 @@
                   -Dsonar.organization=kptdev
                   -Dproject.settings=sonar.properties
       ```
+    - checkout.git-fetch-head.yml (workflow, true-positive)
+      ```yaml
+      # situation: on pull_request_target, a run fetches
+      #   refs/pull/${{ github.event.pull_request.number }}/merge with sudo git
+      #   fetch and checks out FETCH_HEAD; no later step of the file runs
+      #   anything.
+      # reason: git checkout FETCH_HEAD switches the workspace to the merge of
+      #   the pull request, which the author of the pull request, from a fork
+      #   too, writes; whether a later command runs it is a fact the file does
+      #   not hold.
+      # attack-value: the file package.json in the pull request's head = "{\"scripts\":{\"preinstall\":\"echo PWNED\"}}"
+      # attack-run-behavior: git checkout FETCH_HEAD leaves the pull request's
+      #   tree in the workspace with the job's token, and a later npm ci of it
+      #   would print PWNED.
+      on: pull_request_target
+      jobs:
+        a:
+          runs-on: ubuntu-latest
+          steps:
+            - uses: actions/checkout@v4.2.2
+            - run: sudo git fetch origin refs/pull/${{ github.event.pull_request.number }}/merge && git checkout FETCH_HEAD
+      ```
   - true negatives:
     - checkout.yml (workflow, true-negative)
       ```yaml
@@ -72321,21 +72412,25 @@
         call:
           uses: ./.github/workflows/called.yml
       ```
-- git-in-run: the code of a pull request fetched in a run, not by actions/checkout: by git (git fetch origin pull/&lt;n>/head), or by gh pr checkout whose number is not one whole \${{ }} of the number of a pull request (a number written out, a shell variable such as \$PR_NUMBER); untrusted-checkout reads gh pr checkout of one whole \${{ }}, such as \${{ github.event.issue.number }}, and untrusted-checkout-toctou does not read gh pr checkout
+- git-in-run: the code of a pull request fetched in a run, not by actions/checkout: by git fetch of the head's sha or branch (github.event.pull_request.head.sha, head.ref), by git fetch of a refspec whose number is not one whole \${{ }} of the number of a pull request or a number written out (a shell variable such as \$PR_NUMBER), or by gh pr checkout of such a number; untrusted-checkout reads gh pr checkout of one whole \${{ }} or a number written out, and git fetch of pull/&lt;n>/head, refs/pull/&lt;n>/head or the /merge of either followed by git checkout of the branch it wrote or of FETCH_HEAD, and untrusted-checkout-toctou reads neither
   - finding kinds: untrusted-checkout.executed, untrusted-checkout.checkout
   - disposition: todo (needs: same-file)
   - example: git-in-run.yml (workflow, undetected)
     ```yaml
     # situation: on pull_request_target, a run fetches the pull request's head
-    #   with git, checks it out, and runs npm ci.
-    # reason: a todo (the same file): reading git in a run would find it.
-    # cause: the rule reads checkouts by actions/checkout only.
+    #   commit with git fetch origin ${{ github.event.pull_request.head.sha }},
+    #   checks out FETCH_HEAD, and runs npm ci.
+    # reason: a todo (the same file): reading git fetch of the head's sha or
+    #   branch would find it.
+    # cause: the rule reads git fetch of the ref of a pull request
+    #   (pull/<n>/head, refs/pull/<n>/head, the /merge of either) only, not of
+    #   head.sha or head.ref.
     # attack-value: the file package.json in the pull request's head = "{\"scripts\":{\"preinstall\":\"echo PWNED\"}}"
-    # attack-run-behavior: git fetch takes pull/<n>/head of the base repository,
-    #   which GitHub keeps at the fork's head, git checkout pr switches the
-    #   workspace to it, and npm ci runs its preinstall, which prints PWNED,
-    #   with the GITHUB_TOKEN actions/checkout left in .git/config and the job's
-    #   secrets.
+    # attack-run-behavior: git fetch takes the head commit, which the base
+    #   repository keeps under refs/pull/<n>/head for a fork's pull request
+    #   too, git checkout FETCH_HEAD switches the workspace to it, and npm ci
+    #   runs its preinstall, which prints PWNED, with the GITHUB_TOKEN
+    #   actions/checkout left in .git/config and the job's secrets.
     on: pull_request_target
     jobs:
       a:
@@ -72343,8 +72438,8 @@
         steps:
           - uses: actions/checkout@v4
           - run: |
-              git fetch origin "pull/${{ github.event.pull_request.number }}/head:pr"
-              git checkout pr
+              git fetch origin "${{ github.event.pull_request.head.sha }}"
+              git checkout FETCH_HEAD
               npm ci
     ```
   - example: git-in-run.ghsl-2025-080.yml (workflow, undetected)
@@ -75856,7 +75951,7 @@
         call:
           uses: ./.github/workflows/called.yml
       ```
-- git-in-run: the code of a pull request fetched in a run, not by actions/checkout: by git (git fetch origin pull/&lt;n>/head), or by gh pr checkout whose number is not one whole \${{ }} of the number of a pull request (a number written out, a shell variable such as \$PR_NUMBER); untrusted-checkout reads gh pr checkout of one whole \${{ }}, such as \${{ github.event.issue.number }}, and untrusted-checkout-toctou does not read gh pr checkout
+- git-in-run: the code of a pull request fetched in a run, not by actions/checkout: by git fetch of the head's sha or branch (github.event.pull_request.head.sha, head.ref), by git fetch of a refspec whose number is not one whole \${{ }} of the number of a pull request or a number written out (a shell variable such as \$PR_NUMBER), or by gh pr checkout of such a number; untrusted-checkout reads gh pr checkout of one whole \${{ }} or a number written out, and git fetch of pull/&lt;n>/head, refs/pull/&lt;n>/head or the /merge of either followed by git checkout of the branch it wrote or of FETCH_HEAD, and untrusted-checkout-toctou reads neither
   - finding kinds: untrusted-checkout-toctou.mutable-ref
   - disposition: todo (needs: same-file)
   - example: git-in-run.yml (workflow, undetected)

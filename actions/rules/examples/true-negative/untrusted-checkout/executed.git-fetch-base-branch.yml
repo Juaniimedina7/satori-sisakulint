@@ -1,0 +1,17 @@
+# situation: on pull_request_target, a run fetches the branch main with
+#   git fetch origin main, checks it out, and runs npm ci.
+# reason: main is a branch of the base repository, which only those with
+#   write access push to; the refspec is not the ref of a pull request.
+# attack-value: the file package.json in the head of a pull request from a fork = "{\"scripts\":{\"preinstall\":\"echo PWNED\"}}"
+# attack-run-behavior: git checkout main switches to the base's code, so
+#   the preinstall of the pull request does not run.
+on: pull_request_target
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - run: |
+          git fetch origin main
+          git checkout main
+          npm ci

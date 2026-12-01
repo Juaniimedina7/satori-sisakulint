@@ -110,7 +110,8 @@ func (untrustedCheckout) Check(_ context.Context, c *lint.RuleContext, v ir.Untr
 }
 
 // reportRunCheckout reports a gh pr checkout of the number of a pull
-// request: gh has no guard that refuses a fork's code, so only the
+// request, or a git fetch of its ref and the git checkout after it: gh and
+// git have no guard that refuses a fork's code, so only the
 // approval of the job and whether a step runs the tree decide.
 func reportRunCheckout(c *lint.RuleContext, s ir.UntrustedCheckoutOfRunCheckoutSite) {
 	auto := s.AutomaticApproval()
@@ -140,7 +141,7 @@ func reportRunCheckout(c *lint.RuleContext, s ir.UntrustedCheckoutOfRunCheckoutS
 	if s.Approval() == analysis.ApprovalLabel {
 		f.Related = automaticLabelRelated(c, auto)
 	}
-	f.NoFix = &lint.NoFix{Reason: ir.NoFixReasonManual, Note: "check out the base's code in place of gh pr checkout, or read the pull request's code as data only"}
+	f.NoFix = &lint.NoFix{Reason: ir.NoFixReasonManual, Note: "check out the base's code in place of gh pr checkout or git checkout of the pull request's ref, or read the pull request's code as data only"}
 	c.Report(f)
 }
 

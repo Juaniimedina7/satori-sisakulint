@@ -1,0 +1,19 @@
+# situation: on pull_request_target, a run fetches
+#   pull/${{ github.event.pull_request.number }}/merge-x into pr, checks
+#   it out, and runs npm ci.
+# reason: GitHub writes only refs/pull/<n>/head and refs/pull/<n>/merge
+#   for a pull request; merge-x is a ref of the base repository that only
+#   those with write access create, not the code of the pull request.
+# attack-value: the file package.json in the head of a pull request from a fork = "{\"scripts\":{\"preinstall\":\"echo PWNED\"}}"
+# attack-run-behavior: git fetch finds no ref the author of the pull
+#   request writes, so the preinstall of the pull request does not run.
+on: pull_request_target
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - run: |
+          git fetch origin "pull/${{ github.event.pull_request.number }}/merge-x:pr"
+          git checkout pr
+          npm ci
