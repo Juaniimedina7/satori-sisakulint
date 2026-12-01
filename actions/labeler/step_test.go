@@ -397,10 +397,25 @@ func TestStepAfterFailure(t *testing.T) {
 		// a command ended by & runs the code of the attacker, and the exit code of the step does not wait for it
 		{"failure() after a command of the code ended by &", "", inPR + "      - run: ./pr/build.sh &\n", "failure()", baseMayStep},
 		{"failure() after a command of the code ended by & and one that is not", "", inPR + "      - run: |\n          ./pr/build.sh &\n          ./pr/test.sh\n", "failure()", baseStep},
-		// a command that a wrapper runs as another user: read as one that the attacker can make fail, also where its failure does not end the step (the false positive form labeler-other-user)
-		{"failure() after a command of the code run as another user", "", inPR + "      - run: sudo -u nobody ./pr/build.sh || true\n", "failure()", baseStep},
+		// a command that a wrapper runs as another user: its code cannot stop the shell of the step, so it fails the step only where errexit holds or as the last command
+		{"failure() after a command of the code run as another user", "", inPR + "      - run: sudo -u nobody ./pr/build.sh || true\n", "failure()", baseMayStep},
 		{"failure() after a command of the code run as root", "", inPR + "      - run: sudo ./pr/build.sh\n", "failure()", baseStep},
+		{"failure() after a command of the code run as root by -u", "", inPR + "      - run: sudo -u root ./pr/build.sh || true\n", "failure()", baseStep},
 		{"failure() after a command of the code run as another user where errexit holds", "", inPR + "      - run: sudo -u nobody ./pr/build.sh\n", "failure()", baseStep},
+		{"failure() after a command of the code run as another user after set +e", "", inPR + "      - run: |\n          set +e\n          sudo -u nobody ./pr/build.sh\n          echo done\n", "failure()", baseMayStep},
+		{"failure() after a command of the code run as another user, the last after set +e", "", inPR + "      - run: |\n          set +e\n          sudo -u nobody ./pr/build.sh\n", "failure()", baseStep},
+		{"failure() after a command of the code run as another user in bash {0}", "", inPR + "      - shell: bash {0}\n        run: |\n          sudo -u nobody ./pr/build.sh\n          echo done\n", "failure()", baseMayStep},
+		{"failure() after a command of the code run as another user, --user", "", inPR + "      - run: sudo --user nobody ./pr/build.sh || true\n", "failure()", baseMayStep},
+		{"failure() after a command of the code run as another user, --user where errexit holds", "", inPR + "      - run: sudo --user nobody ./pr/build.sh\n", "failure()", baseStep},
+		{"failure() after a command of the code run as another user, su", "", inPR + "      - run: su nobody -c ./pr/build.sh || true\n", "failure()", baseMayStep},
+		// the command string of su -c is not read as a command that runs the code (prcode)
+		{"failure() after a command of the code run as another user, su where errexit holds", "", inPR + "      - run: su nobody -c ./pr/build.sh\n", "failure()", baseMayStep},
+		{"failure() after a command of the code run as another user || exit 1", "", inPR + "      - run: sudo -u nobody ./pr/build.sh || exit 1\n", "failure()", baseStep},
+		{"failure() after a command of the code run as another user || false and a command after", "", inPR + "      - run: |\n          sudo -u nobody ./pr/build.sh || false\n          echo done\n", "failure()", baseStep},
+		{"failure() after a command of the code run as another user in the condition of an if", "", inPR + "      - run: |\n          if ! sudo -u nobody ./pr/build.sh; then exit 1; fi\n          echo done\n", "failure()", baseStep},
+		{"failure() after a command of the code run as another user after set +e, and exit $rc", "", inPR + "      - run: |\n          set +e\n          sudo -u nobody ./pr/build.sh\n          rc=$?\n          exit $rc\n", "failure()", baseStep},
+		{"failure() after a command of the code run as another user || :", "", inPR + "      - run: sudo -u nobody ./pr/build.sh || :\n", "failure()", baseMayStep},
+		{"failure() after a command of the code run as another user after set with a word not written out", "", inPR + "      - run: |\n          set $X\n          sudo -u nobody ./pr/build.sh\n          echo done\n", "failure()", baseStep},
 		// a background step fails the job at the next wait or wait-all that includes it
 		{"failure() after a background step that runs the code", "", inPR + "      - background: true\n        run: ./pr/build.sh\n", "failure()", baseMayStep},
 		{"failure() after a background step that runs the code and a wait-all", "", inPR + "      - background: true\n        run: ./pr/build.sh\n      - wait-all: true\n", "failure()", baseStep},

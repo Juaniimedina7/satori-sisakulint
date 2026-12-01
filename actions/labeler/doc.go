@@ -29,5 +29,8 @@
 // takes effect
 // (https://github.com/actions/runner/blob/397b032cbf865e9c3ddfab89d533ec19325e1273/src/Runner.Worker/BackgroundStepCoordinator.cs,
 // lines 117 to 121), so a step of actions/labeler that runs after such a
-// failure stays MayNotRun.
+// failure stays MayNotRun. A command that a wrapper runs as another user
+// (sudo -u, su <user> -c) cannot stop the shell of the step, so it fails
+// the step only where errexit holds for it (shell.Errexits) or where the
+// script may pass its exit code on (|| exit 1, $?, the last command).
 package labeler

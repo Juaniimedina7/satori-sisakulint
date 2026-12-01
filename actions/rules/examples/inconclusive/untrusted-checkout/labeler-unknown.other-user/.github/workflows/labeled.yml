@@ -4,19 +4,15 @@
 #   token; the configuration .github/labeler.yml adds the label safe-to-test
 #   to a pull request that changes a file under site/; labeled.yml runs on
 #   pull_request_target on labeled when the label is safe-to-test, and the
-#   job reads the secret NPM_TOKEN, checks out the head of the pull request
-#   and runs npm ci.
+#   job checks out the head of the pull request and runs npm ci.
 # reason: the step that runs ./pr/build.sh runs the code of the attacker as
-#   the user nobody, and a failure of the code does not end the step (||
-#   true); the code of the attacker runs as a user that is not the user of
-#   the shell of the step, so the code cannot stop the shell of the step,
-#   the step does not fail, and the step of actions/labeler, whose if is
-#   failure(), does not run (observed on 2026-11-16 on ubuntu-latest: kill
-#   from the user nobody to the shell of the step fails with Operation not
-#   permitted).
-# cause: the rule reads the step that runs ./pr/build.sh as a step that the
-#   attacker can make fail, so the rule reads the step of actions/labeler as
-#   a step that runs after a failure.
+#   the user nobody on the left of || true, where errexit does not hold; the
+#   code cannot stop the shell of the step, which runs as another user, and
+#   a failure of the code does not end the step, so the rule reads the step
+#   as one that the attacker cannot make fail (observed on 2026-11-16 on
+#   ubuntu-latest: kill from the user nobody to the shell of the step fails
+#   with Operation not permitted); the linter does not know whether the
+#   attacker can make another step before actions/labeler fail.
 # attack-value: the file package.json in the pull request's head = "{\"scripts\":{\"preinstall\":\"echo PWNED\"}}"
 # attack-run-behavior: the attacker opens a pull request from a fork that
 #   changes a file under site/ and whose pr/build.sh tries to stop the shell
@@ -25,13 +21,10 @@
 on:
   pull_request_target:
     types: [labeled]
-permissions: {}
 jobs:
   build:
     if: github.event.label.name == 'safe-to-test'
     runs-on: ubuntu-latest
-    env:
-      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
     steps:
       - uses: actions/checkout@v4.2.2
         with:

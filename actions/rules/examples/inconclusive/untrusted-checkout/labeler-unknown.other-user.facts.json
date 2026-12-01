@@ -15,6 +15,5 @@
 {"query":{"kind":"repo.archived","repo":"actions/checkout"},"state":"found","value":false},
 {"query":{"kind":"repo.archived","repo":"actions/labeler"},"state":"found","value":false},
 {"query":{"kind":"repo.default-token-write"},"state":"found","value":true},
-{"query":{"kind":"repo.pull-request-target-allowed","input_path":".github/workflows/labeled.yml"},"state":"unknown","reason":"the example does not answer it"},
 {"query":{"kind":"repo.pull-request-target-allowed","input_path":".github/workflows/labeler.yml"},"state":"unknown","reason":"the example does not answer it"}
 ]}
