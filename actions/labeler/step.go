@@ -78,16 +78,64 @@ var attackerEvents = []workflow.EventName{workflow.EventNamePullRequestTarget}
 // the pull request of an attacker with a token other than the
 // GITHUB_TOKEN; root is the repository the configurations are read from,
 // and a path excluded is not read.
-func stepsOf(at attacker.Table, name facts.InputPath, w *workflow.Workflow, root fs.FS, excluded func(facts.InputPath) bool) []Step {
+func stepsOf(at attacker.Table, name facts.InputPath, w *workflow.Workflow, root fs.FS, excluded func(facts.InputPath) bool, pre PreStep) []Step {
 	if w == nil {
 		return nil
 	}
-	return workflowSteps(at, name, w, own(w), root, excluded)
+	return workflowSteps(at, name, w, own(w), root, excluded, pre)
+}
+
+// PreStep is whether the step s, a uses step of a job, runs an action that
+// may have a pre step (a pre, or a pre-entrypoint, in its action.yml),
+// which runs before the steps of the job and may fail the job: true when
+// the action.yml is not known. A nil PreStep reads every uses step as one
+// that may.
+type PreStep func(s workflow.Step) bool
+
+// mayHavePre is p of s, true when p is nil.
+func (p PreStep) mayHavePre(s workflow.Step) bool { return p == nil || p(s) }
+
+// noFailureBefore is whether the job j cannot have failed when its step at
+// i, a step of actions/labeler, starts: the job has no container and no
+// services, whose start may fail the job before its steps; no step of the
+// job other than i, before or after it, runs an action that may have a pre
+// step (the runner runs the pre steps of every step of the job before the
+// steps of the job:
+// https://github.com/actions/runner/blob/397b032cbf865e9c3ddfab89d533ec19325e1273/src/Runner.Worker/JobExtension.cs#L355-L360
+// and
+// https://github.com/actions/runner/blob/397b032cbf865e9c3ddfab89d533ec19325e1273/src/Runner.Worker/JobExtension.cs#L583-L584;
+// the action.yml of actions/labeler v3 to v7 has no pre); and every step
+// before i is a run step or a uses step (not a wait, a wait-all or a
+// cancel) with a continue-on-error written as true, so that its failure
+// leaves the job a success
+// (https://github.com/actions/runner/blob/397b032cbf865e9c3ddfab89d533ec19325e1273/src/Runner.Worker/StepsRunner.cs#L53).
+// A step of a job that has not failed and that does not run in a job that
+// succeeded runs only in a cancelled run.
+func noFailureBefore(j *workflow.Job, i int, pre PreStep) bool {
+	if j.Container.Status != workflow.Absent || j.Services.Status != workflow.Absent {
+		return false
+	}
+	for k, b := range j.Steps.Value.Items {
+		if k != i && b.Uses.Status != workflow.Absent && pre.mayHavePre(b) {
+			return false
+		}
+		if k >= i {
+			continue
+		}
+		c := b.ContinueOnError
+		if c.Status != workflow.Present || c.Value.Parts != nil || !strings.EqualFold(strings.TrimSpace(c.Value.AsString()), "true") {
+			return false
+		}
+		if b.Kind != workflow.StepRun && b.Kind != workflow.StepAction {
+			return false
+		}
+	}
+	return true
 }
 
 // workflowSteps is stepsOf on the chain c: the events of the workflow at
 // its top, past the ifs of its calls, with the token that its calls give.
-func workflowSteps(at attacker.Table, name facts.InputPath, w *workflow.Workflow, c chain, root fs.FS, excluded func(facts.InputPath) bool) []Step {
+func workflowSteps(at attacker.Table, name facts.InputPath, w *workflow.Workflow, c chain, root fs.FS, excluded func(facts.InputPath) bool, pre PreStep) []Step {
 	evs := c.evs
 	if w == nil || w.Jobs.Status != workflow.Present || len(evs) == 0 {
 		return nil
@@ -107,6 +155,15 @@ func workflowSteps(at attacker.Table, name facts.InputPath, w *workflow.Workflow
 			}
 			ifs := append(append(slices.Clone(jobIfs), attacker.StepIf(w, &j, s.If)), c.ifs...)
 			on := slices.DeleteFunc(slices.Clone(evs), func(e analysis.EventActivity) bool { return !attackerRuns(at, e, ifs...) })
+			if noFailureBefore(&j, i, pre) {
+				// the job has not failed when s starts: s does not run on an
+				// event where it runs neither in a job that succeeded nor in
+				// a cancelled run
+				p := attacker.StepIf(w, &j, s.If)
+				on = slices.DeleteFunc(on, func(e analysis.EventActivity) bool {
+					return !stepRunsIn(at, p, e, attacker.JobStateSucceeded) && !stepRunsIn(at, p, e, attacker.JobStateCancelled)
+				})
+			}
 			if len(on) == 0 {
 				continue
 			}
@@ -943,12 +1000,17 @@ func (w configWalk) stepIf(c workflow.Field[workflow.If]) attacker.PlacedIf {
 	return attacker.StepIf(w.wf, w.job, c)
 }
 
+// stepRunsIn is whether an attacker run of e passes the step if p in a job
+// of the state st, for the attacker's code and as its actor.
+func stepRunsIn(at attacker.Table, p attacker.PlacedIf, e analysis.EventActivity, st attacker.JobState) bool {
+	return at.CodeTruth(p, e, st) != expr.TruthFalse && at.ActorTruth(p, e, st) != expr.TruthFalse
+}
+
 // runsIn is whether an attacker run of w.e passes the if of s, a step of
 // the job of w, in a job of the state st, for the attacker's code and as
 // its actor.
 func (w configWalk) runsIn(s workflow.Step, st attacker.JobState) bool {
-	p := w.stepIf(s.If)
-	return w.at.CodeTruth(p, w.e, st) != expr.TruthFalse && w.at.ActorTruth(p, w.e, st) != expr.TruthFalse
+	return stepRunsIn(w.at, w.stepIf(s.If), w.e, st)
 }
 
 // stopsOnFailure is whether the continue-on-error c of a step or a job is

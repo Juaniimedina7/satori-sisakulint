@@ -45,7 +45,14 @@ func stepsIn(t *testing.T, src string, root fstest.MapFS, excluded ...string) []
 			}
 		}
 		return false
-	})
+	}, testPre)
+}
+
+// testPre reads actions/checkout, whose action.yml has no pre, as an action
+// with no pre step, and every other action as one that may have one (an
+// action.yml with a pre key, or one not known).
+func testPre(s workflow.Step) bool {
+	return !strings.HasPrefix(s.Uses.Value.AsString(), "actions/checkout@")
 }
 
 func defaultRoot() fstest.MapFS {
@@ -317,7 +324,9 @@ func checkSteps(t *testing.T, got []Step, want []stepWant) {
 // that does not run in a job that succeeded runs only when the attacker
 // can make a step before it fail: unless a checkout before it surely
 // fails, the step may not run (MayNotRun), and keeps the labels it adds
-// when it runs.
+// when it runs; in a job where no step before it can fail the job (each
+// has continue-on-error: true, no step of the job runs an action with a
+// pre step, and the job has no container and no services), it does not run.
 func TestStepAfterFailure(t *testing.T) {
 	pat := "          repo-token: ${{ secrets.PAT }}\n"
 	head := "      - uses: actions/checkout@v4.2.2\n        with:\n          ref: ${{ github.event.pull_request.head.sha }}\n          allow-unsafe-pr-checkout: true\n"
@@ -354,10 +363,15 @@ func TestStepAfterFailure(t *testing.T) {
 		{"an if that no state of the job passes", "", "", "success() && failure()", nil},
 		{"an event that is not known and an event of the base", "", withIf(head, "actions/checkout@v4.2.2", sync) + "          path: ${{ vars.D }}\n", "", unknownStep},
 		// an actions/labeler that does not run in a job that succeeded
-		{"failure() with no step before", "", "", "failure()", baseMayStep},
+		{"failure() with no step before", "", "", "failure()", nil},
 		{"failure() after a step that the rule does not read", "", "      - run: echo hi\n", "failure()", baseMayStep},
-		{"failure() folded", "", "", "${{ 'failure()' }}", baseMayStep},
-		{"failure() after continue-on-error", "", continued, "failure()", baseMayStep},
+		{"failure() folded", "", "", "${{ 'failure()' }}", nil},
+		{"failure() after continue-on-error", "", continued, "failure()", nil},
+		{"failure() after a run step with continue-on-error", "", "      - continue-on-error: true\n        run: echo hi\n", "failure()", nil},
+		{"failure() after an action with a pre step and continue-on-error", "", "      - continue-on-error: true\n        uses: pre/action@v1\n", "failure()", baseMayStep},
+		{"failure() after an action not known and continue-on-error", "", "      - continue-on-error: true\n        uses: unknown/action@v1\n", "failure()", baseMayStep},
+		{"failure() after continue-on-error of a ${{ }}", "", "      - continue-on-error: ${{ vars.C }}\n        run: echo hi\n", "failure()", baseMayStep},
+		{"failure() after continue-on-error of false", "", "      - continue-on-error: false\n        run: echo hi\n", "failure()", baseMayStep},
 		{"failure() after the head that has the configuration", "", head, "failure()", anyMayStep},
 		{"failure() after the head, a release that reads the API", "v4.2.0", head, "failure()", baseMayStep},
 		{"failure() after a checkout that may be skipped and the head", "", withIf(guarded, "actions/checkout@v4", fork) + head, "failure()", anyMayStep},
@@ -371,7 +385,8 @@ func TestStepAfterFailure(t *testing.T) {
 		{"failure() or opened", "", "", "${{ failure() || github.event.action == 'opened' }}", baseStep},
 		{"a mixed if with failure()", "", "", "x ${{ failure() }}", baseStep},
 		{"job.status of failure, which success() && makes false", "", "", "job.status == 'failure'", nil},
-		{"always() and job.status of failure", "", "", "${{ always() && job.status == 'failure' }}", baseMayStep},
+		{"always() and job.status of failure", "", "", "${{ always() && job.status == 'failure' }}", nil},
+		{"always() and job.status of failure after a step", "", "      - run: echo hi\n", "${{ always() && job.status == 'failure' }}", baseMayStep},
 		// a step that runs the code of the attacker, which the attacker may make fail (P2a)
 		{"failure() after the head and a step that runs the code", "", head + "      - run: npm test\n", "failure()", anyStep},
 		{"failure() after the head in pr and a step that runs the code", "", inPR + "      - run: ./pr/build.sh\n", "failure()", baseStep},
@@ -436,9 +451,26 @@ func TestStepAfterFailure(t *testing.T) {
 			checkSteps(t, stepsIn(t, src, defaultRoot()), c.want)
 		})
 	}
-	env := strings.Replace(withIf(labelerWorkflow("v5", "", pat), "actions/labeler@v5", "failure()"), "    runs-on: ubuntu-latest\n", "    runs-on: ubuntu-latest\n    environment: labeling\n", 1)
+	// the runner runs the pre step of a step after actions/labeler before the steps of the job
+	for _, c := range []struct {
+		after string
+		want  []stepWant
+	}{
+		{"      - uses: pre/action@v1\n", baseMayStep},
+		{"      - uses: unknown/action@v1\n", baseMayStep},
+		{"      - uses: actions/checkout@v4\n", nil},
+	} {
+		src := withIf(labelerWorkflow("v5", "", pat), "actions/labeler@v5", "failure()") + c.after
+		checkSteps(t, stepsIn(t, src, defaultRoot()), c.want)
+	}
+	// a container or services in the job may fail the job before its steps
+	for _, job := range []string{"    container: node:20\n", "    services:\n      db:\n        image: postgres\n"} {
+		src := strings.Replace(withIf(labelerWorkflow("v5", "", pat), "actions/labeler@v5", "failure()"), "    runs-on: ubuntu-latest\n", "    runs-on: ubuntu-latest\n"+job, 1)
+		checkSteps(t, stepsIn(t, src, defaultRoot()), baseMayStep)
+	}
+	env := strings.Replace(withIf(labelerWorkflow("v5", "      - run: echo hi\n", pat), "actions/labeler@v5", "failure()"), "    runs-on: ubuntu-latest\n", "    runs-on: ubuntu-latest\n    environment: labeling\n", 1)
 	checkSteps(t, stepsIn(t, env, defaultRoot()), []stepWant{{unkwn: true, may: true}})
-	jobToken := withIf(labelerWorkflow("v5", "", "          repo-token: ${{ secrets.GITHUB_TOKEN || secrets.PAT }}\n"), "actions/labeler@v5", "failure()")
+	jobToken := withIf(labelerWorkflow("v5", "      - run: echo hi\n", "          repo-token: ${{ secrets.GITHUB_TOKEN || secrets.PAT }}\n"), "actions/labeler@v5", "failure()")
 	checkSteps(t, stepsIn(t, jobToken, defaultRoot()), []stepWant{{unkwn: true, may: true}})
 }
 
@@ -468,7 +500,7 @@ func TestStepJobAfterFailure(t *testing.T) {
 		// success() and failure() are never true together, so the job never runs
 		{"success() and failure()", "", "    if: success() && failure()\n", "", "", nil},
 		{"failure() after build and a checkout that fails", build, "    needs: build\n    if: failure()\n", guarded, "", nil},
-		{"failure() after build, failure() of the step", build, "    needs: build\n    if: failure()\n", "", "failure()", baseMayStep},
+		{"failure() after build, failure() of the step", build, "    needs: build\n    if: failure()\n", "", "failure()", nil},
 		// a job that the job depends on, which fails on the pull request of the attacker or which the attacker can make fail
 		{"failure() after a build that fails", buildGuard, "    needs: build\n    if: failure()\n", "", "", baseStep},
 		{"failure() after a test that runs the code", testHead, "    needs: test\n    if: failure()\n", "", "", baseStep},
@@ -570,11 +602,11 @@ func TestStepCheckoutInTable(t *testing.T) {
 	w, _ := workflow.Parse(cst.ParseMode([]byte(src), cst.ModeGitHub))
 	name := facts.MustCleanInputPath(".github/workflows/labeler.yml")
 	none := func(facts.InputPath) bool { return false }
-	if got := stepsOf(attacker.Outsider, name, w, defaultRoot(), none); len(got) != 1 || got[0].AnyLabel {
+	if got := stepsOf(attacker.Outsider, name, w, defaultRoot(), none, testPre); len(got) != 1 || got[0].AnyLabel {
 		t.Errorf("an outsider: got %+v, want the configuration of the base", got)
 	}
 	member := attacker.TableOf(analysis.BarrierPasses{}.With(analysis.BarrierAssociationMember))
-	if got := stepsOf(member, name, w, defaultRoot(), none); len(got) != 1 || !got[0].AnyLabel {
+	if got := stepsOf(member, name, w, defaultRoot(), none, testPre); len(got) != 1 || !got[0].AnyLabel {
 		t.Errorf("an attacker who is a member: got %+v, want AnyLabel", got)
 	}
 }

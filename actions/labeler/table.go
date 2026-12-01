@@ -28,6 +28,12 @@ func Read(files []calls.File, root fs.FS, excluded func(facts.InputPath) bool) *
 // runs that repository's file, not the input at path (calls.New). The
 // zero Repo is a repository not known.
 func ReadIn(at attacker.Table, repo facts.Repo, files []calls.File, root fs.FS, excluded func(facts.InputPath) bool) *Table {
+	return ReadWith(at, repo, files, root, excluded, nil)
+}
+
+// ReadWith is ReadIn, where pre is whether a uses step of a job runs an
+// action that may have a pre step (nil: every one may).
+func ReadWith(at attacker.Table, repo facts.Repo, files []calls.File, root fs.FS, excluded func(facts.InputPath) bool, pre PreStep) *Table {
 	t := &Table{}
 	if root == nil {
 		return t
@@ -38,7 +44,7 @@ func ReadIn(at attacker.Table, repo facts.Repo, files []calls.File, root fs.FS, 
 			var steps []Step
 			switch {
 			case f.Workflow != nil:
-				steps = workflowSteps(at, f.Name, f.Workflow, c, root, excluded)
+				steps = workflowSteps(at, f.Name, f.Workflow, c, root, excluded, pre)
 			case f.Action != nil:
 				steps = actionSteps(at, f.Name, f.Action, c, root, excluded)
 			}

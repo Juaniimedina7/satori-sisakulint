@@ -233,7 +233,7 @@ func RunWithBarriers(ctx context.Context, in Inputs, reg *Registry, r facts.Reso
 		rep.Rules = append(rep.Rules, RuleRef{ID: m.ID, Severity: m.Severity()})
 	}
 	composites := compositeReader(in, rec)
-	callers, labelers := lazyCallersIn(ctx, in, composites, attacker.TableOf(g)), lazyLabelersIn(in, attacker.TableOf(g))
+	callers, labelers := lazyCallersIn(ctx, in, composites, attacker.TableOf(g)), lazyLabelersIn(ctx, in, composites, attacker.TableOf(g))
 	k := &checker{reg: reg, in: in, rec: rec, st: st, callers: callers, rep: &rep, fps: map[Fingerprint]bool{}, reader: composites, barriers: g}
 	for _, input := range in.List {
 		if input.Tree == nil {
@@ -316,15 +316,18 @@ func compositeReader(in Inputs, r facts.Resolver) *composite.Reader {
 
 // lazyLabelers are the steps of in that run actions/labeler on an
 // attacker's pull request, read the first time an IR asks for them.
-func lazyLabelers(in Inputs) func() *labeler.Table { return lazyLabelersIn(in, attacker.Outsider) }
+func lazyLabelers(in Inputs) func() *labeler.Table {
+	return lazyLabelersIn(context.Background(), in, nil, attacker.Outsider)
+}
 
 // lazyLabelersIn is lazyLabelers, which reads ifs in the attacker run table
-// at.
-func lazyLabelersIn(in Inputs, at attacker.Table) func() *labeler.Table {
+// at and the actions the steps before a step of actions/labeler run
+// through r (nil: none is known).
+func lazyLabelersIn(ctx context.Context, in Inputs, r *composite.Reader, at attacker.Table) func() *labeler.Table {
 	var once sync.Once
 	var t *labeler.Table
 	return func() *labeler.Table {
-		once.Do(func() { t = labelersIn(in, at) })
+		once.Do(func() { t = labelersIn(ctx, in, r, at) })
 		return t
 	}
 }
@@ -332,19 +335,56 @@ func lazyLabelersIn(in Inputs, at attacker.Table) func() *labeler.Table {
 // labelersOf are the steps of in that run actions/labeler on an
 // attacker's pull request, with the configurations of in.Root; a
 // configuration under Excluded is not read.
-func labelersOf(in Inputs) *labeler.Table { return labelersIn(in, attacker.Outsider) }
+func labelersOf(in Inputs) *labeler.Table {
+	return labelersIn(context.Background(), in, nil, attacker.Outsider)
+}
 
-// labelersIn is labelersOf, which reads ifs in the attacker run table at.
-func labelersIn(in Inputs, at attacker.Table) *labeler.Table {
+// labelersIn is labelersOf, which reads ifs in the attacker run table at
+// and the actions of the steps of a job through r (preStepOf).
+func labelersIn(ctx context.Context, in Inputs, r *composite.Reader, at attacker.Table) *labeler.Table {
 	var fs []calls.File
 	for _, x := range in.List {
 		if x.Workflow != nil || x.ActionMetadata != nil {
 			fs = append(fs, calls.File{Name: x.Name, Tree: x.Tree, Workflow: x.Workflow, Action: x.ActionMetadata})
 		}
 	}
-	return labeler.ReadIn(at, in.Repo, fs, in.Root, func(p facts.InputPath) bool {
+	return labeler.ReadWith(at, in.Repo, fs, in.Root, func(p facts.InputPath) bool {
 		return slices.ContainsFunc(in.Excluded, func(e Exclude) bool { return e.covers(p.String()) })
-	})
+	}, preStepOf(ctx, r))
+}
+
+// preStepOf is whether a uses step of a job runs an action that may have a
+// pre step, read through r: a docker:// uses runs no pre step; else the
+// step may, unless r reads the action of each reading of the uses
+// (action.definition, or an action.yml of the inputs) and none of the
+// actions it reads has a pre or a pre-entrypoint. A nil r knows no action.
+func preStepOf(ctx context.Context, r *composite.Reader) labeler.PreStep {
+	return func(s workflow.Step) bool {
+		if s.Uses.Status != workflow.Present {
+			return true
+		}
+		kind := s.Uses.Value.Kind
+		if kind == workflow.UsesFolded {
+			kind = s.Uses.Value.Folded
+		}
+		if kind == workflow.UsesDocker {
+			return false
+		}
+		if r == nil {
+			return true
+		}
+		x := r.Expand(ctx, &s, false)
+		if len(x.Unanswered) != 0 || len(x.Actions) == 0 || kind == workflow.UsesRemote && len(x.Actions) < len(s.Uses.Value.Actions()) {
+			return true // an action not known, or a reading with no action
+		}
+		return slices.ContainsFunc(x.Actions, func(a composite.Action) bool {
+			if a.Metadata == nil || a.Metadata.Runs.Status != workflow.Present {
+				return true
+			}
+			runs := a.Metadata.Runs.Value
+			return runs.Pre.Status != workflow.Absent || runs.PreEntrypoint.Status != workflow.Absent
+		})
+	}
 }
 
 // unreadCallsOf are the inputs not read or not valid that an input of in
@@ -1057,7 +1097,7 @@ func (d *dependentRuns) finish() []RunError {
 // gives the identities of its findings.
 func (p pass) runOn(ctx context.Context, x Input, in Inputs, callers func() *taint.Callers) (map[identity]bool, error) {
 	c := &RuleContext{input: x, tree: x.Tree, workflow: x.Workflow, action: x.ActionMetadata,
-		Resolver: p.rec, inputs: in, repo: in.Repo, access: newIR(x.Name.String(), x.Tree, x.Workflow, x.ActionMetadata).WithCallers(callers).WithLabelers(lazyLabelersIn(in, attacker.TableOf(p.barriers))).WithComposite(ctx, compositeReader(in, p.rec)).WithBarriers(p.barriers).RuleAccess(), run: p.st, rule: p.m.ID,
+		Resolver: p.rec, inputs: in, repo: in.Repo, access: newIR(x.Name.String(), x.Tree, x.Workflow, x.ActionMetadata).WithCallers(callers).WithLabelers(lazyLabelersIn(ctx, in, compositeReader(in, p.rec), attacker.TableOf(p.barriers))).WithComposite(ctx, compositeReader(in, p.rec)).WithBarriers(p.barriers).RuleAccess(), run: p.st, rule: p.m.ID,
 		pullRequestTarget: pullRequestTargetKinds(p.m, x.Workflow), appChecks: appChecksKinds(p.m, x.Workflow)}
 	err := check(ctx, p.rule, c)
 	c.done = true

@@ -278,7 +278,8 @@ func TestAutomaticLabelBypass(t *testing.T) {
 // the if; a Step that surely runs with a label that passes the if decides.
 func TestAutomaticLabelMayNotRun(t *testing.T) {
 	const labelerStep = "      - uses: actions/labeler@v5\n"
-	failure := strings.Replace(labelerYML, labelerStep, labelerStep+"        if: failure()\n", 1)
+	// a step before it that may fail the job: with none, failure() is false
+	failure := strings.Replace(labelerYML, labelerStep, "      - run: make\n"+labelerStep+"        if: failure()\n", 1)
 	guard := "      - uses: actions/checkout@v4\n        if: github.event.action == 'synchronize'\n        with:\n          ref: ${{ github.event.pull_request.head.sha }}\n"
 	head := "      - uses: actions/checkout@v4.2.2\n        if: github.event.action == 'opened'\n        with:\n          ref: ${{ github.event.pull_request.head.sha }}\n          allow-unsafe-pr-checkout: true\n"
 	mixed := strings.Replace(failure, labelerStep, guard+head+labelerStep, 1)
