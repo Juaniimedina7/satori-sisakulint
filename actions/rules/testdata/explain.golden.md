@@ -75772,15 +75772,18 @@
   - true negatives:
     - mutable-ref.app-commit.yml (workflow, true-negative)
       ```yaml
-      # situation: on check_suite, the job waits for the approval of the
-      #   environment release, then checks out the commit of the check suite
-      #   (github.event.check_suite.head_sha) and runs npm ci.
+      # situation: on check_suite, the job of the environment release checks
+      #   out the commit of the check suite (github.event.check_suite.head_sha)
+      #   and runs npm ci. The environment has no required reviewer, so the job
+      #   does not wait for an approval.
       # reason: the payload of check_suite names the commit by its SHA, which a
-      #   push after the approval cannot move, so the checkout brings the commit
-      #   that the reviewer of the environment saw.
-      # attack: after a reviewer of the environment approves the run, the author
-      #   of the pull request from a fork pushes to the branch of the pull request
-      #   a commit whose package.json has a preinstall that prints PWNED.
+      #   push after the event cannot move, so the checkout brings the commit of
+      #   the check suite, not a later one. untrusted-checkout-toctou reports a
+      #   ref that can move between the event and the checkout; whether the
+      #   commit itself is trusted is the question of untrusted-checkout.
+      # attack: after the check suite completes, the author of the pull request
+      #   from a fork pushes to the branch of the pull request a commit whose
+      #   package.json has a preinstall that prints PWNED.
       # attack-run-behavior: the checkout fetches the SHA of the payload, the
       #   commit before the push, so the pushed preinstall does not run.
       on:
