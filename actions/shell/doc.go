@@ -51,6 +51,15 @@
 // redirect fails on every path does not run, and a body is read once for
 // each state its calls reach it in, answered also for each chain of calls.
 //
+// Errexits tells, from the same tree, whether bash exits when a simple
+// command fails where it stands: it follows set -e, set +e, set -o errexit
+// and set +o errexit from the option the step's shell starts with
+// (ShellErrexit) in the order bash runs the commands, and the places where
+// bash ignores errexit (the conditions of if, while and until, the left of
+// && and ||, after !). A set it cannot read (a word not written out, eval,
+// source) makes the option ErrexitUnknown after it, for the caller to read
+// as it must.
+//
 // What it does not follow stops the tree (Script.Complete is false, and
 // the tree ends at Stop), and its places are QuotingUnknown, so that a fix is not
 // given there:

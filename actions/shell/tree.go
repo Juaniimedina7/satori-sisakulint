@@ -21,6 +21,9 @@ type Script struct {
 	// open quote, a heredoc not closed); bash refuses the line it cannot read
 	// to its end (VariableCodes)
 	unterminated bool
+	// negated: the pipelines (or the commands alone) after a !, whose
+	// status bash inverts
+	negated map[Command]bool
 }
 
 // Command is a command of a list: *Simple, *Compound, *FuncDef, *Pipeline,

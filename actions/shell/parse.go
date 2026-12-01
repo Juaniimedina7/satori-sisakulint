@@ -24,6 +24,7 @@ func parseWith(p *parser, s string, lx *lexed) *Script {
 	p.s, p.toks, p.end, p.err = s, toks, len(s), -1
 	sc := &Script{Complete: lx.complete, Stop: lx.stop, unterminated: lx.unterminated}
 	sc.List = p.list()
+	sc.negated = p.negated
 	if p.err < 0 && p.i < len(p.toks) {
 		p.err = p.toks[p.i].span.Start // a keyword or a ) with nothing to end
 	}
@@ -51,6 +52,7 @@ type parser struct {
 	err      int
 	depth    int
 	condEnds []int // condEnd for each token, found once
+	negated  map[Command]bool
 }
 
 func (p *parser) done() bool { return p.i >= len(p.toks) || p.err >= 0 }
@@ -163,9 +165,10 @@ func (p *parser) andOr() Command {
 }
 
 func (p *parser) pipeline() Command {
-	start, timed := p.i, false
+	start, timed, bang := p.i, false, false
 	for p.kw(p.i, "!") || p.kw(p.i, "time") {
 		t := p.kw(p.i, "time")
+		bang = bang || !t
 		timed = timed || t
 		p.i++
 		if t {
@@ -204,11 +207,18 @@ func (p *parser) pipeline() Command {
 		}
 		pl.Commands, pl.Stderr = append(pl.Commands, c), append(pl.Stderr, all)
 	}
-	if len(pl.Commands) == 1 {
-		return first
+	var out Command = first
+	if len(pl.Commands) > 1 {
+		pl.span = Span{first.Span().Start, pl.Commands[len(pl.Commands)-1].Span().End}
+		out = pl
 	}
-	pl.span = Span{first.Span().Start, pl.Commands[len(pl.Commands)-1].Span().End}
-	return pl
+	if bang {
+		if p.negated == nil {
+			p.negated = map[Command]bool{}
+		}
+		p.negated[out] = true
+	}
+	return out
 }
 
 func (p *parser) command() Command {
