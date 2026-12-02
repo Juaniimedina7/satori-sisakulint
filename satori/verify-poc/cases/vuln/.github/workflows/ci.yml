@@ -1,0 +1,8 @@
+# VULNERABLE: attacker-controlled issue title interpolated straight into run (code-injection)
+name: ci
+on: [issues]
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "title=${{ github.event.issue.title }}"

@@ -1,0 +1,10 @@
+# FIXED: title passed via env, quoted expansion -> no re-evaluation by the shell
+name: ci
+on: [issues]
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          TITLE: ${{ github.event.issue.title }}
+        run: echo "title=$TITLE"
