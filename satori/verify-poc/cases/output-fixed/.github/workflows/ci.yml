@@ -1,0 +1,13 @@
+# FIXED: heredoc delimiter keeps the title as one value (no extra output)
+name: ci
+on: [issues]
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    steps:
+      - id: gen
+        run: |
+          echo "TITLE<<SISAKU_EOF" >> "$GITHUB_OUTPUT"
+          echo "${{ github.event.issue.title }}" >> "$GITHUB_OUTPUT"
+          echo "SISAKU_EOF" >> "$GITHUB_OUTPUT"
+      - run: echo "SISAKU_OBS=${{ steps.gen.outputs.SISAKU_INJECTED }}"

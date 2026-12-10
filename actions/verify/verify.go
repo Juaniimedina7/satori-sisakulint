@@ -44,10 +44,18 @@ var strategies = map[string]strategy{
 	// a newline smuggles a second KEY=VALUE line into $GITHUB_ENV; a later step
 	// that reads $SISAKU_INJECTED prints the marker only if the var was injected.
 	"envvar-injection": {"pad\nSISAKU_INJECTED=" + CanaryToken, "benign-title", "SISAKU_OBS=" + CanaryToken},
+	// same newline smuggle but into $GITHUB_OUTPUT; a later step reading the
+	// injected step output reveals the marker.
+	"output-clobbering": {"pad\nSISAKU_INJECTED=" + CanaryToken, "benign-title", "SISAKU_OBS=" + CanaryToken},
+	// the attacker value is a directory added to $GITHUB_PATH; a later step that
+	// runs a bare command resolves it to a planted canary binary in that dir.
+	"envpath-injection": {"/tmp/.sisaku-bin", "/tmp/.sisaku-none", "SISAKU_OBS=" + CanaryToken},
 }
 
 // Classes lists the vulnerability classes Verify can prove today.
-func Classes() []string { return []string{"code-injection", "envvar-injection"} }
+func Classes() []string {
+	return []string{"code-injection", "envvar-injection", "output-clobbering", "envpath-injection"}
+}
 
 // Candidate is the minimum a sisakulint finding must supply to be verified.
 type Candidate struct {

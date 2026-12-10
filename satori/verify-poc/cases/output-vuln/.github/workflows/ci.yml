@@ -1,0 +1,10 @@
+# VULNERABLE: attacker title -> $GITHUB_OUTPUT; a newline injects an extra output
+name: ci
+on: [issues]
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    steps:
+      - id: gen
+        run: echo "TITLE=${{ github.event.issue.title }}" >> "$GITHUB_OUTPUT"
+      - run: echo "SISAKU_OBS=${{ steps.gen.outputs.SISAKU_INJECTED }}"

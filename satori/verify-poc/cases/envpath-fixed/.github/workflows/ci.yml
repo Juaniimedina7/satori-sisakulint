@@ -1,0 +1,13 @@
+# FIXED: do not write attacker input to $GITHUB_PATH
+name: ci
+on: [issues]
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          mkdir -p /tmp/.sisaku-bin
+          printf '#!/bin/sh\necho SISAKU_OBS=SISAKU_$((6*7))\n' > /tmp/.sisaku-bin/sisakutool
+          chmod +x /tmp/.sisaku-bin/sisakutool
+      - run: echo "title recorded, not added to PATH"
+      - run: sisakutool || echo "SISAKU_OBS=absent"

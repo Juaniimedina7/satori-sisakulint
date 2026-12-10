@@ -92,7 +92,9 @@ func main() {
 
 // scan runs sisakulint over root and returns its JSON report.
 func scan(bin, root string) (report, error) {
-	cmd := exec.Command(bin, "--root", root, "--rule", "code-injection,envvar-injection", "--format", "json")
+	cmd := exec.Command(bin, "--root", root,
+		"--rule", "code-injection,envvar-injection,output-clobbering,envpath-injection",
+		"--format", "json")
 	out, err := cmd.Output()
 	// sisakulint sets a non-zero exit code when it finds something; that is not
 	// a failure as long as it produced JSON.
@@ -117,7 +119,10 @@ func scan(bin, root string) (report, error) {
 func candidates(rep report, root string) []verify.Candidate {
 	seen := map[string]bool{}
 	var out []verify.Candidate
-	verifiable := map[string]bool{"code-injection": true, "envvar-injection": true}
+	verifiable := map[string]bool{
+		"code-injection": true, "envvar-injection": true,
+		"output-clobbering": true, "envpath-injection": true,
+	}
 	for _, f := range rep.Findings {
 		if !verifiable[f.Rule] {
 			continue

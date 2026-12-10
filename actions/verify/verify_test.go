@@ -149,3 +149,90 @@ func TestVerifyEnvvarInjection(t *testing.T) {
 		t.Fatalf("got outcome=%s control=%v fix=%v (%s)", r.Outcome, r.ControlFerd, r.FixHolds, r.Detail)
 	}
 }
+
+// gateCase runs the real act+Docker gate for one class and asserts a clean
+// VERIFIED (exploit fires, control clean, fix holds). Skips without act/docker.
+func gateCase(t *testing.T, class, vulnWF, fixedWF string) {
+	t.Helper()
+	if _, err := exec.LookPath("act"); err != nil {
+		t.Skip("act not on PATH")
+	}
+	dir := t.TempDir()
+	vuln := filepath.Join(dir, "vuln", ".github", "workflows")
+	fixed := filepath.Join(dir, "fixed", ".github", "workflows")
+	for _, d := range []string{vuln, fixed} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mustWrite(t, filepath.Join(vuln, "ci.yml"), vulnWF)
+	mustWrite(t, filepath.Join(fixed, "ci.yml"), fixedWF)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	r, err := Verify(ctx, Candidate{
+		WorkflowPath:      filepath.Join(vuln, "ci.yml"),
+		Event:             "issues",
+		Source:            "github.event.issue.title",
+		Class:             class,
+		FixedWorkflowPath: filepath.Join(fixed, "ci.yml"),
+	}, Options{})
+	if err != nil {
+		t.Skipf("runtime unavailable: %v", err)
+	}
+	if r.Outcome != Verified || r.ControlFerd || !r.FixHolds {
+		t.Fatalf("%s: outcome=%s control=%v fix=%v (%s)", class, r.Outcome, r.ControlFerd, r.FixHolds, r.Detail)
+	}
+}
+
+const outputVulnWF = `name: ci
+on: [issues]
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    steps:
+      - id: gen
+        run: echo "TITLE=${{ github.event.issue.title }}" >> "$GITHUB_OUTPUT"
+      - run: echo "SISAKU_OBS=${{ steps.gen.outputs.SISAKU_INJECTED }}"
+`
+const outputFixedWF = `name: ci
+on: [issues]
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    steps:
+      - id: gen
+        run: |
+          echo "TITLE<<SISAKU_EOF" >> "$GITHUB_OUTPUT"
+          echo "${{ github.event.issue.title }}" >> "$GITHUB_OUTPUT"
+          echo "SISAKU_EOF" >> "$GITHUB_OUTPUT"
+      - run: echo "SISAKU_OBS=${{ steps.gen.outputs.SISAKU_INJECTED }}"
+`
+const envpathVulnWF = `name: ci
+on: [issues]
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          mkdir -p /tmp/.sisaku-bin
+          printf '#!/bin/sh\necho SISAKU_OBS=SISAKU_$((6*7))\n' > /tmp/.sisaku-bin/sisakutool
+          chmod +x /tmp/.sisaku-bin/sisakutool
+      - run: echo "${{ github.event.issue.title }}" >> "$GITHUB_PATH"
+      - run: sisakutool || echo "SISAKU_OBS=absent"
+`
+const envpathFixedWF = `name: ci
+on: [issues]
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          mkdir -p /tmp/.sisaku-bin
+          printf '#!/bin/sh\necho SISAKU_OBS=SISAKU_$((6*7))\n' > /tmp/.sisaku-bin/sisakutool
+          chmod +x /tmp/.sisaku-bin/sisakutool
+      - run: echo "title recorded, not added to PATH"
+      - run: sisakutool || echo "SISAKU_OBS=absent"
+`
+
+func TestVerifyOutputClobbering(t *testing.T) { gateCase(t, "output-clobbering", outputVulnWF, outputFixedWF) }
+func TestVerifyEnvpathInjection(t *testing.T) { gateCase(t, "envpath-injection", envpathVulnWF, envpathFixedWF) }

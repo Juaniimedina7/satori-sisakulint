@@ -120,14 +120,20 @@ Nothing is filed on GitHub by the scan itself.
    triggering event from the workflow, and verifies each in Docker. Correctly
    skips step-output/matrix sources (not reproducible through an event).
 4. **in progress** — widen `actions/verify` to the other Integrity sinks.
-   **done: envvar-injection** (newline smuggles a KEY=VALUE into `$GITHUB_ENV`;
-   a later step reading the injected var reveals the canary; the heredoc-delimiter
-   fix holds). Next: argument/output injection, untrusted-checkout. Then
-   Confidentiality (secret-exfiltration, with a planted canary secret and a local
-   sink — needs network plumbing, see §3).
-   Note: envvar-injection reproduces only when a later step observes the injected
-   var; `satori-verify` reports not-reproduced otherwise (honest, like a job that
-   never reaches the sink).
+   **done (4 classes, all gate-tested):**
+   - `code-injection` — attacker value runs as code in `run:`.
+   - `envvar-injection` — newline smuggles a KEY=VALUE into `$GITHUB_ENV`.
+   - `output-clobbering` — same smuggle into `$GITHUB_OUTPUT`, read by a later step.
+   - `envpath-injection` — attacker dir added to `$GITHUB_PATH` hijacks a later
+     bare command (canary binary planted in that dir).
+   Each proves the exploit, a clean benign control, and that the canonical fix
+   holds (heredoc delimiter / not writing attacker input to the sink).
+   Next: argument injection, untrusted-checkout. Then Confidentiality
+   (secret-exfiltration, planted canary secret + local sink — needs network
+   plumbing, see §3).
+   Note: these reproduce only when a later step observes the injected effect;
+   `satori-verify` reports not-reproduced otherwise (honest, like a job that never
+   reaches the sink).
 5. `actions/recipe`: persist proven exploit/fix shapes, replay on new checkouts.
 6. `actions/online`: discovery loop over repos pushed <24h → feed the linter.
    This is what supplies the breadth: a single repo rarely has a reproducible
