@@ -61,33 +61,97 @@ func main() {
 		os.Exit(1)
 	}
 
+	fmt.Print(header(*root, *bin))
+
 	cands := candidates(rep, *root)
 	if len(cands) == 0 {
-		fmt.Println("no code-injection candidate with an attacker-controlled webhook source found")
+		fmt.Println(dim("  no reproducible candidate found — the code-injection findings here"))
+		fmt.Println(dim("  have step-output/matrix sources, which cannot be driven by an event."))
+		fmt.Println()
 		return
 	}
-	fmt.Printf("found %d candidate(s); verifying in Docker…\n\n", len(cands))
+	fmt.Printf("  %s candidate(s) from sisakulint → reproducing in Docker (act)\n\n", bold(fmt.Sprint(len(cands))))
 
-	var verified int
+	var nVer, nNot, nInc int
 	for _, c := range cands {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-		r, err := verify.Verify(ctx, c, verify.Options{Image: *image})
+		r, err := verify.Verify(ctx, c.Candidate, verify.Options{Image: *image})
 		cancel()
-		rel, _ := filepath.Rel(*root, c.WorkflowPath)
+		loc := fmt.Sprintf("%s:%d", c.File, c.Line)
 		if err != nil {
-			fmt.Printf("  ?  %-40s %s  (runtime error: %v)\n", rel, c.Source, err)
+			fmt.Printf("  %s  %-18s  %s\n", col(crimson, "✗ error   "), c.Class, loc)
+			fmt.Printf("              %s\n\n", dim("runtime: "+oneline(err.Error())))
 			continue
 		}
-		mark := map[verify.Outcome]string{verify.Verified: "✓ VERIFIED", verify.NotReproduced: "· not-repro", verify.Inconclusive: "? inconclus"}[r.Outcome]
-		fmt.Printf("  %s  %-18s  %-24s  %-26s  %s\n", mark, c.Class, rel, c.Source, r.Detail)
-		if r.Outcome == verify.Verified {
-			verified++
+		var tag, detail string
+		switch r.Outcome {
+		case verify.Verified:
+			nVer++
+			tag = col(green, "✓ VERIFIED")
+			detail = col(green, "exploit fired") + dim(" · control clean")
+		case verify.NotReproduced:
+			nNot++
+			tag = col(yellow, "· not repro")
+			detail = dim("exploit did not reach the sink in act")
+		default:
+			nInc++
+			tag = col(magenta, "? inconclus")
+			detail = dim(r.Detail)
 		}
+		fmt.Printf("  %s  %-18s  %s\n", tag, c.Class, dim(loc))
+		fmt.Printf("              %s\n", c.Source)
+		fmt.Printf("              %s\n\n", detail)
 	}
-	fmt.Printf("\n%d/%d verified\n", verified, len(cands))
-	if verified > 0 {
+
+	fmt.Println(dim("  ──────────────────────────────────────────────────────"))
+	fmt.Printf("  %s · %s · %s   %s\n\n",
+		col(green, fmt.Sprintf("%d verified", nVer)),
+		fmt.Sprintf("%d not reproduced", nNot),
+		fmt.Sprintf("%d inconclusive", nInc),
+		dim(fmt.Sprintf("(%d candidates)", len(cands))))
+	if nVer > 0 {
 		os.Exit(0)
 	}
+}
+
+// --- presentation ---------------------------------------------------------
+
+const (
+	green   = "32"
+	yellow  = "33"
+	magenta = "35"
+	crimson = "31"
+)
+
+var useColor = func() bool {
+	fi, _ := os.Stdout.Stat()
+	return os.Getenv("NO_COLOR") == "" && fi.Mode()&os.ModeCharDevice != 0
+}()
+
+func col(code, s string) string {
+	if !useColor {
+		return s
+	}
+	return "\033[" + code + "m" + s + "\033[0m"
+}
+func bold(s string) string {
+	if !useColor {
+		return s
+	}
+	return "\033[1m" + s + "\033[0m"
+}
+func dim(s string) string {
+	if !useColor {
+		return s
+	}
+	return "\033[2m" + s + "\033[0m"
+}
+func oneline(s string) string { return strings.ReplaceAll(strings.TrimSpace(s), "\n", " ") }
+
+func header(root, scanner string) string {
+	return fmt.Sprintf("\n  %s · dynamic workflow verification\n  %s\n\n",
+		bold("satori-verify"),
+		dim("repo "+root+"  ·  scanner "+scanner))
 }
 
 // scan runs sisakulint over root and returns its JSON report.
@@ -116,9 +180,16 @@ func scan(bin, root string) (report, error) {
 // github.event.* field — the part an attacker controls through the webhook and
 // that we can therefore craft an event for. Step-output / matrix sources are
 // real findings but not reproducible through an event payload, so we skip them.
-func candidates(rep report, root string) []verify.Candidate {
+// cand is a verify.Candidate plus display location.
+type cand struct {
+	verify.Candidate
+	File string // path relative to root, for display
+	Line int
+}
+
+func candidates(rep report, root string) []cand {
 	seen := map[string]bool{}
-	var out []verify.Candidate
+	var out []cand
 	verifiable := map[string]bool{
 		"code-injection": true, "envvar-injection": true,
 		"output-clobbering": true, "envpath-injection": true,
@@ -142,7 +213,11 @@ func candidates(rep report, root string) []verify.Candidate {
 			continue
 		}
 		seen[key] = true
-		out = append(out, verify.Candidate{WorkflowPath: wf, Event: ev, Source: src, Class: f.Rule})
+		out = append(out, cand{
+			Candidate: verify.Candidate{WorkflowPath: wf, Event: ev, Source: src, Class: f.Rule},
+			File:      f.Location.File.Input,
+			Line:      f.Location.Line,
+		})
 	}
 	return out
 }
