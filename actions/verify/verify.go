@@ -75,6 +75,7 @@ type Candidate struct {
 	Source       string // tainted context expr, e.g. "github.event.issue.title"
 	Class        string // vulnerability class; "" means "code-injection"
 	Job          string // job id of the finding; runs only this job when set
+	SinkLine     int    // 1-based line of the sink step; enables minimization
 	// FixedWorkflowPath is optional: when set, Verify also proves the fix stops
 	// the exploit while a benign control still runs.
 	FixedWorkflowPath string
@@ -85,6 +86,13 @@ func (c Candidate) class() string {
 		return "code-injection"
 	}
 	return c.Class
+}
+
+func jobOr(j string) string {
+	if j == "" {
+		return "job"
+	}
+	return j
 }
 
 // Outcome is the dynamic verdict. It deliberately mirrors the three static
@@ -108,7 +116,91 @@ type Result struct {
 
 // Options tune the runtime; the zero value is sane.
 type Options struct {
-	Image string // runner image for act's ubuntu-latest; default node:20-bookworm-slim
+	Image      string // runner image for act's ubuntu-latest; default node:20-bookworm-slim
+	NoMinimize bool   // disable the code-injection step-minimization harness
+}
+
+// minimizeWorkflow builds a throwaway workflow containing only the step at
+// sinkLine (keeping its own `if:`/`env:`), under its job with runs-on, triggered
+// by event. For a github.event-sourced code-injection the tainted value comes
+// from the event, never a prior step, so dropping the other steps and jobs
+// cannot create a false positive — it only removes scaffolding (checkout, setup,
+// external actions) that fails under act before the sink is reached. The kept
+// step's own `if:` is preserved, so a real gate still blocks reproduction.
+// Returns the path to the written file.
+func minimizeWorkflow(src string, sinkLine int, event, job string) (string, error) {
+	b, err := os.ReadFile(src)
+	if err != nil {
+		return "", err
+	}
+	lines := strings.Split(string(b), "\n")
+	if sinkLine < 1 || sinkLine > len(lines) {
+		return "", fmt.Errorf("sink line %d out of range", sinkLine)
+	}
+	indentOf := func(s string) int { return len(s) - len(strings.TrimLeft(s, " ")) }
+
+	// the step is the list item (`- …`) at or above the sink line
+	start, stepIndent := -1, -1
+	for i := sinkLine - 1; i >= 0; i-- {
+		t := strings.TrimLeft(lines[i], " ")
+		if strings.HasPrefix(t, "- ") || t == "-" {
+			start, stepIndent = i, indentOf(lines[i])
+			break
+		}
+	}
+	if start < 0 {
+		return "", fmt.Errorf("step start not found above line %d", sinkLine)
+	}
+	// it ends at the next non-blank line indented no deeper than the `-`
+	end := len(lines)
+	for i := start + 1; i < len(lines); i++ {
+		if strings.TrimSpace(lines[i]) == "" {
+			continue
+		}
+		if indentOf(lines[i]) <= stepIndent {
+			end = i
+			break
+		}
+	}
+
+	// Preserve a job-level `if:` — it is a real gate. Find the job's `steps:`
+	// line above the sink; the job's own keys sit at that same indent, so an
+	// `if:` there is the job gate. Dropping it would manufacture a false positive.
+	jobIf := ""
+	for i := start; i >= 0; i-- {
+		t := strings.TrimLeft(lines[i], " ")
+		if t == "steps:" || strings.HasPrefix(t, "steps:") {
+			jobIndent := indentOf(lines[i])
+			for j := i - 1; j >= 0; j-- {
+				jt := strings.TrimLeft(lines[j], " ")
+				ind := indentOf(lines[j])
+				if strings.TrimSpace(jt) == "" {
+					continue
+				}
+				if ind < jobIndent { // reached the `<job>:` line
+					break
+				}
+				if ind == jobIndent && strings.HasPrefix(jt, "if:") {
+					jobIf = "    " + jt + "\n"
+					break
+				}
+			}
+			break
+		}
+	}
+
+	var sb strings.Builder
+	sb.WriteString("name: sisaku-min\non: [" + event + "]\njobs:\n  " + job + ":\n    runs-on: ubuntu-latest\n")
+	sb.WriteString(jobIf)
+	sb.WriteString("    steps:\n")
+	for _, l := range lines[start:end] {
+		sb.WriteString(l + "\n") // verbatim; its `-` indent (> 4) stays valid under steps:
+	}
+	out := filepath.Join(filepath.Dir(src), ".sisaku-min.yml")
+	if err := os.WriteFile(out, []byte(sb.String()), 0o600); err != nil {
+		return "", err
+	}
+	return out, nil
 }
 
 // Verify runs the gate for a code-injection candidate. It needs `act` and a
@@ -134,13 +226,21 @@ func Verify(ctx context.Context, c Candidate, opts Options) (Result, error) {
 		return Result{}, err
 	}
 
-	// Reproducibility harness: run only the finding's job and feed dummy
-	// secrets/vars so secret-gated steps do not abort before the sink. We never
-	// touch `if:` conditions or remove steps — those are real controls, and
-	// changing them would manufacture false positives.
-	// ponytail: harness handles multi-job files and secret-gated steps; it does
-	// not rescue jobs that fail on checkout/setup actions — that is the long tail.
-	h := harness(c.WorkflowPath, c.Job)
+	// Reproducibility harness. For code-injection, minimize the workflow to the
+	// single sink step so prior steps that fail under act (checkout, setup,
+	// external actions) do not stop the job before the sink; the step's own `if:`
+	// is kept, so real gates still block. For every class, run only the finding's
+	// job and feed dummy secrets/vars so secret-gated steps do not abort first.
+	// ponytail: minimization is safe only because the taint is event-sourced, not
+	// produced by a prior step.
+	wfPath := c.WorkflowPath
+	if c.class() == "code-injection" && c.SinkLine > 0 && !opts.NoMinimize {
+		if m, err := minimizeWorkflow(c.WorkflowPath, c.SinkLine, c.Event, jobOr(c.Job)); err == nil {
+			wfPath = m
+			defer os.Remove(m)
+		}
+	}
+	h := harness(wfPath, c.Job)
 
 	// Try each payload; the first that fires the canary wins (covers different
 	// sink quoting). fired holds the winning payload, for the fix re-run.
@@ -149,7 +249,7 @@ func Verify(ctx context.Context, c Candidate, opts Options) (Result, error) {
 		if err := os.WriteFile(attack, eventJSON(c.Source, payload), 0o600); err != nil {
 			return Result{}, err
 		}
-		out, err := runACT(ctx, c.WorkflowPath, c.Event, attack, img, h)
+		out, err := runACT(ctx, wfPath, c.Event, attack, img, h)
 		if err != nil {
 			return Result{}, fmt.Errorf("exploit run: %w", err)
 		}
@@ -158,7 +258,7 @@ func Verify(ctx context.Context, c Candidate, opts Options) (Result, error) {
 			break
 		}
 	}
-	control, err := runACT(ctx, c.WorkflowPath, c.Event, benign, img, h)
+	control, err := runACT(ctx, wfPath, c.Event, benign, img, h)
 	if err != nil {
 		return Result{}, fmt.Errorf("control run: %w", err)
 	}

@@ -236,7 +236,7 @@ func candidates(rep report, root string) []cand {
 		}
 		seen[key] = true
 		out = append(out, cand{
-			Candidate: verify.Candidate{WorkflowPath: wf, Event: ev, Source: src, Class: f.Rule, Job: jobID(f.KeyPath)},
+			Candidate: verify.Candidate{WorkflowPath: wf, Event: ev, Source: src, Class: f.Rule, Job: jobID(f.KeyPath), SinkLine: f.Location.Line},
 			File:      f.Location.File.Input,
 			Line:      f.Location.Line,
 		})

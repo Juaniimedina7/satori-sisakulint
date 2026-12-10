@@ -330,3 +330,83 @@ func TestVerifyCodeInjectionSingleQuoted(t *testing.T) {
 		t.Fatalf("outcome=%s (%s); breakout payload should fire in single quotes", r.Outcome, r.Detail)
 	}
 }
+
+// a prior `uses:` step that fails under act would stop the job before the sink;
+// minimization (keyed on SinkLine) keeps only the sink step so it still verifies.
+const priorUsesVulnWF = `name: ci
+on: [issues]
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v2
+      - uses: some/nonexistent-action@v9
+      - run: echo 'title=${{ github.event.issue.title }}'
+`
+
+func TestVerifyMinimizePriorUses(t *testing.T) {
+	if _, err := exec.LookPath("act"); err != nil {
+		t.Skip("act not on PATH")
+	}
+	dir := t.TempDir()
+	wfDir := filepath.Join(dir, ".github", "workflows")
+	if err := os.MkdirAll(wfDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	wf := filepath.Join(wfDir, "ci.yml")
+	mustWrite(t, wf, priorUsesVulnWF)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	r, err := Verify(ctx, Candidate{
+		WorkflowPath: wf,
+		Event:        "issues",
+		Source:       "github.event.issue.title",
+		Class:        "code-injection",
+		Job:          "triage",
+		SinkLine:     9, // the `- run:` sink line
+	}, Options{})
+	if err != nil {
+		t.Skipf("runtime unavailable: %v", err)
+	}
+	if r.Outcome != Verified {
+		t.Fatalf("outcome=%s (%s); minimization should reach the sink past failing uses", r.Outcome, r.Detail)
+	}
+}
+
+// a job-level if: that gates the job out must be preserved by minimization, so
+// a gated (non-exploitable) workflow is NOT reported as verified.
+const jobGatedVulnWF = `name: ci
+on: [issues]
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    if: ${{ github.event.issue.title == 'SISAKU_NEVER_MATCHES' }}
+    steps:
+      - uses: actions/checkout@v2
+      - run: echo 'title=${{ github.event.issue.title }}'
+`
+
+func TestVerifyMinimizeKeepsJobIf(t *testing.T) {
+	if _, err := exec.LookPath("act"); err != nil {
+		t.Skip("act not on PATH")
+	}
+	dir := t.TempDir()
+	wfDir := filepath.Join(dir, ".github", "workflows")
+	if err := os.MkdirAll(wfDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	wf := filepath.Join(wfDir, "ci.yml")
+	mustWrite(t, wf, jobGatedVulnWF)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	r, err := Verify(ctx, Candidate{
+		WorkflowPath: wf, Event: "issues", Source: "github.event.issue.title",
+		Class: "code-injection", Job: "triage", SinkLine: 9,
+	}, Options{})
+	if err != nil {
+		t.Skipf("runtime unavailable: %v", err)
+	}
+	if r.Outcome == Verified {
+		t.Fatalf("job if: gate was bypassed — false positive (%s)", r.Detail)
+	}
+}
