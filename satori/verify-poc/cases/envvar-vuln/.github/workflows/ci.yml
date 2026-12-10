@@ -1,0 +1,9 @@
+# VULNERABLE: attacker title written to $GITHUB_ENV; a newline smuggles a new var
+name: ci
+on: [issues]
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "TITLE=${{ github.event.issue.title }}" >> "$GITHUB_ENV"
+      - run: echo "SISAKU_OBS=$SISAKU_INJECTED"

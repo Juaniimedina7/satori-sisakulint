@@ -1,0 +1,12 @@
+# FIXED: heredoc with a delimiter keeps the whole title as one value (no new var)
+name: ci
+on: [issues]
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "TITLE<<SISAKU_EOF" >> "$GITHUB_ENV"
+          echo "${{ github.event.issue.title }}" >> "$GITHUB_ENV"
+          echo "SISAKU_EOF" >> "$GITHUB_ENV"
+      - run: echo "SISAKU_OBS=$SISAKU_INJECTED"

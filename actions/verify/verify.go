@@ -12,6 +12,7 @@ package verify
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -19,23 +20,51 @@ import (
 	"strings"
 )
 
-// Canary: the payload embeds a command substitution whose EVALUATED form
-// (CanaryToken) never appears in the literal payload. Seeing the token in the
-// job log proves the shell executed attacker text, not merely echoed it.
+// CanaryToken is the evaluated marker. A payload is built so this string only
+// appears in the job log when attacker input actually took effect (ran as code,
+// or injected an env var observed by a later step), never from a mere echo of
+// the literal payload.
 const (
-	CanaryToken   = "SISAKU_42"
-	canaryPayload = `x$(echo SISAKU_$((6*7)))x`
-	defaultImage  = "node:20-bookworm-slim"
+	CanaryToken  = "SISAKU_42"
+	defaultImage = "node:20-bookworm-slim"
 )
+
+// strategy is the per-class recipe: the value injected into the source for the
+// exploit, the benign value for the control, and the log substring that proves
+// the exploit fired.
+type strategy struct {
+	attack string
+	benign string
+	oracle string
+}
+
+var strategies = map[string]strategy{
+	// classic command substitution: $(( )) evaluates 6*7 only if the shell ran it.
+	"code-injection": {`x$(echo SISAKU_$((6*7)))x`, "benign-title", CanaryToken},
+	// a newline smuggles a second KEY=VALUE line into $GITHUB_ENV; a later step
+	// that reads $SISAKU_INJECTED prints the marker only if the var was injected.
+	"envvar-injection": {"pad\nSISAKU_INJECTED=" + CanaryToken, "benign-title", "SISAKU_OBS=" + CanaryToken},
+}
+
+// Classes lists the vulnerability classes Verify can prove today.
+func Classes() []string { return []string{"code-injection", "envvar-injection"} }
 
 // Candidate is the minimum a sisakulint finding must supply to be verified.
 type Candidate struct {
 	WorkflowPath string // path to the .github/workflows/*.yml to run
 	Event        string // triggering event, e.g. "issues", "issue_comment"
 	Source       string // tainted context expr, e.g. "github.event.issue.title"
+	Class        string // vulnerability class; "" means "code-injection"
 	// FixedWorkflowPath is optional: when set, Verify also proves the fix stops
 	// the exploit while a benign control still runs.
 	FixedWorkflowPath string
+}
+
+func (c Candidate) class() string {
+	if c.Class == "" {
+		return "code-injection"
+	}
+	return c.Class
 }
 
 // Outcome is the dynamic verdict. It deliberately mirrors the three static
@@ -65,6 +94,10 @@ type Options struct {
 // Verify runs the gate for a code-injection candidate. It needs `act` and a
 // reachable Docker daemon on PATH; the caller sets DOCKER_HOST if needed.
 func Verify(ctx context.Context, c Candidate, opts Options) (Result, error) {
+	st, ok := strategies[c.class()]
+	if !ok {
+		return Result{}, fmt.Errorf("verify: unknown class %q", c.class())
+	}
 	img := opts.Image
 	if img == "" {
 		img = defaultImage
@@ -77,10 +110,10 @@ func Verify(ctx context.Context, c Candidate, opts Options) (Result, error) {
 
 	attack := filepath.Join(dir, "attack.json")
 	benign := filepath.Join(dir, "benign.json")
-	if err := os.WriteFile(attack, eventJSON(c.Source, canaryPayload), 0o600); err != nil {
+	if err := os.WriteFile(attack, eventJSON(c.Source, st.attack), 0o600); err != nil {
 		return Result{}, err
 	}
-	if err := os.WriteFile(benign, eventJSON(c.Source, "benign-title"), 0o600); err != nil {
+	if err := os.WriteFile(benign, eventJSON(c.Source, st.benign), 0o600); err != nil {
 		return Result{}, err
 	}
 
@@ -94,8 +127,8 @@ func Verify(ctx context.Context, c Candidate, opts Options) (Result, error) {
 	}
 
 	r := Result{
-		ExploitFerd: strings.Contains(exploit, CanaryToken),
-		ControlFerd: strings.Contains(control, CanaryToken),
+		ExploitFerd: strings.Contains(exploit, st.oracle),
+		ControlFerd: strings.Contains(control, st.oracle),
 	}
 	switch {
 	case r.ExploitFerd && r.ControlFerd:
@@ -112,7 +145,7 @@ func Verify(ctx context.Context, c Candidate, opts Options) (Result, error) {
 		if err != nil {
 			return r, fmt.Errorf("fix run: %w", err)
 		}
-		r.FixHolds = !strings.Contains(fixed, CanaryToken)
+		r.FixHolds = !strings.Contains(fixed, st.oracle)
 		if r.FixHolds {
 			r.Detail += "; fix stops the exploit"
 		} else {
@@ -135,8 +168,11 @@ func eventJSON(source, value string) []byte {
 	return []byte(`{"action":"opened",` + nested[1:])
 }
 
+// quote returns a valid JSON string literal (escapes quotes, backslashes and
+// newlines — the latter matters for the envvar-injection payload).
 func quote(v string) string {
-	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(v) + `"`
+	b, _ := json.Marshal(v)
+	return string(b)
 }
 
 // runACT executes one job in Docker via act and returns the combined log.

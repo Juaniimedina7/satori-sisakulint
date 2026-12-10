@@ -79,7 +79,7 @@ func main() {
 			continue
 		}
 		mark := map[verify.Outcome]string{verify.Verified: "✓ VERIFIED", verify.NotReproduced: "· not-repro", verify.Inconclusive: "? inconclus"}[r.Outcome]
-		fmt.Printf("  %s  %-28s  %-26s  %s\n", mark, rel, c.Source, r.Detail)
+		fmt.Printf("  %s  %-18s  %-24s  %-26s  %s\n", mark, c.Class, rel, c.Source, r.Detail)
 		if r.Outcome == verify.Verified {
 			verified++
 		}
@@ -92,7 +92,7 @@ func main() {
 
 // scan runs sisakulint over root and returns its JSON report.
 func scan(bin, root string) (report, error) {
-	cmd := exec.Command(bin, "--root", root, "--rule", "code-injection", "--format", "json")
+	cmd := exec.Command(bin, "--root", root, "--rule", "code-injection,envvar-injection", "--format", "json")
 	out, err := cmd.Output()
 	// sisakulint sets a non-zero exit code when it finds something; that is not
 	// a failure as long as it produced JSON.
@@ -117,8 +117,9 @@ func scan(bin, root string) (report, error) {
 func candidates(rep report, root string) []verify.Candidate {
 	seen := map[string]bool{}
 	var out []verify.Candidate
+	verifiable := map[string]bool{"code-injection": true, "envvar-injection": true}
 	for _, f := range rep.Findings {
-		if f.Rule != "code-injection" {
+		if !verifiable[f.Rule] {
 			continue
 		}
 		src := eventRe.FindString(f.SpanText)
@@ -131,12 +132,12 @@ func candidates(rep report, root string) []verify.Candidate {
 		if ev == "" {
 			continue
 		}
-		key := wf + "|" + src
+		key := f.Rule + "|" + wf + "|" + src
 		if seen[key] {
 			continue
 		}
 		seen[key] = true
-		out = append(out, verify.Candidate{WorkflowPath: wf, Event: ev, Source: src})
+		out = append(out, verify.Candidate{WorkflowPath: wf, Event: ev, Source: src, Class: f.Rule})
 	}
 	return out
 }
