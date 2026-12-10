@@ -46,6 +46,19 @@ type finding struct {
 		ControlledOn []string `json:"controlled_on"`
 	} `json:"args"`
 	SpanText string `json:"span_text"`
+	KeyPath  string `json:"key_path"` // e.g. "jobs.triage.steps[0].run"
+}
+
+// jobID extracts the job id from a finding's key_path ("jobs.<id>.…").
+func jobID(keyPath string) string {
+	rest := strings.TrimPrefix(keyPath, "jobs.")
+	if rest == keyPath {
+		return ""
+	}
+	if i := strings.IndexByte(rest, '.'); i >= 0 {
+		return rest[:i]
+	}
+	return rest
 }
 
 var eventRe = regexp.MustCompile(`github\.event\.[A-Za-z0-9_.]+`)
@@ -223,7 +236,7 @@ func candidates(rep report, root string) []cand {
 		}
 		seen[key] = true
 		out = append(out, cand{
-			Candidate: verify.Candidate{WorkflowPath: wf, Event: ev, Source: src, Class: f.Rule},
+			Candidate: verify.Candidate{WorkflowPath: wf, Event: ev, Source: src, Class: f.Rule, Job: jobID(f.KeyPath)},
 			File:      f.Location.File.Input,
 			Line:      f.Location.Line,
 		})

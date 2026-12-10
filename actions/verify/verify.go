@@ -17,6 +17,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 )
 
@@ -63,6 +64,7 @@ type Candidate struct {
 	Event        string // triggering event, e.g. "issues", "issue_comment"
 	Source       string // tainted context expr, e.g. "github.event.issue.title"
 	Class        string // vulnerability class; "" means "code-injection"
+	Job          string // job id of the finding; runs only this job when set
 	// FixedWorkflowPath is optional: when set, Verify also proves the fix stops
 	// the exploit while a benign control still runs.
 	FixedWorkflowPath string
@@ -125,11 +127,19 @@ func Verify(ctx context.Context, c Candidate, opts Options) (Result, error) {
 		return Result{}, err
 	}
 
-	exploit, err := runACT(ctx, c.WorkflowPath, c.Event, attack, img)
+	// Reproducibility harness: run only the finding's job and feed dummy
+	// secrets/vars so secret-gated steps do not abort before the sink. We never
+	// touch `if:` conditions or remove steps — those are real controls, and
+	// changing them would manufacture false positives.
+	// ponytail: harness handles multi-job files and secret-gated steps; it does
+	// not rescue jobs that fail on checkout/setup actions — that is the long tail.
+	h := harness(c.WorkflowPath, c.Job)
+
+	exploit, err := runACT(ctx, c.WorkflowPath, c.Event, attack, img, h)
 	if err != nil {
 		return Result{}, fmt.Errorf("exploit run: %w", err)
 	}
-	control, err := runACT(ctx, c.WorkflowPath, c.Event, benign, img)
+	control, err := runACT(ctx, c.WorkflowPath, c.Event, benign, img, h)
 	if err != nil {
 		return Result{}, fmt.Errorf("control run: %w", err)
 	}
@@ -149,7 +159,7 @@ func Verify(ctx context.Context, c Candidate, opts Options) (Result, error) {
 
 	// Fix proof: a fix is accepted only when the exploit stops firing against it.
 	if r.Outcome == Verified && c.FixedWorkflowPath != "" {
-		fixed, err := runACT(ctx, c.FixedWorkflowPath, c.Event, attack, img)
+		fixed, err := runACT(ctx, c.FixedWorkflowPath, c.Event, attack, img, h)
 		if err != nil {
 			return r, fmt.Errorf("fix run: %w", err)
 		}
@@ -192,18 +202,54 @@ func quote(v string) string {
 	return string(b)
 }
 
+// runOpts is the reproducibility harness for an act run: the job to run and the
+// dummy secret/var flags for steps gated on them.
+type runOpts struct {
+	job   string
+	flags []string // extra act args, e.g. -s NAME=dummy
+}
+
+var ctxRe = regexp.MustCompile(`\b(secrets|vars)\.([A-Za-z_][A-Za-z0-9_]*)`)
+
+// harness scans the workflow for referenced secrets/vars and returns the act
+// flags that supply dummy values for them, plus the job to isolate.
+func harness(workflow, job string) runOpts {
+	o := runOpts{job: job}
+	b, err := os.ReadFile(workflow)
+	if err != nil {
+		return o
+	}
+	seen := map[string]bool{}
+	for _, m := range ctxRe.FindAllStringSubmatch(string(b), -1) {
+		kind, name := m[1], m[2]
+		if name == "GITHUB_TOKEN" || seen[kind+name] {
+			continue
+		}
+		seen[kind+name] = true
+		flag := "-s"
+		if kind == "vars" {
+			flag = "--var"
+		}
+		o.flags = append(o.flags, flag, name+"=sisaku-dummy")
+	}
+	return o
+}
+
 // runACT executes one job in Docker via act and returns the combined log.
 // --container-daemon-socket - stops act from bind-mounting the docker socket
 // (colima's socket path is not mountable).
-func runACT(ctx context.Context, workflow, event, eventFile, image string) (string, error) {
-	cmd := exec.CommandContext(ctx, "act", event,
-		"-W", workflow,
-		"-e", eventFile,
-		"-P", "ubuntu-latest="+image,
+func runACT(ctx context.Context, workflow, event, eventFile, image string, o runOpts) (string, error) {
+	args := []string{event, "-W", workflow, "-e", eventFile,
+		"-P", "ubuntu-latest=" + image,
 		"--pull=false",
 		"--container-architecture", "linux/amd64",
 		"--container-daemon-socket", "-",
-	)
+	}
+	if o.job != "" {
+		args = append(args, "-j", o.job)
+	}
+	args = append(args, o.flags...)
+	cmd := exec.CommandContext(ctx, "act", args...)
 	out, err := cmd.CombinedOutput()
 	// act exits non-zero when a job fails; that is not a harness error, the log
 	// still carries the oracle. Only a start-up failure (act/docker missing)

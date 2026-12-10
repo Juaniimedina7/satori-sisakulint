@@ -16,11 +16,12 @@
 # this script surfaces the reproducible ones and the candidates worth a look.
 set -uo pipefail
 
-LIMIT=15 PER=10 KEEP=0
+LIMIT=15 PER=30 PAGES=1 KEEP=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --limit) LIMIT="$2"; shift 2;;
     --per-pattern) PER="$2"; shift 2;;
+    --pages) PAGES="$2"; shift 2;;
     --keep) KEEP=1; shift;;
     *) echo "unknown arg: $1" >&2; exit 2;;
   esac
@@ -47,13 +48,18 @@ echo "  online-scan · discover + verify workflow vulnerabilities"
 echo "  searching GitHub for attacker-controlled sources in .github/workflows..."
 echo
 
-# 1) discover: collect "repo<TAB>path" pairs, deduped
+# 1) discover: collect "repo<TAB>path" pairs. sort=indexed biases toward
+# recently-changed files (the "fresh pushes" angle); paging adds volume. Code
+# search is capped at 10 req/min and ~1000 results, so pace and bound.
 pairs_file="$(mktemp)"
 for p in "${PATTERNS[@]}"; do
-  gh api -X GET search/code \
-    -f q="\"$p\" path:.github/workflows" -f per_page="$PER" --jq \
-    '.items[] | "\(.repository.full_name)\t\(.path)"' 2>/dev/null
-  sleep 6   # code search allows ~10 requests/min
+  for page in $(seq 1 "$PAGES"); do
+    gh api -X GET search/code \
+      -f q="\"$p\" path:.github/workflows" -f per_page="$PER" -f page="$page" \
+      -f sort=indexed -f order=desc --jq \
+      '.items[] | "\(.repository.full_name)\t\(.path)"' 2>/dev/null
+    sleep 7   # stay under the ~10 req/min code-search limit
+  done
 done \
   | grep -E "^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$(printf '\t')" \
   | awk -F'\t' '!seen[$1]++' > "$pairs_file"   # keep valid pairs, one per repo
