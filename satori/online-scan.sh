@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# online-scan: a scrappy discovery loop (the actions/online idea as a script).
+# It searches GitHub for workflows that interpolate an attacker-controlled
+# webhook field, then runs satori-verify on each to prove which are really
+# exploitable in Docker. Needs: gh (authenticated), docker (e.g. colima), act.
+#
+#   satori/online-scan.sh [--limit N] [--per-pattern N] [--keep]
+#
+#   --limit N        stop after N repositories      (default 15)
+#   --per-pattern N  code-search hits per pattern   (default 10)
+#   --keep           keep the fetched workflow files (default: temp, cleaned)
+#
+# Honest note: most real workflows report `not reproduced` because the job does
+# not reach the vulnerable step under act (missing checkout/secrets/conditions).
+# A reliable full pass needs the job-dependency harness (docs/SATORI-PORT.md);
+# this script surfaces the reproducible ones and the candidates worth a look.
+set -uo pipefail
+
+LIMIT=15 PER=10 KEEP=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --limit) LIMIT="$2"; shift 2;;
+    --per-pattern) PER="$2"; shift 2;;
+    --keep) KEEP=1; shift;;
+    *) echo "unknown arg: $1" >&2; exit 2;;
+  esac
+done
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"   # repo root
+SIS="$HERE/sisakulint" VER="$HERE/satori-verify"
+for b in "$SIS" "$VER"; do
+  [ -x "$b" ] || { echo "missing binary: $b  (run: go build -o ${b##*/} ./cmd/${b##*/})"; exit 1; }
+done
+command -v gh  >/dev/null || { echo "gh not found"; exit 1; }
+command -v act >/dev/null || { echo "act not found"; exit 1; }
+
+# attacker-controlled webhook fields that flow into run: steps
+PATTERNS=(
+  'github.event.issue.title'          'github.event.issue.body'
+  'github.event.comment.body'         'github.event.pull_request.title'
+  'github.event.pull_request.body'    'github.event.pull_request.head.ref'
+  'github.event.discussion.title'     'github.event.discussion.body'
+)
+
+echo
+echo "  online-scan · discover + verify workflow vulnerabilities"
+echo "  searching GitHub for attacker-controlled sources in .github/workflows..."
+echo
+
+# 1) discover: collect "repo<TAB>path" pairs, deduped
+pairs_file="$(mktemp)"
+for p in "${PATTERNS[@]}"; do
+  gh api -X GET search/code \
+    -f q="\"$p\" path:.github/workflows" -f per_page="$PER" --jq \
+    '.items[] | "\(.repository.full_name)\t\(.path)"' 2>/dev/null
+  sleep 6   # code search allows ~10 requests/min
+done \
+  | grep -E "^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$(printf '\t')" \
+  | awk -F'\t' '!seen[$1]++' > "$pairs_file"   # keep valid pairs, one per repo
+
+total=$(wc -l < "$pairs_file" | tr -d ' ')
+echo "  discovered $total candidate workflow file(s); verifying up to ${LIMIT}..."
+echo
+
+# 2) verify: fetch each workflow into an isolated root and run satori-verify
+work="$(mktemp -d)"; n=0 vrepos=()
+nver=0 nnot=0 nnc=0
+while IFS=$'\t' read -r repo path; do
+  [ "$n" -ge "$LIMIT" ] && break
+  n=$((n+1))
+  d="$work/$n/.github/workflows"; mkdir -p "$d"
+  # fetch the one workflow file; one gentle retry on a transient/rate-limit miss
+  fetch() { gh api "repos/$repo/contents/$path" --jq '.content' 2>/dev/null | base64 -d > "$d/wf.yml" 2>/dev/null; }
+  fetch || { sleep 5; fetch; }
+  if [ ! -s "$d/wf.yml" ]; then
+    printf "  [%2d/%d] %-45s skip (fetch failed / rate limit)\n" "$n" "$LIMIT" "$repo"; sleep 1; continue
+  fi
+  sleep 1   # stay under the secondary rate limit
+  out="$("$VER" --root "$work/$n" --sisakulint "$SIS" 2>/dev/null)"
+  if   grep -q '✓ VERIFIED' <<<"$out"; then
+    v=$(grep -c '✓ VERIFIED' <<<"$out"); nver=$((nver+v)); vrepos+=("$repo  ($path)")
+    printf "  [%2d/%d] %-45s \033[32m✓ %d VERIFIED\033[0m\n" "$n" "$LIMIT" "$repo" "$v"
+  elif grep -q 'not repro' <<<"$out"; then
+    nnot=$((nnot+1)); printf "  [%2d/%d] %-45s \033[33m· not reproduced\033[0m\n" "$n" "$LIMIT" "$repo"
+  else
+    nnc=$((nnc+1));  printf "  [%2d/%d] %-45s no candidate\n" "$n" "$LIMIT" "$repo"
+  fi
+done < "$pairs_file"
+
+echo
+echo "  ──────────────────────────────────────────────────────"
+printf "  \033[32m%d verified\033[0m · %d not reproduced · %d no candidate   (%d scanned)\n" \
+  "$nver" "$nnot" "$nnc" "$n"
+if [ "${#vrepos[@]}" -gt 0 ]; then
+  echo; echo "  VERIFIED — worth reporting:"
+  printf '    • %s\n' "${vrepos[@]}"
+fi
+echo
+
+[ "$KEEP" = 1 ] && echo "  fetched workflows kept in: $work" || rm -rf "$work"
+rm -f "$pairs_file"
