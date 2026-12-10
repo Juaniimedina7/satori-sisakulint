@@ -18,3 +18,8 @@ dist/
 .entire/
 .agents/
 docs/superpowers/plans/
+
+# satori online-scan output
+online-scan-manifest.tsv
+sisakulint
+satori-verify

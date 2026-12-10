@@ -68,9 +68,14 @@ total=$(wc -l < "$pairs_file" | tr -d ' ')
 echo "  discovered $total candidate workflow file(s); verifying up to ${LIMIT}..."
 echo
 
-# 2) verify: fetch each workflow into an isolated root and run satori-verify
+# 2) verify: fetch each workflow into an isolated root and run satori-verify.
+# manifest.tsv maps every scanned index -> repo, path, verdict, local dir, so
+# any result (verified or not) is traceable back to its repository.
 work="$(mktemp -d)"; n=0 vrepos=()
 nver=0 nnot=0 nnc=0
+manifest="$work/manifest.tsv"
+printf 'idx\trepo\tpath\tverdict\tdir\n' > "$manifest"
+record() { printf '%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" "$5" >> "$manifest"; }
 while IFS=$'\t' read -r repo path; do
   [ "$n" -ge "$LIMIT" ] && break
   n=$((n+1))
@@ -79,17 +84,22 @@ while IFS=$'\t' read -r repo path; do
   fetch() { gh api "repos/$repo/contents/$path" --jq '.content' 2>/dev/null | base64 -d > "$d/wf.yml" 2>/dev/null; }
   fetch || { sleep 5; fetch; }
   if [ ! -s "$d/wf.yml" ]; then
-    printf "  [%2d/%d] %-45s skip (fetch failed / rate limit)\n" "$n" "$LIMIT" "$repo"; sleep 1; continue
+    printf "  [%2d/%d] %-45s skip (fetch failed / rate limit)\n" "$n" "$LIMIT" "$repo"
+    record "$n" "$repo" "$path" "fetch-failed" "$work/$n"; sleep 1; continue
   fi
   sleep 1   # stay under the secondary rate limit
   out="$("$VER" --root "$work/$n" --sisakulint "$SIS" 2>/dev/null)"
   if   grep -q '✓ VERIFIED' <<<"$out"; then
-    v=$(grep -c '✓ VERIFIED' <<<"$out"); nver=$((nver+v)); vrepos+=("$repo  ($path)")
+    v=$(grep -c '✓ VERIFIED' <<<"$out"); nver=$((nver+v))
+    vrepos+=("$repo  ($path)  →  $work/$n")
+    record "$n" "$repo" "$path" "verified" "$work/$n"
     printf "  [%2d/%d] %-45s \033[32m✓ %d VERIFIED\033[0m\n" "$n" "$LIMIT" "$repo" "$v"
   elif grep -q 'not repro' <<<"$out"; then
-    nnot=$((nnot+1)); printf "  [%2d/%d] %-45s \033[33m· not reproduced\033[0m\n" "$n" "$LIMIT" "$repo"
+    nnot=$((nnot+1)); record "$n" "$repo" "$path" "not-reproduced" "$work/$n"
+    printf "  [%2d/%d] %-45s \033[33m· not reproduced\033[0m\n" "$n" "$LIMIT" "$repo"
   else
-    nnc=$((nnc+1));  printf "  [%2d/%d] %-45s no candidate\n" "$n" "$LIMIT" "$repo"
+    nnc=$((nnc+1)); record "$n" "$repo" "$path" "no-candidate" "$work/$n"
+    printf "  [%2d/%d] %-45s no candidate\n" "$n" "$LIMIT" "$repo"
   fi
 done < "$pairs_file"
 
@@ -98,9 +108,12 @@ echo "  ────────────────────────
 printf "  \033[32m%d verified\033[0m · %d not reproduced · %d no candidate   (%d scanned)\n" \
   "$nver" "$nnot" "$nnc" "$n"
 if [ "${#vrepos[@]}" -gt 0 ]; then
-  echo; echo "  VERIFIED — worth reporting:"
+  echo; echo "  VERIFIED — true positives to report:"
   printf '    • %s\n' "${vrepos[@]}"
 fi
+# the manifest is the reportable record (repo ↔ verdict ↔ evidence dir)
+cp "$manifest" "$HERE/online-scan-manifest.tsv" 2>/dev/null \
+  && echo && echo "  manifest (repo ↔ verdict ↔ evidence): $HERE/online-scan-manifest.tsv"
 echo
 
 [ "$KEEP" = 1 ] && echo "  fetched workflows kept in: $work" || rm -rf "$work"
