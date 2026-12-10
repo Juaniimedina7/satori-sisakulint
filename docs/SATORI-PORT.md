@@ -111,13 +111,36 @@ Nothing is filed on GitHub by the scan itself.
 ## 6. Build order (lazy: prove one class, then widen)
 
 1. **done** — `satori/verify-poc/`: dynamic gate for `code-injection`, VERIFIED.
-2. `actions/verify` (Go): consume a sisakulint `Report` finding → drive the gate
-   → emit a verdict. Start with `code-injection` only.
-3. Widen to the other Integrity sinks, then Confidentiality (secret exfil).
-4. `actions/recipe`: persist proven exploit/fix shapes, replay on new checkouts.
-5. `actions/online`: discovery loop over repos pushed <24h → feed the linter.
-6. `actions/satori`: publish verified findings + owner contact.
-7. (later) bounded AI lane to rank candidates / propose payloads; `evolve`.
+2. **done** — `actions/verify` (Go): `Verify(Candidate)` drives the act+Docker
+   gate → `verified | not-reproduced | inconclusive`, with optional fix proof.
+   Tests incl. the real gate pass.
+3. **done** — `cmd/satori-verify`: wires sisakulint's JSON `Report` into the
+   gate. Runs the linter over a repo, extracts the `code-injection` findings
+   whose source is an attacker-controlled `github.event.*` field, reads the
+   triggering event from the workflow, and verifies each in Docker. Correctly
+   skips step-output/matrix sources (not reproducible through an event).
+4. **next** — widen `actions/verify` to the other Integrity sinks
+   (argument/env/output injection, untrusted-checkout), then Confidentiality
+   (secret-exfiltration, with a planted canary secret).
+5. `actions/recipe`: persist proven exploit/fix shapes, replay on new checkouts.
+6. `actions/online`: discovery loop over repos pushed <24h → feed the linter.
+   This is what supplies the breadth: a single repo rarely has a reproducible
+   `github.event.*→run`, but scanning thousands (as JSSpector does) surfaces them.
+7. `actions/satori`: publish verified findings + owner contact (reuse JSSpector's
+   `satori-v2` path).
+8. (later) bounded AI lane to rank candidates / propose payloads; `evolve`.
+
+### Using cmd/satori-verify today
+
+```bash
+go build -o sisakulint ./cmd/sisakulint        # the linter
+go build -o satori-verify ./cmd/satori-verify  # the dynamic driver
+colima start                                   # Docker + act required
+
+satori-verify --root <path-to-repo> --sisakulint ./sisakulint
+# → runs sisakulint, verifies each reproducible code-injection in Docker:
+#   ✓ VERIFIED  .github/workflows/ci.yml  github.event.issue.title  exploit reproduced, control clean
+```
 
 ## Environment notes
 
