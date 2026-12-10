@@ -236,3 +236,16 @@ jobs:
 
 func TestVerifyOutputClobbering(t *testing.T) { gateCase(t, "output-clobbering", outputVulnWF, outputFixedWF) }
 func TestVerifyEnvpathInjection(t *testing.T) { gateCase(t, "envpath-injection", envpathVulnWF, envpathFixedWF) }
+
+// TestEventJSONArray covers a `.*.` filter expression (array of objects).
+func TestEventJSONArray(t *testing.T) {
+	got := eventJSON("github.event.issue.labels.*.name", "X")
+	var m map[string]any
+	if err := json.Unmarshal(got, &m); err != nil {
+		t.Fatalf("not valid JSON: %q (%v)", got, err)
+	}
+	labels := m["issue"].(map[string]any)["labels"].([]any)
+	if len(labels) != 1 || labels[0].(map[string]any)["name"] != "X" {
+		t.Fatalf("labels[*].name not set: %q", got)
+	}
+}

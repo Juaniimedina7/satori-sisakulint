@@ -170,7 +170,16 @@ func eventJSON(source, value string) []byte {
 	parts := strings.Split(strings.TrimPrefix(source, "github.event."), ".")
 	nested := quote(value)
 	for i := len(parts) - 1; i >= 0; i-- {
+		// a `*` filter (e.g. issue.labels.*.name) means the parent is an array;
+		// wrap the accumulated value in a one-element array.
+		if parts[i] == "*" {
+			nested = "[" + nested + "]"
+			continue
+		}
 		nested = "{" + quote(parts[i]) + ":" + nested + "}"
+	}
+	if len(nested) == 0 || nested[0] != '{' {
+		return []byte(nested) // unusual root (e.g. a bare array); send as-is
 	}
 	// splice an action field into the outermost object
 	return []byte(`{"action":"opened",` + nested[1:])

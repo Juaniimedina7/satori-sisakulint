@@ -39,6 +39,11 @@ type finding struct {
 	} `json:"location"`
 	Args struct {
 		KindID string `json:"kind_id"`
+		// ExprRef is the exact tainted expression sisakulint flagged (e.g.
+		// "github.event.issue.labels.*.name"), far more precise than scraping
+		// the span. ControlledOn is the events where an attacker controls it.
+		ExprRef      string   `json:"expr_ref"`
+		ControlledOn []string `json:"controlled_on"`
 	} `json:"args"`
 	SpanText string `json:"span_text"`
 }
@@ -198,13 +203,17 @@ func candidates(rep report, root string) []cand {
 		if !verifiable[f.Rule] {
 			continue
 		}
-		src := eventRe.FindString(f.SpanText)
+		// prefer sisakulint's exact tainted expression; fall back to scraping.
+		src := f.Args.ExprRef
 		if src == "" {
-			continue
+			src = eventRe.FindString(f.SpanText)
+		}
+		if src == "" || !strings.HasPrefix(src, "github.event.") {
+			continue // only webhook fields can be driven by a crafted event
 		}
 		src = strings.Trim(src, ".")
 		wf := filepath.Join(root, f.Location.File.Input)
-		ev := pickEvent(wf, src)
+		ev := pickEvent(wf, f.Args.ControlledOn, src)
 		if ev == "" {
 			continue
 		}
@@ -222,11 +231,20 @@ func candidates(rep report, root string) []cand {
 	return out
 }
 
-// pickEvent reads the workflow's on: events and returns the one that carries the
-// attacker field named by src, preferring the most specific attacker-triggerable
-// event. Returns "" when the workflow lists no compatible event.
-func pickEvent(workflow, src string) string {
+// pickEvent chooses the event to drive act with. It trusts sisakulint's
+// controlled_on first (the events where the attacker actually controls the
+// field), intersected with the workflow's on:, then falls back to a heuristic
+// from the field's object. Returns "" when nothing compatible is found.
+func pickEvent(workflow string, controlledOn []string, src string) string {
 	events := onEvents(workflow)
+	for _, e := range controlledOn {
+		if events[e] {
+			return e
+		}
+	}
+	if len(controlledOn) > 0 {
+		return controlledOn[0] // trust sisakulint if our on: parse missed it
+	}
 	// which events carry which github.event.<object>
 	want := map[string][]string{
 		"issue":        {"issues", "issue_comment"},
