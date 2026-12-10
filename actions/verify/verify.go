@@ -30,27 +30,37 @@ const (
 	defaultImage = "node:20-bookworm-slim"
 )
 
-// strategy is the per-class recipe: the value injected into the source for the
-// exploit, the benign value for the control, and the log substring that proves
-// the exploit fired.
+// strategy is the per-class recipe: the payloads to try for the exploit (the
+// first that fires wins), the benign value for the control, and the log
+// substring that proves the exploit fired.
 type strategy struct {
-	attack string
-	benign string
-	oracle string
+	attacks []string
+	benign  string
+	oracle  string
+}
+
+// $(( )) evaluates 6*7 only if the shell ran it, and the canary is written to
+// stderr (>&2) so it reaches the job log even when the sink swallows stdout
+// (e.g. `grep -q <<< "…"`). Two payloads cover the sink's quoting: the bare form
+// fires in double-quoted/unquoted context, the quote-breakout form ('…') fires
+// inside single quotes (common: `'${{ github.event.issue.title }}'`) and inside
+// double quotes too. First that fires wins.
+var ciAttacks = []string{
+	`x$(echo SISAKU_$((6*7)) >&2)x`,
+	`x'$(echo SISAKU_$((6*7)) >&2)'x`,
 }
 
 var strategies = map[string]strategy{
-	// classic command substitution: $(( )) evaluates 6*7 only if the shell ran it.
-	"code-injection": {`x$(echo SISAKU_$((6*7)))x`, "benign-title", CanaryToken},
+	"code-injection": {ciAttacks, "benign-title", CanaryToken},
 	// a newline smuggles a second KEY=VALUE line into $GITHUB_ENV; a later step
 	// that reads $SISAKU_INJECTED prints the marker only if the var was injected.
-	"envvar-injection": {"pad\nSISAKU_INJECTED=" + CanaryToken, "benign-title", "SISAKU_OBS=" + CanaryToken},
+	"envvar-injection": {[]string{"pad\nSISAKU_INJECTED=" + CanaryToken}, "benign-title", "SISAKU_OBS=" + CanaryToken},
 	// same newline smuggle but into $GITHUB_OUTPUT; a later step reading the
 	// injected step output reveals the marker.
-	"output-clobbering": {"pad\nSISAKU_INJECTED=" + CanaryToken, "benign-title", "SISAKU_OBS=" + CanaryToken},
+	"output-clobbering": {[]string{"pad\nSISAKU_INJECTED=" + CanaryToken}, "benign-title", "SISAKU_OBS=" + CanaryToken},
 	// the attacker value is a directory added to $GITHUB_PATH; a later step that
 	// runs a bare command resolves it to a planted canary binary in that dir.
-	"envpath-injection": {"/tmp/.sisaku-bin", "/tmp/.sisaku-none", "SISAKU_OBS=" + CanaryToken},
+	"envpath-injection": {[]string{"/tmp/.sisaku-bin"}, "/tmp/.sisaku-none", "SISAKU_OBS=" + CanaryToken},
 }
 
 // Classes lists the vulnerability classes Verify can prove today.
@@ -120,9 +130,6 @@ func Verify(ctx context.Context, c Candidate, opts Options) (Result, error) {
 
 	attack := filepath.Join(dir, "attack.json")
 	benign := filepath.Join(dir, "benign.json")
-	if err := os.WriteFile(attack, eventJSON(c.Source, st.attack), 0o600); err != nil {
-		return Result{}, err
-	}
 	if err := os.WriteFile(benign, eventJSON(c.Source, st.benign), 0o600); err != nil {
 		return Result{}, err
 	}
@@ -135,9 +142,21 @@ func Verify(ctx context.Context, c Candidate, opts Options) (Result, error) {
 	// not rescue jobs that fail on checkout/setup actions — that is the long tail.
 	h := harness(c.WorkflowPath, c.Job)
 
-	exploit, err := runACT(ctx, c.WorkflowPath, c.Event, attack, img, h)
-	if err != nil {
-		return Result{}, fmt.Errorf("exploit run: %w", err)
+	// Try each payload; the first that fires the canary wins (covers different
+	// sink quoting). fired holds the winning payload, for the fix re-run.
+	var fired string
+	for _, payload := range st.attacks {
+		if err := os.WriteFile(attack, eventJSON(c.Source, payload), 0o600); err != nil {
+			return Result{}, err
+		}
+		out, err := runACT(ctx, c.WorkflowPath, c.Event, attack, img, h)
+		if err != nil {
+			return Result{}, fmt.Errorf("exploit run: %w", err)
+		}
+		if strings.Contains(out, st.oracle) {
+			fired = payload
+			break
+		}
 	}
 	control, err := runACT(ctx, c.WorkflowPath, c.Event, benign, img, h)
 	if err != nil {
@@ -145,7 +164,7 @@ func Verify(ctx context.Context, c Candidate, opts Options) (Result, error) {
 	}
 
 	r := Result{
-		ExploitFerd: strings.Contains(exploit, st.oracle),
+		ExploitFerd: fired != "",
 		ControlFerd: strings.Contains(control, st.oracle),
 	}
 	switch {
@@ -157,8 +176,11 @@ func Verify(ctx context.Context, c Candidate, opts Options) (Result, error) {
 		r.Outcome, r.Detail = Verified, "exploit reproduced, control clean"
 	}
 
-	// Fix proof: a fix is accepted only when the exploit stops firing against it.
+	// Fix proof: a fix is accepted only when the winning exploit stops firing.
 	if r.Outcome == Verified && c.FixedWorkflowPath != "" {
+		if err := os.WriteFile(attack, eventJSON(c.Source, fired), 0o600); err != nil {
+			return r, err
+		}
 		fixed, err := runACT(ctx, c.FixedWorkflowPath, c.Event, attack, img, h)
 		if err != nil {
 			return r, fmt.Errorf("fix run: %w", err)

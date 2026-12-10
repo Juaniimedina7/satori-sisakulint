@@ -293,3 +293,40 @@ func TestVerifyHarnessJobAndSecret(t *testing.T) {
 		t.Fatalf("outcome=%s (%s); harness should reach the sink", r.Outcome, r.Detail)
 	}
 }
+
+// single-quoted sink: $() does not run inside '...', only the quote-breakout
+// payload fires. Proves the multi-payload strategy.
+const singleQuoteVulnWF = `name: ci
+on: [issues]
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo 'title=${{ github.event.issue.title }}'
+`
+
+func TestVerifyCodeInjectionSingleQuoted(t *testing.T) {
+	if _, err := exec.LookPath("act"); err != nil {
+		t.Skip("act not on PATH")
+	}
+	dir := t.TempDir()
+	wfDir := filepath.Join(dir, ".github", "workflows")
+	if err := os.MkdirAll(wfDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	mustWrite(t, filepath.Join(wfDir, "ci.yml"), singleQuoteVulnWF)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	r, err := Verify(ctx, Candidate{
+		WorkflowPath: filepath.Join(wfDir, "ci.yml"),
+		Event:        "issues",
+		Source:       "github.event.issue.title",
+		Class:        "code-injection",
+	}, Options{})
+	if err != nil {
+		t.Skipf("runtime unavailable: %v", err)
+	}
+	if r.Outcome != Verified {
+		t.Fatalf("outcome=%s (%s); breakout payload should fire in single quotes", r.Outcome, r.Detail)
+	}
+}
