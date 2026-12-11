@@ -16,16 +16,18 @@
 # this script surfaces the reproducible ones and the candidates worth a look.
 set -uo pipefail
 
-LIMIT=15 PER=30 PAGES=1 KEEP=0
+LIMIT=15 PER=30 PAGES=1 KEEP=0 SYNC=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --limit) LIMIT="$2"; shift 2;;
     --per-pattern) PER="$2"; shift 2;;
     --pages) PAGES="$2"; shift 2;;
     --keep) KEEP=1; shift;;
+    --sync) SYNC=1; shift;;   # auto-push each verified TP to Satori
     *) echo "unknown arg: $1" >&2; exit 2;;
   esac
 done
+[ "$SYNC" = 1 ] && KEEP=1   # syncing needs the evidence dir to survive
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"   # repo root
 SIS="$HERE/sisakulint" VER="$HERE/satori-verify"
@@ -95,6 +97,12 @@ while IFS=$'\t' read -r repo path; do
     vrepos+=("$repo  ($path)  →  $work/$n")
     record "$n" "$repo" "$path" "verified" "$work/$n"
     printf "  [%2d/%d] %-45s \033[32m✓ %d VERIFIED\033[0m\n" "$n" "$LIMIT" "$repo" "$v"
+    if [ "$SYNC" = 1 ]; then
+      cls=$(grep -oE 'VERIFIED[[:space:]]+[a-z-]+' <<<"$out" | head -1 | awk '{print $2}')
+      bash "$HERE/satori/sync-finding.sh" --repo "$repo" --root "$work/$n" \
+        --title "${cls:-Workflow injection} in ${path}" 2>&1 \
+        | grep -E 'report:|promoted' | sed 's/^/        /'
+    fi
   elif grep -q 'not repro' <<<"$out"; then
     nnot=$((nnot+1)); record "$n" "$repo" "$path" "not-reproduced" "$work/$n"
     printf "  [%2d/%d] %-45s \033[33m· not reproduced\033[0m\n" "$n" "$LIMIT" "$repo"

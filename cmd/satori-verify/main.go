@@ -287,6 +287,9 @@ func candidates(rep report, root string) []cand {
 		if src == "" || !strings.HasPrefix(src, "github.event.") {
 			continue // only webhook fields can be driven by a crafted event
 		}
+		if !attackerControllable(src) {
+			continue // skip fields an outside user cannot set (labels, assignees, …)
+		}
 		src = strings.Trim(src, ".")
 		wf := filepath.Join(root, f.Location.File.Input)
 		ev := pickEvent(wf, f.Args.ControlledOn, src)
@@ -305,6 +308,28 @@ func candidates(rep report, root string) []cand {
 		})
 	}
 	return out
+}
+
+// notControllable are github.event.* segments an OUTSIDE user cannot set when
+// they open an issue / PR / comment: labels, assignees, milestone and derived
+// identifiers need triage permission or are server-generated. sisakulint may
+// flag them as controlled; the gate would still "reproduce" a crafted value, so
+// we drop them here to avoid false positives. Free-text fields the attacker does
+// control (title, body, comment body, a PR's head ref) are kept.
+var notControllable = map[string]bool{
+	"labels": true, "assignee": true, "assignees": true, "milestone": true,
+	"number": true, "id": true, "node_id": true, "html_url": true, "url": true,
+	"state": true, "user": true, "login": true, "created_at": true,
+	"updated_at": true, "locked": true, "draft": true, "reactions": true,
+}
+
+func attackerControllable(src string) bool {
+	for _, seg := range strings.Split(strings.TrimPrefix(src, "github.event."), ".") {
+		if notControllable[seg] {
+			return false
+		}
+	}
+	return true
 }
 
 // firstEvent returns a trigger the workflow declares, preferring ones act runs

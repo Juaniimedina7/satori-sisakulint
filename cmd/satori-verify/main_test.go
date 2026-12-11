@@ -63,3 +63,22 @@ func TestCandidatesExtractsEventSource(t *testing.T) {
 		t.Errorf("event = %q", got[0].Event)
 	}
 }
+
+func TestAttackerControllable(t *testing.T) {
+	keep := []string{"github.event.issue.title", "github.event.issue.body",
+		"github.event.comment.body", "github.event.pull_request.title",
+		"github.event.pull_request.head.ref"}
+	drop := []string{"github.event.issue.labels.*.name", "github.event.issue.user.login",
+		"github.event.issue.assignee.login", "github.event.issue.number",
+		"github.event.issue.html_url"}
+	for _, s := range keep {
+		if !attackerControllable(s) {
+			t.Errorf("should keep %s", s)
+		}
+	}
+	for _, s := range drop {
+		if attackerControllable(s) {
+			t.Errorf("should drop %s", s)
+		}
+	}
+}
