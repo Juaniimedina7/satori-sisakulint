@@ -62,7 +62,8 @@ for p in "${PATTERNS[@]}"; do
   done
 done \
   | grep -E "^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$(printf '\t')" \
-  | awk -F'\t' '!seen[$1]++' > "$pairs_file"   # keep valid pairs, one per repo
+  | awk -F'\t' '$2 ~ /\.(yml|yaml)$/' \
+  | awk -F'\t' '!seen[$1]++' > "$pairs_file"   # active .yml/.yaml only, one per repo
 
 total=$(wc -l < "$pairs_file" | tr -d ' ')
 echo "  discovered $total candidate workflow file(s); verifying up to ${LIMIT}..."
