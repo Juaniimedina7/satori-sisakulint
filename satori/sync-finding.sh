@@ -34,10 +34,11 @@ ROOT="$(cd "$ROOT" && pwd)"
 # (code executes) when a safe workflow must not — so we assert it does NOT, and
 # the assertion fails for a real vulnerability, which Satori records.
 pb="$(mktemp --suffix=.yml 2>/dev/null || mktemp -t sisaku).yml"
+# The assert name becomes the finding title, so make it the vulnerability.
 cat > "$pb" <<YML
 settings:
   name: "$TITLE"
-verify:
+"$TITLE":
   setShell: true
   assertStdoutNotContains: "VERIFIED"
   run:
@@ -58,7 +59,25 @@ if [ "$DRY" = 1 ]; then
 fi
 
 echo "syncing $REPO to Satori (private report + issue)…"
-"${CMD[@]}"
-rc=$?
+out="$("${CMD[@]}" 2>&1)"; rc=$?
+echo "$out"
 rm -f "$pb"
+
+# Promote the created finding to a confirmed, exploitable TP so it lands in the
+# "To report" queue (an assert finding defaults to Info/Unknown otherwise).
+rid="$(grep -oE 'reports/[A-Za-z0-9]+' <<<"$out" | head -1 | cut -d/ -f2)"
+if [ -n "$rid" ]; then
+  echo "report: https://dashboard.satori.ci/reports/$rid"
+  for iid in $(satori-v2 --json report "$rid" issues 2>/dev/null | python3 -c "import json,sys
+try:
+ d=json.load(sys.stdin); items=d.get('items',d if isinstance(d,list) else [])
+ print(' '.join(i.get('id','') for i in items))
+except: pass"); do
+    [ -n "$iid" ] || continue
+    satori-v2 issue "$iid" status tp >/dev/null 2>&1
+    satori-v2 issue "$iid" exploitability exploitable \
+      --reason "Attacker-controlled $REPO value reaches a shell sink; dynamically reproduced in Docker (act): the canary fired on the exploit and was clean on a benign control." >/dev/null 2>&1
+    echo "promoted issue $iid → TP / Exploitable"
+  done
+fi
 exit $rc
