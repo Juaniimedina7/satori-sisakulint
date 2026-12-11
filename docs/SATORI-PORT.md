@@ -108,51 +108,31 @@ Owner contact (email / advisory channel) resolves from the repo's `SECURITY.md`
 and package metadata, excluding dependency trees — exactly as JSSpector does.
 Nothing is filed on GitHub by the scan itself.
 
-## 6. Build order (lazy: prove one class, then widen)
+## 6. Build order — current state
 
-1. **done** — `satori/verify-poc/`: dynamic gate for `code-injection`, VERIFIED.
-2. **done** — `actions/verify` (Go): `Verify(Candidate)` drives the act+Docker
-   gate → `verified | not-reproduced | inconclusive`, with optional fix proof.
-   Tests incl. the real gate pass.
-3. **done** — `cmd/satori-verify`: wires sisakulint's JSON `Report` into the
-   gate. Runs the linter over a repo, extracts the `code-injection` findings
-   whose source is an attacker-controlled `github.event.*` field, reads the
-   triggering event from the workflow, and verifies each in Docker. Correctly
-   skips step-output/matrix sources (not reproducible through an event).
-4. **in progress** — widen `actions/verify` to the other Integrity sinks.
-   **done (4 classes, all gate-tested):**
-   - `code-injection` — attacker value runs as code in `run:`.
-   - `envvar-injection` — newline smuggles a KEY=VALUE into `$GITHUB_ENV`.
-   - `output-clobbering` — same smuggle into `$GITHUB_OUTPUT`, read by a later step.
-   - `envpath-injection` — attacker dir added to `$GITHUB_PATH` hijacks a later
-     bare command (canary binary planted in that dir).
-   Each proves the exploit, a clean benign control, and that the canonical fix
-   holds (heredoc delimiter / not writing attacker input to the sink).
-   Next: argument injection, untrusted-checkout. Then Confidentiality
-   (secret-exfiltration, planted canary secret + local sink — needs network
-   plumbing, see §3).
-   Note: these reproduce only when a later step observes the injected effect;
-   `satori-verify` reports not-reproduced otherwise (honest, like a job that never
-   reaches the sink).
-5. `actions/recipe`: persist proven exploit/fix shapes, replay on new checkouts.
-6. `actions/online`: discovery loop over repos pushed <24h → feed the linter.
-   This is what supplies the breadth: a single repo rarely has a reproducible
-   `github.event.*→run`, but scanning thousands (as JSSpector does) surfaces them.
-7. `actions/satori`: publish verified findings + owner contact (reuse JSSpector's
-   `satori-v2` path).
-8. (later) bounded AI lane to rank candidates / propose payloads; `evolve`.
+**Done and proven (real TP found + reported):**
+1. ✅ `satori/verify-poc/` — bash gate POC.
+2. ✅ `actions/verify` — Go gate: multi-payload, stderr canary, harness, step
+   minimization (keeps `if:` gates). **5 classes**: code / envvar / output /
+   envpath injection (Integrity) + **secret-exfiltration** (Confidentiality,
+   local sink + canary secret).
+3. ✅ `cmd/satori-verify` — wires sisakulint's exact `expr_ref`/`controlled_on`
+   (and secret/destination) into the gate; `--fix` applies sisakulint's autofix
+   and re-verifies it holds (**build + verify + fix**).
+4. ✅ `satori/online-scan.sh` — discovery + manifest (repo ↔ verdict ↔ evidence).
+5. ✅ `satori/sync-finding.sh` — pushes a verified TP to Satori as a private
+   report + exploitable-TP issue (**notify owners via Satori**).
 
-### Using cmd/satori-verify today
+**Not built — the AI/scale pieces (genuinely large, designed here):**
+6. ⏳ Full `online` — resumable passes, auto-chained discover→verify→sync, and
+   the bounded AI ranking lane (Sonnet ranks/plans, Opus rescues; propose-only).
+7. ⏳ `evolve` — AI scanner self-improvement gated by a deterministic benchmark.
+8. ⏳ Recipe corpus — anonymous, replayable exploit/fix recipes.
+9. ⏳ Availability route (rarely applicable to workflow sinks).
 
-```bash
-go build -o sisakulint ./cmd/sisakulint        # the linter
-go build -o satori-verify ./cmd/satori-verify  # the dynamic driver
-colima start                                   # Docker + act required
-
-satori-verify --root <path-to-repo> --sisakulint ./sisakulint
-# → runs sisakulint, verifies each reproducible code-injection in Docker:
-#   ✓ VERIFIED  .github/workflows/ci.yml  github.event.issue.title  exploit reproduced, control clean
-```
+The dynamic engine, the CIA routes (C+I), max-TP harness, fix recipes and Satori
+notify are complete. What remains is the recursive-AI machinery (evolve + the AI
+online lane), which is a project in itself, not a wiring gap.
 
 ## Environment notes
 
