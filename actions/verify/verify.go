@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 )
 
 // CanaryToken is the evaluated marker. A payload is built so this string only
@@ -65,7 +66,147 @@ var strategies = map[string]strategy{
 
 // Classes lists the vulnerability classes Verify can prove today.
 func Classes() []string {
-	return []string{"code-injection", "envvar-injection", "output-clobbering", "envpath-injection"}
+	return []string{"code-injection", "envvar-injection", "output-clobbering", "envpath-injection", "secret-exfiltration"}
+}
+
+const (
+	exfilCanary = "SISAKU_SECRET_42" // the secret's value in the exploit run
+	exfilBenign = "SISAKU_BENIGN_99" // the secret's value in the control run
+)
+
+// verifyExfil proves a secret-exfiltration (Confidentiality): the workflow sends
+// a secret to a destination. We stand up a local HTTP sink, rewrite the sink's
+// destination host to it, set the secret to a canary via act, and run the job.
+// The secret leaks when the canary reaches our sink; a control run with a
+// different secret value proves it is the secret flowing, not a coincidence. No
+// real secret ever leaves — the value is a canary and the destination is local.
+func verifyExfil(ctx context.Context, c Candidate, opts Options) (Result, error) {
+	if c.Secret == "" || c.Destination == "" {
+		return Result{}, fmt.Errorf("secret-exfiltration needs Secret and Destination")
+	}
+	// the exfil command is curl/wget/gh, absent from the slim default image.
+	img := opts.Image
+	if img == "" {
+		img = exfilImage
+	}
+	port, sinkID, err := startSink(ctx)
+	if err != nil {
+		return Result{}, fmt.Errorf("sink: %w", err)
+	}
+	defer exec.Command("docker", "rm", "-f", sinkID).Run()
+
+	wf := c.WorkflowPath
+	if c.SinkLine > 0 && !opts.NoMinimize {
+		if m, err := minimizeWorkflow(c.WorkflowPath, c.SinkLine, eventOr(c.Event), jobOr(c.Job)); err == nil {
+			wf = m
+			defer os.Remove(m)
+		}
+	}
+	wf, err = rewriteDest(wf, c.Destination, port)
+	if err != nil {
+		return Result{}, err
+	}
+	defer os.Remove(wf)
+
+	dir, _ := os.MkdirTemp("", "sisaku-exfil-")
+	defer os.RemoveAll(dir)
+	ev := filepath.Join(dir, "event.json")
+	os.WriteFile(ev, []byte(`{"ref":"refs/heads/main"}`), 0o600)
+
+	base := harness(wf, c.Job)
+	run := func(secretVal string) (string, error) {
+		h := runOpts{job: base.job, flags: append(append([]string{}, base.flags...), "-s", c.Secret+"="+secretVal)}
+		return runACT(ctx, wf, eventOr(c.Event), ev, img, h)
+	}
+
+	if _, err := run(exfilCanary); err != nil {
+		return Result{}, fmt.Errorf("exploit run: %w", err)
+	}
+	exLog := sinkLog(sinkID)
+	if _, err := run(exfilBenign); err != nil {
+		return Result{}, fmt.Errorf("control run: %w", err)
+	}
+	ctrlLog := strings.TrimPrefix(sinkLog(sinkID), exLog) // only the control run's new lines
+
+	r := Result{
+		ExploitFerd: strings.Contains(exLog, exfilCanary),
+		ControlFerd: strings.Contains(ctrlLog, exfilCanary),
+	}
+	switch {
+	case r.ExploitFerd && r.ControlFerd:
+		r.Outcome, r.Detail = Inconclusive, "canary reached the sink on the control too; unreliable"
+	case !r.ExploitFerd:
+		r.Outcome, r.Detail = NotReproduced, "the secret did not reach the destination"
+	default:
+		r.Outcome, r.Detail = Verified, "secret exfiltrated to a controlled sink; control clean"
+	}
+	return r, nil
+}
+
+func eventOr(e string) string {
+	if e == "" {
+		return "push"
+	}
+	return e
+}
+
+// startSink runs a disposable HTTP sink that logs each request path+body, and
+// returns the VM-side port the act job (network=host) reaches as localhost:port.
+func startSink(ctx context.Context) (port, id string, err error) {
+	py := `import http.server,socketserver
+class H(http.server.BaseHTTPRequestHandler):
+ def _h(s):
+  n=int(s.headers.get("Content-Length",0)); b=s.rfile.read(n).decode("utf8","replace")
+  print("REQ "+s.path+" "+b,flush=True); s.send_response(200); s.end_headers()
+ do_POST=_h; do_GET=_h; do_PUT=_h
+ def log_message(s,*a): pass
+socketserver.TCPServer(("0.0.0.0",8799),H).serve_forever()`
+	out, err := exec.CommandContext(ctx, "docker", "run", "-d", "-p", "0:8799", defaultSinkImage, "python", "-c", py).Output()
+	if err != nil {
+		return "", "", err
+	}
+	id = strings.TrimSpace(string(out))
+	p, err := exec.Command("docker", "port", id, "8799").Output()
+	if err != nil {
+		exec.Command("docker", "rm", "-f", id).Run()
+		return "", "", err
+	}
+	line := strings.SplitN(strings.TrimSpace(string(p)), "\n", 2)[0] // "0.0.0.0:49153"
+	if i := strings.LastIndexByte(line, ':'); i >= 0 {
+		port = line[i+1:]
+	}
+	time.Sleep(time.Second) // let the server bind
+	return port, id, nil
+}
+
+const (
+	defaultSinkImage = "python:3.12-slim"
+	exfilImage       = "node:20-bookworm" // has curl + wget, unlike the slim default
+)
+
+func sinkLog(id string) string {
+	out, _ := exec.Command("docker", "logs", id).CombinedOutput()
+	return string(out)
+}
+
+// rewriteDest copies the workflow with the exfil destination host pointed at the
+// local sink (and forced to http, since the sink is plain HTTP). Returns the
+// path to the rewritten copy.
+func rewriteDest(src, dest, port string) (string, error) {
+	b, err := os.ReadFile(src)
+	if err != nil {
+		return "", err
+	}
+	local := "localhost:" + port
+	s := string(b)
+	s = strings.ReplaceAll(s, "https://"+dest, "http://"+local)
+	s = strings.ReplaceAll(s, "http://"+dest, "http://"+local)
+	s = strings.ReplaceAll(s, dest, local)
+	out := filepath.Join(filepath.Dir(src), ".sisaku-exfil.yml")
+	if err := os.WriteFile(out, []byte(s), 0o600); err != nil {
+		return "", err
+	}
+	return out, nil
 }
 
 // Candidate is the minimum a sisakulint finding must supply to be verified.
@@ -76,6 +217,8 @@ type Candidate struct {
 	Class        string // vulnerability class; "" means "code-injection"
 	Job          string // job id of the finding; runs only this job when set
 	SinkLine     int    // 1-based line of the sink step; enables minimization
+	Secret       string // secret-exfiltration: the secret name that leaks
+	Destination  string // secret-exfiltration: the destination host it leaks to
 	// FixedWorkflowPath is optional: when set, Verify also proves the fix stops
 	// the exploit while a benign control still runs.
 	FixedWorkflowPath string
@@ -206,6 +349,9 @@ func minimizeWorkflow(src string, sinkLine int, event, job string) (string, erro
 // Verify runs the gate for a code-injection candidate. It needs `act` and a
 // reachable Docker daemon on PATH; the caller sets DOCKER_HOST if needed.
 func Verify(ctx context.Context, c Candidate, opts Options) (Result, error) {
+	if c.class() == "secret-exfiltration" {
+		return verifyExfil(ctx, c, opts)
+	}
 	st, ok := strategies[c.class()]
 	if !ok {
 		return Result{}, fmt.Errorf("verify: unknown class %q", c.class())

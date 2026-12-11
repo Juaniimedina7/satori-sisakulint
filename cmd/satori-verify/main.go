@@ -44,6 +44,8 @@ type finding struct {
 		// the span. ControlledOn is the events where an attacker controls it.
 		ExprRef      string   `json:"expr_ref"`
 		ControlledOn []string `json:"controlled_on"`
+		Secret       string   `json:"secret"`      // secret-exfiltration
+		Destination  string   `json:"destination"` // secret-exfiltration
 	} `json:"args"`
 	SpanText string `json:"span_text"`
 	KeyPath  string `json:"key_path"` // e.g. "jobs.triage.steps[0].run"
@@ -175,7 +177,7 @@ func header(root, scanner string) string {
 // scan runs sisakulint over root and returns its JSON report.
 func scan(bin, root string) (report, error) {
 	cmd := exec.Command(bin, "--root", root,
-		"--rule", "code-injection,envvar-injection,output-clobbering,envpath-injection",
+		"--rule", "code-injection,envvar-injection,output-clobbering,envpath-injection,secret-exfiltration",
 		"--format", "json")
 	out, err := cmd.Output()
 	// sisakulint sets a non-zero exit code when it finds something; that is not
@@ -213,6 +215,26 @@ func candidates(rep report, root string) []cand {
 		"output-clobbering": true, "envpath-injection": true,
 	}
 	for _, f := range rep.Findings {
+		// secret-exfiltration is driven by (secret, destination), not an event source
+		if f.Rule == "secret-exfiltration" {
+			if f.Args.Secret == "" || f.Args.Destination == "" {
+				continue
+			}
+			wf := filepath.Join(root, f.Location.File.Input)
+			ev := firstEvent(wf)
+			key := "exfil|" + wf + "|" + f.Args.Secret + "|" + f.Args.Destination
+			if ev == "" || seen[key] {
+				continue
+			}
+			seen[key] = true
+			out = append(out, cand{
+				Candidate: verify.Candidate{WorkflowPath: wf, Event: ev, Class: f.Rule,
+					Job: jobID(f.KeyPath), SinkLine: f.Location.Line,
+					Secret: f.Args.Secret, Destination: f.Args.Destination},
+				File: f.Location.File.Input, Line: f.Location.Line,
+			})
+			continue
+		}
 		if !verifiable[f.Rule] {
 			continue
 		}
@@ -242,6 +264,21 @@ func candidates(rep report, root string) []cand {
 		})
 	}
 	return out
+}
+
+// firstEvent returns a trigger the workflow declares, preferring ones act runs
+// cleanly. Used for secret-exfiltration, which leaks on any run.
+func firstEvent(workflow string) string {
+	events := onEvents(workflow)
+	for _, e := range []string{"push", "pull_request", "issues", "issue_comment", "workflow_dispatch", "schedule"} {
+		if events[e] {
+			return e
+		}
+	}
+	for e := range events {
+		return e
+	}
+	return ""
 }
 
 // pickEvent chooses the event to drive act with. It trusts sisakulint's
