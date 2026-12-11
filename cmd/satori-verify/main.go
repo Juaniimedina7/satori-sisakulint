@@ -70,6 +70,7 @@ func main() {
 	bin := flag.String("sisakulint", "sisakulint", "path to the sisakulint binary")
 	image := flag.String("image", "", "runner image for act (default node:20-bookworm-slim)")
 	fix := flag.Bool("fix", false, "for each verified finding, apply sisakulint's fix and re-verify it holds")
+	ai := flag.Bool("ai", false, "on a not-reproduced code-injection, ask Claude for alternative payloads and retry (propose-only; the canary still decides)")
 	flag.Parse()
 	if *root == "" {
 		fmt.Fprintln(os.Stderr, "usage: satori-verify --root <repo> [--sisakulint PATH] [--image IMG]")
@@ -104,6 +105,19 @@ func main() {
 		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Minute)
 		r, err := verify.Verify(ctx, c.Candidate, verify.Options{Image: *image})
 		cancel()
+		// AI rescue lane: a not-reproduced code-injection may just need a payload
+		// shaped for its sink. Claude proposes shapes; the canary still decides.
+		aiUsed := false
+		if err == nil && *ai && r.Outcome == verify.NotReproduced && c.Class == "code-injection" {
+			if ps := aiPayloads(c.WorkflowPath, c.Source); len(ps) > 0 {
+				ctx2, cancel2 := context.WithTimeout(context.Background(), 8*time.Minute)
+				if r2, err2 := verify.Verify(ctx2, c.Candidate, verify.Options{Image: *image, ExtraPayloads: ps}); err2 == nil {
+					r = r2
+					aiUsed = true
+				}
+				cancel2()
+			}
+		}
 		loc := fmt.Sprintf("%s:%d", c.File, c.Line)
 		if err != nil {
 			fmt.Printf("  %s  %-18s  %s\n", col(crimson, "✗ error   "), c.Class, loc)
@@ -115,6 +129,9 @@ func main() {
 		case verify.Verified:
 			nVer++
 			tag = col(green, "✓ VERIFIED")
+			if aiUsed {
+				tag += dim(" (ai)")
+			}
 			detail = col(green, "exploit fired") + dim(" · control clean")
 			if c.FixedWorkflowPath != "" {
 				if r.FixHolds {
@@ -190,6 +207,45 @@ func header(root, scanner string) string {
 	return fmt.Sprintf("\n  %s · dynamic workflow verification\n  %s\n\n",
 		bold("satori-verify"),
 		dim("repo "+root+"  ·  scanner "+scanner))
+}
+
+// aiPayloads asks Claude for attacker values shaped for this sink's quoting.
+// It is strictly propose-only: the returned strings are fed back through the
+// deterministic canary gate, which alone decides the verdict. Bounded to a
+// short call and at most 4 payloads; any failure returns nothing.
+func aiPayloads(workflowPath, source string) []string {
+	wf, err := os.ReadFile(workflowPath)
+	if err != nil {
+		return nil
+	}
+	prompt := fmt.Sprintf(`A GitHub Actions workflow interpolates the attacker-controlled value `+"`${{ %s }}`"+` into a shell step. I am testing whether it is shell-injectable in a disposable sandbox.
+
+Workflow:
+%s
+
+Give attacker values for that field that, if interpolated unsafely, make the shell EXECUTE the command: echo SISAKU_$((6*7)) >&2
+Account for the exact quoting around the interpolation (single quotes, double quotes, inside a JSON string, inside a command argument, heredoc). The evaluated marker SISAKU_42 must reach stderr only if code ran.
+
+Output ONLY the raw payload values, one per line, at most 4, no numbering, no markdown, no commentary.`, source, wf)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "claude", "-p", prompt).Output()
+	if err != nil {
+		return nil
+	}
+	var ps []string
+	for _, ln := range strings.Split(string(out), "\n") {
+		ln = strings.TrimSpace(ln)
+		if ln == "" || strings.HasPrefix(ln, "```") {
+			continue
+		}
+		ps = append(ps, ln)
+		if len(ps) >= 4 {
+			break
+		}
+	}
+	return ps
 }
 
 // genFixedWorkflow copies the checkout, applies sisakulint's fix for the class

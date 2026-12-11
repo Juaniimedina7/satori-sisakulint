@@ -261,6 +261,10 @@ type Result struct {
 type Options struct {
 	Image      string // runner image for act's ubuntu-latest; default node:20-bookworm-slim
 	NoMinimize bool   // disable the code-injection step-minimization harness
+	// ExtraPayloads are additional code-injection attack values to try after the
+	// built-in ones (e.g. AI-proposed shapes). The deterministic canary still
+	// decides the verdict — these only widen what is attempted, never what counts.
+	ExtraPayloads []string
 }
 
 // minimizeWorkflow builds a throwaway workflow containing only the step at
@@ -390,8 +394,12 @@ func Verify(ctx context.Context, c Candidate, opts Options) (Result, error) {
 
 	// Try each payload; the first that fires the canary wins (covers different
 	// sink quoting). fired holds the winning payload, for the fix re-run.
+	attacks := st.attacks
+	if c.class() == "code-injection" {
+		attacks = append(append([]string{}, st.attacks...), opts.ExtraPayloads...)
+	}
 	var fired string
-	for _, payload := range st.attacks {
+	for _, payload := range attacks {
 		if err := os.WriteFile(attack, eventJSON(c.Source, payload), 0o600); err != nil {
 			return Result{}, err
 		}
