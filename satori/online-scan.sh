@@ -16,7 +16,7 @@
 # this script surfaces the reproducible ones and the candidates worth a look.
 set -uo pipefail
 
-LIMIT=15 PER=30 PAGES=1 KEEP=0 SYNC=0
+LIMIT=15 PER=30 PAGES=1 KEEP=0 SYNC=0 REPOSFILE=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --limit) LIMIT="$2"; shift 2;;
@@ -24,6 +24,7 @@ while [ $# -gt 0 ]; do
     --pages) PAGES="$2"; shift 2;;
     --keep) KEEP=1; shift;;
     --sync) SYNC=1; shift;;   # auto-push each verified TP to Satori
+    --repos-file) REPOSFILE="$2"; shift 2;;  # replay a frozen "repo<TAB>path" inventory, skip discovery
     *) echo "unknown arg: $1" >&2; exit 2;;
   esac
 done
@@ -53,7 +54,12 @@ echo
 # 1) discover: collect "repo<TAB>path" pairs. sort=indexed biases toward
 # recently-changed files (the "fresh pushes" angle); paging adds volume. Code
 # search is capped at 10 req/min and ~1000 results, so pace and bound.
+# --repos-file replays a frozen inventory instead (repo<TAB>path per line).
 pairs_file="$(mktemp)"
+if [ -n "$REPOSFILE" ]; then
+  grep -E "^[A-Za-z0-9._/-]+$(printf '\t')" "$REPOSFILE" \
+    | awk -F'\t' '$2 ~ /\.(yml|yaml)$/ && !seen[$1]++' > "$pairs_file"
+else
 for p in "${PATTERNS[@]}"; do
   for page in $(seq 1 "$PAGES"); do
     gh api -X GET search/code \
@@ -66,6 +72,7 @@ done \
   | grep -E "^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$(printf '\t')" \
   | awk -F'\t' '$2 ~ /\.(yml|yaml)$/' \
   | awk -F'\t' '!seen[$1]++' > "$pairs_file"   # active .yml/.yaml only, one per repo
+fi
 
 total=$(wc -l < "$pairs_file" | tr -d ' ')
 echo "  discovered $total candidate workflow file(s); verifying up to ${LIMIT}..."
@@ -100,7 +107,7 @@ while IFS=$'\t' read -r repo path; do
     if [ "$SYNC" = 1 ]; then
       cls=$(grep -oE 'VERIFIED[[:space:]]+[a-z-]+' <<<"$out" | head -1 | awk '{print $2}')
       bash "$HERE/satori/sync-finding.sh" --repo "$repo" --root "$work/$n" \
-        --title "${cls:-Workflow injection} in ${path}" 2>&1 \
+        --title "${cls:-Workflow injection} in $(basename "$path")" 2>&1 \
         | grep -E 'report:|promoted' | sed 's/^/        /'
     fi
   elif grep -q 'not repro' <<<"$out"; then

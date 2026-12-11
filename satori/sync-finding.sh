@@ -34,11 +34,14 @@ ROOT="$(cd "$ROOT" && pwd)"
 # (code executes) when a safe workflow must not — so we assert it does NOT, and
 # the assertion fails for a real vulnerability, which Satori records.
 pb="$(mktemp --suffix=.yml 2>/dev/null || mktemp -t sisaku).yml"
-# The assert name becomes the finding title, so make it the vulnerability.
+# The assert name becomes the finding title. satori-v2 rejects test names with
+# "/" (and other path chars), so sanitize the key while keeping the full title
+# as the report name.
+KEY="$(printf '%s' "$TITLE" | tr '/\\:#' '    ' | tr -s ' ')"
 cat > "$pb" <<YML
 settings:
   name: "$TITLE"
-"$TITLE":
+"$KEY":
   setShell: true
   assertStdoutNotContains: "VERIFIED"
   run:
