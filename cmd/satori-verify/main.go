@@ -69,6 +69,7 @@ func main() {
 	root := flag.String("root", "", "repository root to scan (required)")
 	bin := flag.String("sisakulint", "sisakulint", "path to the sisakulint binary")
 	image := flag.String("image", "", "runner image for act (default node:20-bookworm-slim)")
+	fix := flag.Bool("fix", false, "for each verified finding, apply sisakulint's fix and re-verify it holds")
 	flag.Parse()
 	if *root == "" {
 		fmt.Fprintln(os.Stderr, "usage: satori-verify --root <repo> [--sisakulint PATH] [--image IMG]")
@@ -94,7 +95,13 @@ func main() {
 
 	var nVer, nNot, nInc int
 	for _, c := range cands {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+		if *fix {
+			if fp, cl, err := genFixedWorkflow(*bin, *root, c.Class, c.File); err == nil {
+				c.FixedWorkflowPath = fp
+				defer cl()
+			}
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Minute)
 		r, err := verify.Verify(ctx, c.Candidate, verify.Options{Image: *image})
 		cancel()
 		loc := fmt.Sprintf("%s:%d", c.File, c.Line)
@@ -109,6 +116,13 @@ func main() {
 			nVer++
 			tag = col(green, "✓ VERIFIED")
 			detail = col(green, "exploit fired") + dim(" · control clean")
+			if c.FixedWorkflowPath != "" {
+				if r.FixHolds {
+					detail += dim(" · ") + col(green, "fix holds")
+				} else {
+					detail += dim(" · ") + col(crimson, "fix FAILS")
+				}
+			}
 		case verify.NotReproduced:
 			nNot++
 			tag = col(yellow, "· not repro")
@@ -118,8 +132,12 @@ func main() {
 			tag = col(magenta, "? inconclus")
 			detail = dim(r.Detail)
 		}
+		what := c.Source
+		if what == "" && c.Destination != "" {
+			what = c.Secret + " → " + c.Destination
+		}
 		fmt.Printf("  %s  %-18s  %s\n", tag, c.Class, dim(loc))
-		fmt.Printf("              %s\n", c.Source)
+		fmt.Printf("              %s\n", what)
 		fmt.Printf("              %s\n\n", detail)
 	}
 
@@ -172,6 +190,29 @@ func header(root, scanner string) string {
 	return fmt.Sprintf("\n  %s · dynamic workflow verification\n  %s\n\n",
 		bold("satori-verify"),
 		dim("repo "+root+"  ·  scanner "+scanner))
+}
+
+// genFixedWorkflow copies the checkout, applies sisakulint's fix for the class
+// in place, and returns the fixed workflow path (+ a cleanup). The gate then
+// proves the fix stops the exploit. This is the "build + verify + fix" recipe.
+func genFixedWorkflow(bin, root, class, file string) (string, func(), error) {
+	tmp, err := os.MkdirTemp("", "sisaku-fix-")
+	if err != nil {
+		return "", nil, err
+	}
+	cleanup := func() { os.RemoveAll(tmp) }
+	if out, err := exec.Command("cp", "-R", root+"/.", tmp).CombinedOutput(); err != nil {
+		cleanup()
+		return "", nil, fmt.Errorf("copy: %v: %s", err, out)
+	}
+	// --fix exits non-zero when findings remain; that is fine, we only need the edits applied.
+	exec.Command(bin, "--root", tmp, "--rule", class, "--fix=review").Run()
+	fixed := filepath.Join(tmp, file)
+	if _, err := os.Stat(fixed); err != nil {
+		cleanup()
+		return "", nil, fmt.Errorf("fixed workflow missing")
+	}
+	return fixed, cleanup, nil
 }
 
 // scan runs sisakulint over root and returns its JSON report.
