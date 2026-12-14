@@ -83,7 +83,9 @@ disc=$(wc -l < "$pairs_file" | tr -d ' ')
 # Skip repos scanned in previous runs (unless --fresh), then shuffle, so each run
 # samples NEW repos instead of the same deterministic top of the search results.
 if [ "$FRESH" != 1 ] && [ -z "$REPOSFILE" ]; then
-  awk -F'\t' 'NR==FNR{s[$1]=1;next} !s[$1]' "$SEEN" "$pairs_file" | sort -R > "$pairs_file.u" && mv "$pairs_file.u" "$pairs_file"
+  # read SEEN in BEGIN (robust when SEEN is empty, unlike the NR==FNR trick)
+  awk -F'\t' -v sf="$SEEN" 'BEGIN{while((getline l < sf)>0) s[l]=1} !s[$1]' "$pairs_file" \
+    | sort -R > "$pairs_file.u" && mv "$pairs_file.u" "$pairs_file"
 fi
 total=$(wc -l < "$pairs_file" | tr -d ' ')
 skipped=$((disc - total))
