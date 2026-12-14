@@ -81,6 +81,21 @@ except: pass"); do
     satori-v2 issue "$iid" exploitability exploitable \
       --reason "Attacker-controlled $REPO value reaches a shell sink; dynamically reproduced in Docker (act): the canary fired on the exploit and was clean on a benign control." >/dev/null 2>&1
     echo "promoted issue $iid → TP / Exploitable"
+
+    # Enrich the advisory with a full report body + severity + CVSS so the issue
+    # reads like a real finding, not a bare assert.
+    adv=$(satori-v2 issue "$iid" advisory 2>&1 | grep -oE 'Advisory [A-Za-z0-9]+' | head -1 | awk '{print $2}')
+    if [ -n "$adv" ]; then
+      bodyfile="$(mktemp)"
+      meta=$(python3 "$HERE/satori/report-body.py" --root "$ROOT" --sisakulint "$SIS" --repo "$REPO" --out "$bodyfile" 2>/dev/null)
+      sev=$(printf '%s' "$meta" | cut -f1); vec=$(printf '%s' "$meta" | cut -f2); atitle=$(printf '%s' "$meta" | cut -f3)
+      if [ -n "$atitle" ]; then
+        satori-v2 advisory "$adv" edit --title "$atitle" --body-file "$bodyfile" \
+          --severity "$sev" --cvss-vector "$vec" >/dev/null 2>&1 \
+          && echo "enriched advisory $adv → ${sev} + full report body"
+      fi
+      rm -f "$bodyfile"
+    fi
   done
 fi
 exit $rc
