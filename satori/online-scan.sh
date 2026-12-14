@@ -25,10 +25,15 @@ while [ $# -gt 0 ]; do
     --keep) KEEP=1; shift;;
     --sync) SYNC=1; shift;;   # auto-push each verified TP to Satori
     --repos-file) REPOSFILE="$2"; shift 2;;  # replay a frozen "repo<TAB>path" inventory, skip discovery
+    --fresh) FRESH=1; shift;;  # ignore the seen-list and re-scan from the top
     *) echo "unknown arg: $1" >&2; exit 2;;
   esac
 done
 [ "$SYNC" = 1 ] && KEEP=1   # syncing needs the evidence dir to survive
+FRESH="${FRESH:-0}"
+HERE_EARLY="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SEEN="$HERE_EARLY/.online-seen.txt"   # repos scanned in previous runs (one per line)
+touch "$SEEN"
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"   # repo root
 SIS="$HERE/sisakulint" VER="$HERE/satori-verify"
@@ -74,8 +79,15 @@ done \
   | awk -F'\t' '!seen[$1]++' > "$pairs_file"   # active .yml/.yaml only, one per repo
 fi
 
+disc=$(wc -l < "$pairs_file" | tr -d ' ')
+# Skip repos scanned in previous runs (unless --fresh), then shuffle, so each run
+# samples NEW repos instead of the same deterministic top of the search results.
+if [ "$FRESH" != 1 ] && [ -z "$REPOSFILE" ]; then
+  awk -F'\t' 'NR==FNR{s[$1]=1;next} !s[$1]' "$SEEN" "$pairs_file" | sort -R > "$pairs_file.u" && mv "$pairs_file.u" "$pairs_file"
+fi
 total=$(wc -l < "$pairs_file" | tr -d ' ')
-echo "  discovered $total candidate workflow file(s); verifying up to ${LIMIT}..."
+skipped=$((disc - total))
+echo "  discovered $disc candidate(s); $skipped already seen; verifying up to ${LIMIT} new"
 echo
 
 # 2) verify: fetch each workflow into an isolated root and run satori-verify.
@@ -98,6 +110,7 @@ while IFS=$'\t' read -r repo path; do
     record "$n" "$repo" "$path" "fetch-failed" "$work/$n"; sleep 1; continue
   fi
   sleep 1   # stay under the secondary rate limit
+  echo "$repo" >> "$SEEN"   # scanned: skip it in future runs
   out="$("$VER" --root "$work/$n" --sisakulint "$SIS" 2>/dev/null)"
   if   grep -q '✓ VERIFIED' <<<"$out"; then
     v=$(grep -c '✓ VERIFIED' <<<"$out"); nver=$((nver+v))
