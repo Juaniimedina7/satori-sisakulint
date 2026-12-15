@@ -76,7 +76,8 @@ def main():
                "in the job log (absent from the literal payload) while a benign input did not — proving "
                "code execution, not an echo.")
 
-    description = (f"{f.get('detected','')}. {f.get('consequence','')}.\n\n"
+    summary = f"{noun} in {os.path.basename(file)} ({a.repo})"
+    description = (f"{summary}.\n\n{f.get('detected','')}. {f.get('consequence','')}.\n\n"
                    f"**Proof of concept.** {poc}\n\n"
                    "Verified dynamically: exploit reproduced, benign control clean.")
 
@@ -91,7 +92,9 @@ def main():
         "remediation": f.get("remedy", ""),
     }
     print(json.dumps({"issues": [issue]}, ensure_ascii=False))
-    sys.exit(1)  # non-zero so assertReturnCode:0 fails -> Satori records the finding
+    # exit 0: the assert passes, so Satori records ONLY the parser finding (from
+    # this JSON, with its severity) — not a redundant Info assert finding.
+    sys.exit(0)
 
 if __name__ == "__main__":
     main()

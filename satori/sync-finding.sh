@@ -44,11 +44,16 @@ KEY="$(printf '%s' "$TITLE" | tr '/\\:#' '    ' | tr -s ' ')"
 # remediation) instead of a bare assert. The emitter prints {"issues":[...]} and
 # exits non-zero, so assertReturnCode:0 fails and Satori records the finding.
 pbin="$(mktemp -d)"; ln -sf "$HERE/satori/finding-json.py" "$pbin/pyspector"
+# Base finding severity (setSeverity: 1=critical … 5=info), derived from
+# sisakulint's score, so the issue is not shown as Info.
+SEV=$(python3 "$HERE/satori/report-body.py" --root "$ROOT" --sisakulint "$SIS" --repo "$REPO" --out /dev/null 2>/dev/null | cut -f1)
+case "$SEV" in critical) SETSEV=1;; high) SETSEV=2;; medium) SETSEV=3;; low) SETSEV=4;; *) SETSEV=2;; esac
 cat > "$pb" <<YML
 settings:
   name: "$TITLE"
 "$KEY":
   setShell: true
+  setSeverity: $SETSEV
   assertReturnCode: 0
   run:
     - |
