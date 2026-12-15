@@ -38,15 +38,22 @@ pb="$(mktemp --suffix=.yml 2>/dev/null || mktemp -t sisaku).yml"
 # "/" (and other path chars), so sanitize the key while keeping the full title
 # as the report name.
 KEY="$(printf '%s' "$TITLE" | tr '/\\:#' '    ' | tr -s ' ')"
+# A `pyspector` symlink to our emitter: the run command then reads as a pyspector
+# JSON invocation, so Satori's dashboard applies its pyspector parser to the
+# stdout and renders a rich finding modal (description, code, severity, CWE,
+# remediation) instead of a bare assert. The emitter prints {"issues":[...]} and
+# exits non-zero, so assertReturnCode:0 fails and Satori records the finding.
+pbin="$(mktemp -d)"; ln -sf "$HERE/satori/finding-json.py" "$pbin/pyspector"
 cat > "$pb" <<YML
 settings:
   name: "$TITLE"
 "$KEY":
   setShell: true
-  assertStdoutNotContains: "VERIFIED"
+  assertReturnCode: 0
   run:
     - |
-      "$VER" --root "$ROOT" --sisakulint "$SIS"
+      "$VER" --root "$ROOT" --sisakulint "$SIS" >&2
+      python3 "$pbin/pyspector" --root "$ROOT" --sisakulint "$SIS" --repo "$REPO" -f json
 YML
 
 CMD=(satori-v2 local "$ROOT" --playbook "$pb"
@@ -58,13 +65,13 @@ CMD=(satori-v2 local "$ROOT" --playbook "$pb"
 if [ "$DRY" = 1 ]; then
   echo "── playbook ──"; cat "$pb"; echo
   echo "── command ──"; printf '%q ' "${CMD[@]}"; echo
-  rm -f "$pb"; exit 0
+  rm -f "$pb"; rm -rf "$pbin"; exit 0
 fi
 
 echo "syncing $REPO to Satori (private report + issue)…"
 out="$("${CMD[@]}" 2>&1)"; rc=$?
 echo "$out"
-rm -f "$pb"
+rm -f "$pb"; rm -rf "$pbin"
 
 # Promote the created finding to a confirmed, exploitable TP so it lands in the
 # "To report" queue (an assert finding defaults to Info/Unknown otherwise).
