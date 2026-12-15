@@ -104,10 +104,11 @@ while IFS=$'\t' read -r repo path; do
   [ "$n" -ge "$LIMIT" ] && break
   n=$((n+1))
   d="$work/$n/.github/workflows"; mkdir -p "$d"
+  wfname="$(basename "$path")"   # keep the real filename so reports show it, not wf.yml
   # fetch the one workflow file; one gentle retry on a transient/rate-limit miss
-  fetch() { gh api "repos/$repo/contents/$path" --jq '.content' 2>/dev/null | base64 -d > "$d/wf.yml" 2>/dev/null; }
+  fetch() { gh api "repos/$repo/contents/$path" --jq '.content' 2>/dev/null | base64 -d > "$d/$wfname" 2>/dev/null; }
   fetch || { sleep 5; fetch; }
-  if [ ! -s "$d/wf.yml" ]; then
+  if [ ! -s "$d/$wfname" ]; then
     printf "  [%2d/%d] %-45s skip (fetch failed / rate limit)\n" "$n" "$LIMIT" "$repo"
     record "$n" "$repo" "$path" "fetch-failed" "$work/$n"; sleep 1; continue
   fi
