@@ -62,7 +62,8 @@ def main():
     line = loc.get("line", 0)
     args = f.get("args", {})
     score = scores.get(args.get("kind_id")) or scores.get(cls) or "9.0"
-    sev = sev_bucket(score)
+    # prefer sisakulint's context-adjusted per-finding severity; fall back to the score
+    sev = (f.get("severity") or sev_bucket(score)).lower()
     title = f"{noun} in {os.path.basename(file)} ({a.repo})"
 
     detected = f.get("detected", "")

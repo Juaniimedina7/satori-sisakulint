@@ -87,7 +87,8 @@ def main():
         "line_number": int(line) if line else 0,
         "description": description,
         "code": f.get("span_lines") or f.get("span_text") or "",
-        "severity": sev(score),
+        # prefer sisakulint's context-adjusted per-finding severity; fall back to the score bucket
+        "severity": (f.get("severity") or sev(score)).capitalize(),
         "cwe": cwe,
         "remediation": f.get("remedy", ""),
     }
